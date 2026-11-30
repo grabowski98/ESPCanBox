@@ -271,7 +271,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
- "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"lights":true,"doors":64,
+ "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
          "batteryV":13.21,"outsideTempC":6.5,
          "settings":{"raw260":"A41C8FBBC55000","ageMs":212,"state38":"0290A9B840",
                      "last":{"id":1,"value":1,"result":"refused","tookMs":0,"ageMs":5300,"frame":null},
@@ -357,6 +357,7 @@ with a warning.
 | `ignitionRaw` | number 0..255 or `null` | byte 1 of frame `0F6`. Reference car: 128 (`80`) off, 136 (`88`) on, 142 (`8E`) engine running (measured: recordings in `firmware/test_data/captures/`). `null` when frame `0F6` is older than 1 s (also before the first one) |
 | `acc` | boolean | the radio gets ACC (in `listen` mode: would get; the output is off then) |
 | `reverse` | boolean | reverse gear (with ignition on and a fresh frame) |
+| `busy` | boolean | the car needs the device: reverse gear or active parking sensors (`carNeedsDevice()` in `diag_types.h`, the same condition as `carBusy` of `/api/ota/status`). In this state flash writes, the test beep and a restart are refused or wait. Added after 2.0.0; older firmware does not send it |
 | `lights` | boolean | lights on (frame `036`, with ignition on) |
 | `doors` | number (bits) or `null` | `null` until a door frame has come since start (`128` with the warning lamp off, or `1A1`). Open doors: 64 (`40`) driver, 128 (`80`) passenger, 16 (`10`) rear left, 32 (`20`) rear right, 8 (`08`) boot (measured: door test in the reference car). Known limit: when one of several open doors closes, the display may stay until all are closed |
 | `batteryV` | number with 2 decimals or `null` | supply voltage measured on the board BEHIND the input diode, about 0.8 V (0.7-0.9 V) below the battery (the drop is not measured exactly); `null` when the board has no divider or no 12 V is present (below 6 V; on USB power the divider gives 0..1.5 V of noise). The panel then shows "no 12 V (powered from USB)", and `stat` prints `supply=no 12V (x.xxV)` |
@@ -551,7 +552,7 @@ shows up in `/api/log`, `/api/status` or `/api/keymap`. The queue has 4 places; 
 (key table, Wi-Fi, password, rollback) wait in the queue until that state ends (a flash write
 stops CAN reception). Console lines run at once, unless they are queued behind such a request;
 from the panel in this state `test`, `vol N`, `map FROM TO` and `map reset` are refused (log:
-`[www] skipped: the car needs the device`).
+`[www] skipped: the car needs the device (reverse or sensors active), try again when parked`).
 
 ### POST /api/cmd
 
@@ -606,7 +607,7 @@ present), `401`, `403 ap_only`, `411`, `413`, `429`, `503 busy`.
 The table is stored in flash in the form the device normalises (upper case, without `X=X` pairs).
 `GET /api/keymap` shows the new state after about 300 ms (later while the car needs the device).
 When the write fails, the table works until a restart and the log says
-`[key] table write failed`. A remapping for code `A4` (moon) has no effect: that button works as
+`[key] table write FAILED (works until a restart)`. A remapping for code `A4` (moon) has no effect: that button works as
 a screen-off switch.
 
 ### POST /api/lang

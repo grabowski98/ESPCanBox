@@ -6,6 +6,27 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 (console line format, panel API, firmware marker) is described in
 [docs/en/reference/versioning.md](docs/en/reference/versioning.md).
 
+## [Unreleased]
+
+### Changed
+- Web panel: a status bar with four tiles (CAN, Radio, Sensors, Transmit) on every tab replaces the fixed
+  "CAN: listen only" badge; everything about CAN transmission moved from the CAN bus card into one
+  "CAN transmission" card (state, last radio command, standing "Schedule restart" / "Undo arming" row, "Disarm"
+  without a question and apart from "Arm"). `cantx on` and `vset on NN` typed in the Console tab now ask
+  like the button does. The panel remembers the last tab; action buttons are no longer small (36 px);
+  the Console tab shows one line of car state above the log and has `cantx` / `vset` buttons; a refused
+  console command also goes into the log; a recording that was not downloaded is not replaced without a
+  question (and the browser asks before the page is closed); the status tiles go grey after 3 s without
+  data; restart questions say that a restart is refused while reversing or with the sensors active and
+  waits for the ignition off.
+- Panel API: `/api/status` has a new field `car.busy` (the car needs the device: reverse or active sensors).
+  The panel uses it to disable the test beep and to explain a refused arming. Additive; older panels ignore it.
+- Console: `help` prints four short lines (the single line was longer than the console buffer and was cut);
+  `key`, `kd`, `ku`, `vol` and `map` check their arguments (`key ZZ` sent code 00, `vol abc` muted the beeps until a
+  restart, `map 9B 1FF` was stored); `ver` ends with `tx=built|none net=yes|no`; `stat` has a line with the console
+  switches (`dump`, `rxlog`, `keys`, `doorswap`); refusals and deferred writes say what to do; the start banner names the safe state after a driver
+  error and an arming that is stored but not active. The `can0 ID#DATA` line format is unchanged.
+
 ## [2.0.0] - 2026-11-20
 
 First public release: `FW_VERSION` in `firmware/src/version.h` is `2.0.0`, shown as such by the

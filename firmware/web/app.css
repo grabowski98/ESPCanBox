@@ -104,12 +104,33 @@ h2 > span:not(.tag):not(.dot) { color: var(--text); }
 .mark { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-.badge.listen { color: var(--ok); border-color: var(--ok); }
 .badge.warn { color: var(--warn); border-color: var(--warn); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
 .dot.ok { background: var(--ok); }
 .dot.idle { background: var(--warn); }
 .dot.bad { background: var(--bad); }
+/* Status bar: four tiles (label above, state word below) filled from /api/status. On a narrow screen
+   they take a row of their own under the brand; from 900 px they sit in the header row. Colours:
+   ok green, idle amber, bad red (filled), on blue (filled: transmission armed), no class = neutral.
+   .stale: no state snapshot for 3 s, every tile is grey (app.js markStale). */
+.sbar { display: flex; gap: 6px; flex: 1 1 100%; order: 3; min-width: 0; }
+body:has(#app[hidden]) .sbar { display: none; }
+.tile {
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card2); color: var(--text); font: inherit; cursor: pointer; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2;
+}
+.tile span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 13px; overflow-wrap: anywhere; }
+.tile.ok { border-color: var(--ok); } .tile.ok b { color: var(--ok); }
+.tile.idle { border-color: var(--warn); } .tile.idle b { color: var(--warn); }
+.tile.bad { background: var(--bad); border-color: var(--bad); }
+.tile.bad b, .tile.bad span { color: #fff; }
+.tile.on { background: var(--accent); border-color: var(--accent); }
+.tile.on b, .tile.on span { color: var(--accent-text); }
+.sbar.stale .tile { background: var(--card2); border-color: var(--line); }
+.sbar.stale .tile b, .sbar.stale .tile span { color: var(--muted); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .banner { padding: 10px 16px; font-weight: 600; text-align: center; }
 .banner.bad { background: var(--bad); color: #fff; }
 .banner.warn { background: var(--warn); color: #1b1300; }
@@ -129,13 +150,17 @@ main, .login { max-width: var(--page); margin: 0 auto; padding: 12px; }
 @media (min-width: 1000px) {
   .g3, .dash { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dash > :first-child { grid-row: span 2; }
-  .dash > :last-child { grid-column: span 2; }
+  /* the CAN card and the transmission card share the second row; alone (listen-only build) CAN takes both columns */
+  .dash > .solo { grid-column: span 2; }
 }
+@media (min-width: 700px) and (max-width: 999px) { .dash > #card-tx { grid-column: 1 / -1; } }
 /* A card is a column with the same padding on all four sides: the last element never adds space below
    itself, and in a row of cards the buttons line up at the bottom edge. */
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
   margin-bottom: 12px; min-width: 0; display: flex; flex-direction: column;
+  /* a tile of the status bar scrolls its card to just under the sticky header and tab bar */
+  scroll-margin-top: calc(var(--top-h, 49px) + 58px);
 }
 .card > :last-child { margin-bottom: 0; }
 .card > .toolbar:last-child, .card > .toolbar.push { margin-top: auto; padding-top: 12px; }
@@ -185,6 +210,8 @@ input.wide { flex: 1 1 180px; min-width: 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .toolbar:first-child { margin-top: 0; }
 .toolbar.end { justify-content: flex-end; }
+/* two buttons at opposite ends of the row (question dialog, Disarm / Arm): no neighbour to hit by mistake */
+.toolbar.split { justify-content: space-between; }
 /* language picker: on the login card and next to "Log out" in the System tab */
 .langpick { margin-top: 0; }
 .langpick.inline { display: flex; align-items: center; gap: 10px; margin: 0 auto 0 0; }
@@ -249,7 +276,9 @@ table.can .data { font-family: var(--mono); }
   font-family: var(--mono); font-size: 12.5px; background: var(--card2); border-radius: 8px;
   padding: 8px; height: 360px; overflow: auto; overscroll-behavior: contain;
 }
-.mono-view.tall { height: 55vh; min-height: 260px; }
+/* console log: the rest of the window under the header, the tab bar and the other rows of the card */
+.mono-view.tall { height: calc(100vh - 430px); min-height: 260px; }
+.constat { margin: 0 0 10px; color: var(--muted); overflow-wrap: anywhere; }
 .toolbar + .mono-view { margin-top: 12px; }
 /* beside the frame table the live view takes the height of its card */
 .g2 .mono-view { flex: 1 1 360px; height: auto; min-height: 360px; }
@@ -315,7 +344,11 @@ body:has(#app[hidden]) .tabbar { display: none; }
   body { padding-bottom: 24px; }
   /* the header is exactly 49 px high (48 + border): the tab bar sticks right under it without a gap */
   .top-in { min-height: 48px; }
-  .tabbar { position: sticky; top: 49px; bottom: auto; border-top: 0; border-bottom: 1px solid var(--line); }
+  /* header row: brand, tiles, badges; app.js keeps --top-h equal to the real header height */
+  .top-in { padding: 6px 12px; flex-wrap: nowrap; }
+  .sbar { flex: 1 1 auto; order: 0; max-width: 640px; }
+  .tile { min-height: 36px; padding: 0 8px; }
+  .tabbar { position: sticky; top: var(--top-h, 49px); bottom: auto; border-top: 0; border-bottom: 1px solid var(--line); }
   .tabs-in { justify-content: center; }
   .tabbar button { flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 0 22px; min-height: 46px; font-size: 14px; border-top: 0; border-bottom: 3px solid transparent; }
   .tabbar button.on { border-bottom-color: var(--accent); }
@@ -327,7 +360,8 @@ body:has(#app[hidden]) .tabbar { display: none; }
 
 /* question dialog and message */
 .modal { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.dialog { max-width: 520px; width: 100%; margin: 0; }
+/* a long question stays inside the window: the dialog scrolls, the buttons stay reachable */
+.dialog { max-width: 520px; width: 100%; margin: 0; max-height: calc(100vh - 32px); overflow-y: auto; }
 .dialog p { margin: 0 0 10px; }
 .toast {
   /* centred with auto margins, not left 50 % + translate: that would let a long message use only half

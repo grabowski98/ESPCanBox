@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "can_tx_arm.h"
+#include "console_args.h"
 #include "line_assembler.h"
 
 static int failures = 0;
@@ -87,6 +88,31 @@ int main() {
         LineAssembler::Result last = LineAssembler::NONE;
         for (const char* p = eight; *p; p++) last = a.feed(*p);
         check(last == LineAssembler::TOO_LONG, "cap characters: too long");
+    }
+    // Strict console arguments (lib/core/console_args.h): up to 2.0.0 "key ZZ" sent 00 and "vol abc" muted.
+    std::printf("--- console arguments ---\n");
+    {
+        uint8_t b = 0, c = 0;
+        unsigned v = 0;
+        check(conargs::parseHexByte("1F", b) && b == 0x1F && conargs::parseHexByte(" 9b ", b) && b == 0x9B &&
+                  conargs::parseHexByte("7", b) && b == 0x07,
+              "key code: 1F, 9b with spaces, single digit 7");
+        check(!conargs::parseHexByte("ZZ", b) && !conargs::parseHexByte("", b) && !conargs::parseHexByte("1FF", b) &&
+                  !conargs::parseHexByte("1F x", b) && !conargs::parseHexByte("0x1F", b),
+              "key code rejected: ZZ, empty, 1FF, trailing text, 0x prefix");
+        check(conargs::parseHexPair("9B 1F", b, c) && b == 0x9B && c == 0x1F && conargs::parseHexPair("9b  1f ", b, c),
+              "map pair: 9B 1F, lower case and extra spaces");
+        check(!conargs::parseHexPair("9B", b, c) && !conargs::parseHexPair("9B 1FF", b, c) &&
+                  !conargs::parseHexPair("9B1F", b, c) && !conargs::parseHexPair("9B 1F 2", b, c) &&
+                  !conargs::parseHexPair("reset", b, c),
+              "map pair rejected: one code, 1FF, no space, three codes, reset");
+        check(conargs::parseDecimal("0", 100, v) && v == 0 && conargs::parseDecimal(" 80 ", 100, v) && v == 80 &&
+                  conargs::parseDecimal("100", 100, v) && v == 100,
+              "volume: 0, 80 with spaces, 100");
+        check(!conargs::parseDecimal("abc", 100, v) && !conargs::parseDecimal("", 100, v) &&
+                  !conargs::parseDecimal("101", 100, v) && !conargs::parseDecimal("50%", 100, v) &&
+                  !conargs::parseDecimal("-5", 100, v) && !conargs::parseDecimal("0050", 100, v),
+              "volume rejected: abc, empty, 101, 50%, -5, four digits");
     }
     std::printf("console_alias: %d checks, %d errors\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -503,7 +503,7 @@ class Device:
     # transmits nothing; only the state shown in /api/status changes.
     SENDABLE = (0x01, 0x02, 0x06, 0x07, 0x08, 0x09, 0x0F)
 
-    def run_tx_cmd(self, line):
+    def run_tx_cmd(self, line, now):
         built = self.running.get("canTx", 0) != 0
         if line == "cantx":
             if not built:
@@ -519,10 +519,15 @@ class Device:
             return False
         if not built:
             self.log("[cantx] REFUSED: this program cannot transmit on CAN")
+        elif line == "cantx on" and self.car_busy(now):
+            # like console_cmds.cpp: arming is not written while the car needs the device
+            self.log("[cantx] skipped: the car needs the device (reverse / sensors), try again shortly")
         elif line == "cantx on":
             self.tx_tag = self.running["build"]
             self.log("[cantx] arming stored. Takes effect AFTER A RESTART of the device (now armed=%d). "
                      "Flashing another program disarms." % self.tx_armed)
+            self.log("[cantx] restart: panel (CAN transmission card or System tab; refused while reversing or with "
+                     "sensors active, waits for the ignition off), or a wake-up from sleep")
         elif line == "cantx off":
             self.tx_tag = None
             self.tx_armed = False
@@ -540,7 +545,7 @@ class Device:
     def run_cmd(self, line):
         now = self.now()
         self.log("# www> " + line)
-        if self.run_tx_cmd(line):
+        if self.run_tx_cmd(line, now):
             return
         m = re.match(r"^([0-9A-Fa-f]{1,3})#([0-9A-Fa-f]{0,16})$", line)
         if m and len(m.group(2)) % 2 == 0 and int(m.group(1), 16) <= 0x7FF:
@@ -548,9 +553,9 @@ class Device:
             return
         busy = self.car_busy(now)
         # main.cpp handleLine: "map reset" also writes flash (earlier it was let through by mistake).
-        if line in ("test", "map reset") or line.startswith("vol ") or re.match(r"^map\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+", line):
+        if line in ("test", "map reset") or line.startswith("vol ") or re.match(r"^map +[0-9A-Fa-f]{1,2} +[0-9A-Fa-f]{1,2} *$", line):
             if busy:
-                self.log("[www] skipped: the car needs the device")
+                self.log("[www] skipped: the car needs the device (reverse or sensors active), try again when parked")
                 return
         if line == "stat":
             po = self.power.out
@@ -564,19 +569,25 @@ class Device:
             self.log("[stat] ignition=%d (0x%02X) acc=%d reverse=%d lights=%d" %
                      (po["ignition"], self.body_raw, po["acc"], po["reverse"], po["lights"]))
             self.print_park()
+            self.log("[stat] switches: dump=%d rxlog=1 keys=%d doorswap=1" % (self.dump, self.log_keys))
         elif line == "radio":
             self.log("[radio] transmit=%s received frames=0 acks=0 bad checksum=0 truncated=0 garbage=0" %
                      ("YES" if self.running["mode"] == "decoder" else "no"))
             self.log("[radio] the radio has not spoken yet")
         elif line == "ver":
-            self.log("[ver] %s %s %s, built %s%s" % (PRODUCT, self.running["version"],
-                                                                 self.running["mode"], self.running["build"], self.sfx))
+            self.log("[ver] %s %s %s, built %s tx=%s net=yes%s" % (PRODUCT, self.running["version"],
+                     self.running["mode"], self.running["build"],
+                     "built" if self.running.get("canTx", 0) else "none", self.sfx))
         elif line.startswith("vol "):
-            try:
-                v = max(0, min(100, int(line[4:].strip() or "0")))
-            except ValueError:
-                v = 0
+            # like console_args.h parseDecimal: 1..3 digits, 0..100, nothing else
+            arg = line[4:].strip(" ")
+            if not re.fullmatch(r"[0-9]{1,3}", arg) or int(arg) > 100:
+                self.log("[audio] usage: vol 0-100 (a number), volume stays %d%%" % self.volume)
+                return
+            v = int(arg)
             self.volume = min(v, VOLUME_MAX)
+            if v > self.volume:
+                self.log("[audio] %d%% is above the maximum, set to %d%%" % (v, self.volume))
             if self.volume >= VOLUME_MIN_SAVED:
                 self.volume_saved = self.volume
                 self.log("[audio] volume=%d%%" % self.volume)
@@ -584,13 +595,19 @@ class Device:
                 self.log("[audio] volume=%d%% (below 15%% only until restart)" % self.volume)
         elif line == "test":
             self.test_until = now + 1500
-            self.log("[audio] test")
+            self.log("[audio] test 1.5 s")
         elif line == "keys":
             self.log_keys = not self.log_keys
             self.log("[key] printing=%d" % self.log_keys)
         elif line.startswith("key "):
+            if not re.fullmatch(r" *[0-9A-Fa-f]{1,2} *", line[4:]):
+                self.log("[key] usage: key CODE (one hex byte, e.g. key 1F); nothing sent")
+                return
             self.log("[key] trial code %02X%s" % (hex_code(line[4:]), self.not_sent()))
         elif line.startswith("kd ") or line.startswith("ku "):
+            if not re.fullmatch(r" *[0-9A-Fa-f]{1,2} *", line[3:]):
+                self.log("[key] usage: kd CODE / ku CODE (one hex byte, e.g. kd 1F); nothing sent")
+                return
             self.log("[key] manual code=%02X state=%d%s" % (hex_code(line[3:]), 1 if line[1] == "d" else 0,
                                                          self.not_sent()))
         elif line == "map reset":
@@ -598,7 +615,9 @@ class Device:
             self.keymap_saved = False
             self.print_map()
         elif line.startswith("map"):
-            m = re.match(r"^map\s+([0-9A-Fa-f]{1,2})\s+([0-9A-Fa-f]{1,2})$", line)
+            m = re.match(r"^map +([0-9A-Fa-f]{1,2}) +([0-9A-Fa-f]{1,2}) *$", line)
+            if not m and line.startswith("map "):
+                self.log("[key] usage: map FROM TO (two hex bytes, e.g. map 9B 1F), map reset; nothing changed")
             if m:
                 z, na = "%02X" % int(m.group(1), 16), "%02X" % int(m.group(2), 16)
                 self.keymap = [p for p in self.keymap if p[0] != z]
@@ -641,11 +660,13 @@ class Device:
             self.log("# CAN frame dump=%d" % self.dump)
         elif line:
             if line != "help":
-                self.log("Unknown command: " + line)
-            # From the panel the firmware does not show the wifi commands (USB only).
-            self.log("Commands: stat | radio | ver | vset | cantx | vol 0-100 | test | keys | key/kd/ku CODE | map FROM TO | "
-                     "map reset | lang [CODE|default] | settings [import JSON] | doorswap | rxlog | dump | "
-                     "frame e.g. 0E1#B0F000FCFC1EC200")
+                self.log('Unknown command: "%s" (help lists the commands)' % line)
+            # From the panel the firmware does not show the wifi commands (USB only). Same lines as console_cmds.cpp.
+            self.log("Commands, state: stat | radio | ver | vset | cantx | settings | map")
+            self.log("Commands, sound and keys: vol 0-100 | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset")
+            self.log("Commands, other: lang [CODE|default] | settings import JSON | cantx on|off | vset on|off NN"
+                     " | USB only: cantx reset, set NN VV")
+            self.log("Commands, debug: keys | rxlog | dump | doorswap | frame e.g. 0E1#B0F000FCFC1EC200")
 
     # --- settings backup (lib/core/settings_backup.h) ---
     def export(self):
@@ -686,6 +707,8 @@ class Device:
     def print_map(self):
         for z, na in self.keymap:
             self.log("[key] swap %s -> %s" % (z, na))
+        if not self.keymap:
+            self.log("[key] swap table empty")
 
     # --- login (contract 1.2) ---
     def lock_left(self):
@@ -801,7 +824,7 @@ class Device:
                            "state": "ready" if self.tx_armed else ("disarmed" if tx_built else "none"), "fault": None,
                            "sent": 0, "acked": 0, "failed": 0, "refused": 0, "tec": 0, "rec": 0}},
             "car": {"ignition": po["ignition"], "ignitionRaw": self.body_raw if fresh0f6 else None, "acc": po["acc"],
-                    "reverse": po["reverse"], "lights": po["lights"], "doors": self.doors if self.doors_known else None,
+                    "reverse": po["reverse"], "busy": self.car_busy(now), "lights": po["lights"], "doors": self.doors if self.doors_known else None,
                     "batteryV": self.args.supply_v or None, "outsideTempC": round(self.temp, 1) if have_temp else None,
                     "settings": settings},
             "park": {"fresh": pf, "rearStatus": p["rearStatus"], "frontStatus": p["frontStatus"],

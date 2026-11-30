@@ -45,8 +45,9 @@ czas; każda kolejna seria wydłuża blokadę.
 
 [![Pulpit, program tylko do nasłuchu, silnik pracuje, przednie czujniki pikają](../../assets/screenshots/pl/panel-dashboard.png)](../../assets/screenshots/pl/panel-dashboard.png)
 
-Ekran główny programu tylko do nasłuchu. Nagłówek pokazuje tryb („obok skrzynki”) i „CAN: tylko
-nasłuch”: ten program nie może nic wysłać na magistralę auta.
+Ekran główny programu tylko do nasłuchu. Nagłówek pokazuje tryb („obok skrzynki”), a kafel
+Nadawanie na pasku stanu mówi „program tylko słucha”: ten program nie może nic wysłać na magistralę
+auta. (Zrzuty ekranu na tej stronie zrobiono przed dodaniem paska stanu i karty Nadawanie na CAN.)
 
 [![Pulpit w jasnym schemacie](../../assets/screenshots/panel-dashboard-light.png)](../../assets/screenshots/panel-dashboard-light.png)
 
@@ -130,8 +131,9 @@ czujniki.
 
 [![Program z nadawaniem na CAN, rozbrojony](../../assets/screenshots/pl/panel-dashboard-decoder-tx.png)](../../assets/screenshots/pl/panel-dashboard-decoder-tx.png)
 
-Tylko ten program może nadawać na magistralę auta i tylko po uzbrojeniu. Karta Magistrala CAN
-pokazuje ostrzeżenie, stan bramki i dwa przyciski.
+Tylko ten program może nadawać na magistralę auta i tylko po uzbrojeniu. Osobna karta Nadawanie na
+CAN pokazuje stan, bramę, ostatnią komendę radia, ostrzeżenie i przyciski Rozbrój / Uzbrój na
+dwóch końcach wiersza.
 
 [![Uzbrajanie nadawania: okno z ostrzeżeniami](../../assets/screenshots/pl/panel-dashboard-cantx-arm-dialog.png)](../../assets/screenshots/pl/panel-dashboard-cantx-arm-dialog.png)
 
@@ -139,12 +141,14 @@ Uzbrojenie pyta jeszcze raz i mówi, co będzie wysyłane, jak to sprawdzono i j
 
 [![Uzbrojenie zapisane: działa po restarcie](../../assets/screenshots/panel-dashboard-cantx-arm-stored.png)](../../assets/screenshots/panel-dashboard-cantx-arm-stored.png)
 
-Uzbrojenie jest zapisane, ale urządzenie słucha dalej aż do restartu: wiersz mówi „po restarcie:
-uzbrojone”.
+Uzbrojenie jest zapisane, ale urządzenie słucha dalej aż do restartu albo wybudzenia: wiersz „Po
+restarcie lub wybudzeniu” mówi „uzbrojone”, kafel Nadawanie mówi „czeka na restart”, a karta pokazuje
+stały wiersz z przyciskami „Zleć restart” i „Cofnij uzbrojenie”. Restart z panelu wykona się dopiero
+przy zgaszonym zapłonie.
 
 [![Uzbrojone po restarcie](../../assets/screenshots/panel-dashboard-cantx-armed.png)](../../assets/screenshots/panel-dashboard-cantx-armed.png)
 
-Po restarcie znaczek w nagłówku mówi „CAN: uzbrojone”, a bramka jest gotowa.
+Po restarcie kafel Nadawanie na pasku stanu mówi „uzbrojone” (niebieski), a bramka jest gotowa.
 
 [![Program z nadawaniem otwarty z sieci domowej](../../assets/screenshots/panel-dashboard-cantx-home-network.png)](../../assets/screenshots/panel-dashboard-cantx-home-network.png)
 

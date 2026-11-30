@@ -159,14 +159,14 @@ void netPublishStatus(StatusSnapshot& s);
 // Call in a while loop: at most NET_REQ_QUEUE_LEN requests per pass.
 // What main.cpp does:
 //   CONSOLE_LINE : conPrintf("# www> %s\n", rq.text); handleLine(rq.text, now, false /* not from USB */);
-//                  with fromUsb == false and carBusy, handleLine rejects "test", "vol N" and "map Z NA"
-//                  ("[www] skipped: the car needs the device").
+//                  with fromUsb == false and carBusy, cmdHandleLine (console_cmds.cpp) rejects "test", "vol N",
+//                  "map FROM TO", "map reset", "lang CODE" and "settings import" ("[www] skipped: ...").
 //   SET_KEYMAP   : if (keyCustom.parseMap(rq.text, strlen(rq.text))) {
 //                      char buf[xp::KeyCustomizer::MAP_TEXT_MAX]; keyCustom.serializeMap(buf, sizeof(buf));
-//                      if (settingsSetKeyMap(buf) != SetResult::OK) conPrintln("[key] table write failed");
+//                      if (settingsSetKeyMap(buf) != SetResult::OK) conPrintln("[key] table write FAILED ...");
 //                  } else conPrintln("[key] bad table from the panel");
 //                  (the text from serializeMap is saved, not the raw request text)
-//   RESET_KEYMAP : keyCustom.resetMap(); if settingsClearKeyMap() != OK: "[key] table write failed".
+//   RESET_KEYMAP : keyCustom.resetMap(); if settingsClearKeyMap() != OK: "[key] table write FAILED ...".
 bool netTakeRequest(NetRequest& out, uint32_t nowMs);
 
 // The heart of network handling, call on EVERY loop pass, after the car logic. In order:

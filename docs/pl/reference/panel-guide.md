@@ -83,15 +83,22 @@ je tam tylko wtedy, gdy zmieniasz nazwę projektu.
 
 - **Kropka** obok nazwy: połączenie z urządzeniem. Gdy zniknie, baner mówi
   „Brak połączenia z urządzeniem”, a panel próbuje dalej.
-- **Plakietki:** wersja programu, tryb pracy (`tryb: obok skrzynki` albo `tryb: dekoder`,
-  plakietka dekodera jest wyróżniona) i stała plakietka „CAN: tylko nasłuch”. „Obok skrzynki” to
-  ten sam tryb, który konsola wypisuje jako `alongside the box`, a `ver` jako `listen`.
+- **Plakietki:** wersja programu i tryb pracy (`tryb: obok skrzynki` albo `tryb: dekoder`,
+  plakietka dekodera jest wyróżniona). „Obok skrzynki” to ten sam tryb, który konsola wypisuje
+  jako `alongside the box`, a `ver` jako `listen`.
+- **Pasek stanu:** cztery kafle widoczne na każdej zakładce, wypełniane z tego samego odczytu
+  stanu co Pulpit (bez dodatkowych zapytań do urządzenia):
 
-> [!WARNING]
-> **Plakietka „CAN: tylko nasłuch” nigdy się nie zmienia**
->
-> Zostaje taka sama w programie z nadawaniem na CAN (`decoder_tx_wifi`). Prawdziwy stan
-> nadawania jest tylko na karcie **Magistrala CAN** na Pulpicie.
+  | Kafel | Co mówi | Dokąd prowadzi |
+  |---|---|---|
+  | **CAN** | „żyje, N/s”, „cisza” albo „błąd” | karta Magistrala CAN |
+  | **Radio** | „odpowiada” (ramka od radia w ostatnich 90 s), „milczy”, „nie odezwało się” albo „port: błąd” | zakładka Radio |
+  | **Czujniki** | stan czujników parkowania z ramki auta albo „dźwięk: błąd” | karta Czujniki parkowania |
+  | **Nadawanie** | „tylko nasłuch”, „czeka na restart”, „uzbrojone” (niebieski), „ZABLOKOWANE” (czerwony) albo „program tylko słucha” | karta Nadawanie na CAN |
+
+  Gdy panel nie dostał odczytu stanu przez 3 s, wszystkie kafle szarzeją i mówią „brak danych”.
+- Panel pamięta ostatnią zakładkę w tej przeglądarce i wraca do niej po zalogowaniu (poza
+  zakładką CAN, która dokłada odpytywanie urządzenia).
 
 - **Zakładki**: Pulpit, CAN, Radio, Konsola, System, na telefonie na dole, a na szerokim ekranie
   pod górnym paskiem. Zakładka przeglądarki w tle nie odpytuje urządzenia.
@@ -142,10 +149,14 @@ Radio.
 ### Magistrala CAN {#can-bus}
 
 Wiersze: **Ramek / s**, **Odebrane**, **Zgubione (kolejka)**, **Zgubione (kontroler)**, **Błędy
-magistrali**, **Magistrala żyje**, **Nadawanie na CAN**.
+magistrali**, **Magistrala żyje**. W programie bez nadawania jest też wiersz **Nadawanie na CAN**
+z tekstem „brak (program bez nadawania)”.
 
-W programie bez nadawania **Nadawanie na CAN** pokazuje „brak (program bez nadawania)”. W programie
-zbudowanym z `decoder_tx_wifi` karta pokazuje też ramkę z ostrzeżeniem i dwa przyciski:
+### Nadawanie na CAN {#can-transmission}
+
+Karta jest widoczna tylko w programie zbudowanym z `decoder_tx_wifi`. Zbiera wszystko o nadawaniu:
+stan teraz, stan po restarcie lub wybudzeniu, stan bramy (z przyczyną blokady), ostatnią komendę
+radia z wynikiem, liczniki i włączone pozycje ustawień.
 
 > [!CAUTION]
 > **Nadaje na magistralę auta**
@@ -154,15 +165,22 @@ zbudowanym z `decoder_tx_wifi` karta pokazuje też ramkę z ostrzeżeniem i dwa 
 > następnym restarcie. Najpierw przeczytaj [Nadawanie na magistralę CAN](../safety/transmit.md). Przycisk
 > jeszcze raz pyta, zanim cokolwiek zrobi.
 
-- **Uzbrój nadawanie 15B** wysyła `cantx on`. Uzbrojenie działa po restarcie i tylko dla tego
-  programu.
-- **Rozbrój** wysyła `cantx off` i działa od razu.
+- **Uzbrój nadawanie 15B** wysyła `cantx on`. Uzbrojenie zapisuje się od razu, a działa od
+  następnego startu programu: po restarcie albo po wybudzeniu z uśpienia, i tylko dla tego programu.
+  Do tego czasu karta pokazuje stały wiersz z przyciskami **Zleć restart** i **Cofnij uzbrojenie**
+  (oba tylko z sieci urządzenia). Restart z panelu wykona się dopiero przy zgaszonym zapłonie (radio
+  bez ACC), gdy auto nie potrzebuje urządzenia.
+- **Rozbrój** wysyła `cantx off`, działa od razu i nie pyta (to kierunek bezpieczny). Stoi na
+  przeciwnym końcu wiersza niż „Uzbrój”.
+- Wynik widać w karcie, nie w znikającym dymku: gdy stan się nie zmienił (na przykład auto używa
+  urządzenia: wsteczny albo czujniki), karta mówi „Nie zapisano”.
 - Oba przyciski działają tylko wtedy, gdy telefon jest połączony z **siecią urządzenia**. Przez
-  sieć domową są nieaktywne, a ramka to mówi.
-- Pod przyciskami: stan teraz, stan po restarcie, stan bramy (z przyczyną błędu, jeśli jest)
-  i włączone pozycje maski ustawień.
+  sieć domową są nieaktywne, a karta to mówi.
+- `cantx on` i `vset on NN` wpisane w zakładce Konsola pytają tak samo jak przycisk.
+- Gdy uzbrojenie jest zapisane i jeszcze nieczynne, każde pytanie o restart dodaje zdanie, że po
+  tym restarcie urządzenie będzie nadawać.
 
-[![Pulpit programu z nadawaniem na CAN (decoder_tx_wifi), rozbrojony: karta Magistrala CAN ma ostrzeżenie i dwa przyciski](../../assets/screenshots/pl/panel-dashboard-decoder-tx.png)](../../assets/screenshots/pl/panel-dashboard-decoder-tx.png)
+[![Pulpit programu z nadawaniem na CAN (decoder_tx_wifi), rozbrojony: zrzut sprzed paska stanu i karty Nadawanie na CAN](../../assets/screenshots/pl/panel-dashboard-decoder-tx.png)](../../assets/screenshots/pl/panel-dashboard-decoder-tx.png)
 
 ## CAN {#can}
 

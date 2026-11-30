@@ -275,7 +275,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
- "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"lights":true,"doors":64,
+ "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
          "batteryV":13.21,"outsideTempC":6.5,
          "settings":{"raw260":"A41C8FBBC55000","ageMs":212,"state38":"0290A9B840",
                      "last":{"id":1,"value":1,"result":"refused","tookMs":0,"ageMs":5300,"frame":null},
@@ -361,6 +361,7 @@ a uzbrojenie najpierw pyta, z ostrzeżeniem.
 | `ignitionRaw` | liczba 0..255 albo `null` | bajt 1 ramki `0F6`. Auto wzorcowe: 128 (`80`) wyłączony, 136 (`88`) włączony, 142 (`8E`) silnik pracuje (zmierzone: nagrania w `firmware/test_data/captures/`). `null`, gdy ramka `0F6` jest starsza niż 1 s (także przed pierwszą) |
 | `acc` | wartość logiczna | radio dostaje ACC (w trybie `listen`: dostawałoby; wyjście jest wtedy wyłączone) |
 | `reverse` | wartość logiczna | bieg wsteczny (przy włączonym zapłonie i świeżej ramce) |
+| `busy` | wartość logiczna | auto potrzebuje urządzenia: wsteczny albo aktywne czujniki parkowania (`carNeedsDevice()` w `diag_types.h`, ten sam warunek co `carBusy` w `/api/ota/status`). W tym stanie zapisy flash, próbne pikanie i restart są odrzucane albo czekają. Dodane po 2.0.0; starszy program go nie wysyła |
 | `lights` | wartość logiczna | światła włączone (ramka `036`, przy włączonym zapłonie) |
 | `doors` | liczba (bity) albo `null` | `null`, dopóki od startu nie przyszła ramka drzwi (`128` ze zgaszoną lampką ostrzegawczą albo `1A1`). Otwarte drzwi: 64 (`40`) kierowcy, 128 (`80`) pasażera, 16 (`10`) tył lewe, 32 (`20`) tył prawe, 8 (`08`) bagażnik (zmierzone: próba drzwi w aucie wzorcowym). Znane ograniczenie: gdy zamkną się jedne z kilku otwartych drzwi, wskazanie może zostać, aż zamkną się wszystkie |
 | `batteryV` | liczba z 2 miejscami po przecinku albo `null` | napięcie zasilania mierzone na płytce ZA diodą wejściową, ok. 0,8 V (0,7-0,9 V) poniżej akumulatora (spadku nie zmierzono dokładnie); `null`, gdy płytka nie ma dzielnika albo nie ma 12 V (poniżej 6 V; przy zasilaniu z USB dzielnik daje 0..1,5 V szumu). Panel pokazuje wtedy „brak 12 V (zasilanie z USB)”, a `stat` wypisuje `supply=no 12V (x.xxV)` |
@@ -555,7 +556,7 @@ pojawia się w `/api/log`, `/api/status` albo `/api/keymap`. Kolejka ma 4 miejsc
 (tabela przycisków, Wi-Fi, hasło, cofnięcie) czekają w kolejce do końca tego stanu (zapis do flash
 zatrzymuje odbiór CAN). Linie konsoli wykonują się od razu, chyba że stoją w kolejce za takim
 zapytaniem; z panelu w tym stanie `test`, `vol N`, `map FROM TO` i `map reset` są odrzucane (log:
-`[www] skipped: the car needs the device`).
+`[www] skipped: the car needs the device (reverse or sensors active), try again when parked`).
 
 ### POST /api/cmd {#post-apicmd}
 
@@ -611,7 +612,7 @@ z pól), `401`, `403 ap_only`, `411`, `413`, `429`, `503 busy`.
 Tabela jest zapisywana we flash w postaci, którą urządzenie normalizuje (wielkie litery, bez par
 `X=X`). `GET /api/keymap` pokazuje nowy stan po ok. 300 ms (później, gdy auto potrzebuje
 urządzenia). Gdy zapis się nie uda, tabela działa do restartu, a log mówi
-`[key] table write failed`. Zamiana dla kodu `A4` (księżyc) nie działa: ten przycisk działa jako
+`[key] table write FAILED (works until a restart)`. Zamiana dla kodu `A4` (księżyc) nie działa: ten przycisk działa jako
 wyłącznik ekranu.
 
 ### POST /api/lang {#post-apilang}
