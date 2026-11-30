@@ -74,16 +74,22 @@ The name of the network and the `.local` name come from `ap_ssid_prefix` and `md
 
 - **Dot** next to the name: the connection to the device. When it is lost, a banner says
   "No connection to the device" and the panel keeps trying.
-- **Badges:** the firmware version, the operating mode (`mode: beside the box` or
-  `mode: decoder`, the decoder badge is highlighted) and a fixed badge "CAN: listen only".
-  "Beside the box" is the same mode that the console prints as `alongside the box` and `ver` as
-  `listen`.
+- **Badges:** the firmware version and the operating mode (`mode: beside the box` or
+  `mode: decoder`, the decoder badge is highlighted). "Beside the box" is the same mode that the
+  console prints as `alongside the box` and `ver` as `listen`.
+- **Status bar:** four tiles visible on every tab, filled from the same state snapshot as the
+  Dashboard (no extra requests to the device):
 
-> [!WARNING]
-> **The badge \"CAN: listen only\" never changes**
->
-> It stays the same in the program with CAN transmission (`decoder_tx_wifi`). The real state of
-> transmission is only on the **CAN bus** card of the Dashboard.
+  | Tile | What it says | Where it leads |
+  |---|---|---|
+  | **CAN** | "alive, N/s", "silent" or "error" | the CAN bus card |
+  | **Radio** | "answers" (a frame from the radio in the last 90 s), "silent", "has not responded" or "port error" | the Radio tab |
+  | **Sensors** | the parking-sensor state from the car frame, or "sound: error" | the Parking sensors card |
+  | **Transmit** | "listen only", "armed after restart", "armed" (blue), "BLOCKED" (red) or "listen-only build" | the CAN transmission card |
+
+  When the panel has had no state snapshot for 3 s, every tile goes grey and says "no data".
+- The panel remembers the last tab in this browser and returns to it after login (except the CAN
+  tab, which adds polling of the device).
 
 - **Tabs**: Dashboard, CAN, Radio, Console, System, at the bottom on a phone and under the top bar
   on a wide screen. A tab in the background of the browser does not poll the device.
@@ -134,11 +140,14 @@ Radio on or off, volume, source and the time the radio reports. The Radio tab ha
 ### CAN bus
 
 Rows: **Frames / s**, **Received**, **Lost (queue)**, **Lost (controller)**, **Bus errors**,
-**Bus alive**, **CAN transmission**.
+**Bus alive**. A program without transmission also has the row **CAN transmission** with the
+text "none (firmware without transmission)".
 
-In a program without transmission, **CAN transmission** says "none (firmware without
-transmission)". In the program built with `decoder_tx_wifi` the card also shows a box with a
-warning and two buttons:
+### CAN transmission
+
+The card is shown only in the program built with `decoder_tx_wifi`. It holds everything about
+transmission: the state now, the state after a restart or wake-up, the gate state (with the reason
+of a lock), the last radio command with its result, the counters and the enabled setting items.
 
 > [!CAUTION]
 > **Transmits on the car bus**
@@ -147,15 +156,22 @@ warning and two buttons:
 > next restart. Read [Transmitting on the CAN bus](../safety/transmit.md) first. The button asks once
 > more before it does anything.
 
-- **Arm 15B transmission** sends `cantx on`. Arming takes effect after a restart and only for this
-  firmware.
-- **Disarm** sends `cantx off` and works at once.
+- **Arm 15B transmission** sends `cantx on`. Arming is saved at once and takes effect at the next
+  start of the program: after a restart or after a wake-up from sleep, and only for this firmware.
+  Until then the card shows a standing row with the buttons **Schedule restart** and **Undo arming**
+  (both only from the device network). A restart from the panel is carried out only with the ignition
+  off (the radio has no ACC) and when the car does not need the device.
+- **Disarm** sends `cantx off`, works at once and does not ask (it is the safe direction). It sits
+  at the opposite end of the row from "Arm".
+- The result is shown in the card, not in a toast that disappears: when the state did not change
+  (for example the car is using the device: reverse or sensors), the card says "Not saved".
 - Both buttons work only when your phone is connected to the **device network**. Through the home
-  network they stay disabled and the box says so.
-- Below the buttons: the state now, the state after a restart, the gate state (with the reason of
-  an error, if any) and the enabled items of the settings mask.
+  network they stay disabled and the card says so.
+- `cantx on` and `vset on NN` typed in the Console tab ask the same question as the button.
+- While arming is saved and not yet active, every restart question adds a sentence that the device
+  will transmit after that restart.
 
-[![Dashboard of a build with CAN transmission (decoder_tx_wifi), disarmed: the CAN bus card has the warning and the two buttons](../../assets/screenshots/panel-dashboard-decoder-tx.png)](../../assets/screenshots/panel-dashboard-decoder-tx.png)
+[![Dashboard of a build with CAN transmission (decoder_tx_wifi), disarmed: screenshot taken before the status bar and the CAN transmission card](../../assets/screenshots/panel-dashboard-decoder-tx.png)](../../assets/screenshots/panel-dashboard-decoder-tx.png)
 
 ## CAN
 

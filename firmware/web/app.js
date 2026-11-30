@@ -172,7 +172,10 @@
     pw: null, prevPw: null, remember: false, authed: false, offline: false, lockUntil: 0, helloLockUntil: 0,
     boot: null, status: null, tab: 'pulpit',
     logCur: null, frCur: null, apOnlyUntil: 0,
-    keymap: null, editorLoaded: false, otaBusy: false, otaLoaded: false
+    keymap: null, editorLoaded: false, otaBusy: false, otaLoaded: false,
+    // statusAt: time of the last state snapshot (status bar goes grey without one for 3 s).
+    // txWant: arming change sent from the Transmission card, waiting to be seen in the state.
+    statusAt: 0, txWant: null, tabRestored: false
   };
   // Saved password: sessionStorage (this tab only, the default) or, with "Remember on this device",
   // localStorage (every tab, survives a browser restart). Same key in both; read session first, then local.
@@ -386,6 +389,8 @@
       show($('login'), false);
       show($('app'), true);
       renderStatus(r.data);
+      restoreTab();
+      fitTop();
       if (S.devLang && LANG !== S.devLang) saveLang();
       return true;
     }
@@ -399,15 +404,30 @@
   }
 
   // ---------- tabs ----------
+  // The last tab is remembered in this browser and restored after login. The CAN tab is not restored:
+  // it adds two polling loops, which should start only when the user opens it.
+  const TAB_KEY = 'ui_tab';
+  const TABS = ['pulpit', 'can', 'radio', 'konsola', 'system'];
+  function tabGet() { try { return localStorage.getItem(TAB_KEY); } catch (e) { return null; } }
+  function restoreTab() {
+    if (S.tabRestored) return;
+    S.tabRestored = true;
+    const tb = tabGet();
+    if (tb && tb !== 'can' && TABS.indexOf(tb) >= 0) selectTab(tb);
+  }
   function selectTab(name) {
     S.tab = name;
+    if (S.authed) { try { localStorage.setItem(TAB_KEY, name); } catch (e) { /* no storage */ } }
     document.querySelectorAll('.tabpane').forEach(function (p) { show(p, p.id === 'tab-' + name); });
     document.querySelectorAll('.tabbar button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.tab === name);
       b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false');
     });
     if (name === 'system' && !S.otaLoaded) loadOtaStatus();
-    if (name === 'konsola') { const v = $('log-view'); v.scrollTop = v.scrollHeight; }
+    if (name === 'konsola') {
+      const v = $('log-view'); v.scrollTop = v.scrollHeight;
+      if (S.status) setText($('con-stat'), conStatText(S.status));
+    }
   }
 
   // ---------- label / value pairs ----------
@@ -433,6 +453,7 @@
     K.park = kvGrid($('kv-park'), [['front', 'park.kv.front'], ['rear', 'park.kv.rear'], ['snd', 'park.kv.sound'], ['int', 'park.kv.interval'], ['beep', 'park.kv.beeper']]);
     K.radioDash = kvGrid($('kv-radio-dash'), [['on', 'radio.kv.radio'], ['vol', 'radio.kv.volume'], ['src', 'radio.kv.source'], ['time', 'radio.kv.time']]);
     K.can = kvGrid($('kv-can'), [['fps', 'can.kv.fps'], ['rx', 'can.kv.rx'], ['missed', 'can.kv.missed'], ['overrun', 'can.kv.overrun'], ['err', 'can.kv.bus_errors'], ['alive', 'can.kv.alive'], ['tx', 'can.kv.tx']]);
+    K.tx = kvGrid($('kv-tx'), [['now', 'tx.kv.now'], ['next', 'tx.kv.next'], ['gate', 'tx.kv.gate'], ['last', 'tx.kv.last'], ['cnt', 'tx.kv.counters'], ['items', 'tx.kv.items']]);
     K.radio = kvGrid($('kv-radio'), [['ok', 'radio.kv.uart'], ['tx', 'radio.kv.tx'], ['heard', 'radio.kv.heard'], ['age', 'radio.kv.age'], ['on', 'radio.kv.on'], ['vol', 'radio.kv.volume'], ['muted', 'radio.kv.muted'], ['src', 'radio.kv.source'], ['srcraw', 'radio.kv.source_raw'], ['time', 'radio.kv.time']]);
     K.link = kvGrid($('kv-link'), [['rxFrames', 'link.kv.rx_frames'], ['rxAcks', 'link.kv.rx_acks'], ['rxBadChecksum', 'link.kv.rx_bad_checksum'], ['rxBadLength', 'link.kv.rx_bad_length'], ['rxTimeouts', 'link.kv.rx_timeouts'], ['rxStray', 'link.kv.rx_stray'], ['txFrames', 'link.kv.tx_frames'], ['txAcks', 'link.kv.tx_acks'], ['txSuppressed', 'link.kv.tx_suppressed'], ['txQueue', 'link.kv.tx_queue'], ['txDropped', 'link.kv.tx_dropped'], ['keysDropped', 'link.kv.keys_dropped'], ['txGated', 'link.kv.tx_gated'], ['slotsFull', 'link.kv.slots_full'], ['settings', 'link.kv.settings'], ['air', 'link.kv.air'], ['unknownCount', 'link.kv.unknown']]);
     K.sys = kvGrid($('kv-sys'), [['version', 'sys.kv.version'], ['build', 'sys.kv.build'], ['elf', 'sys.kv.elf'], ['mode', 'sys.kv.mode'], ['uptime', 'sys.kv.uptime'], ['reset', 'sys.kv.reset'], ['ota', 'sys.kv.ota'], ['temp', 'sys.kv.temp'], ['audio', 'sys.kv.audio']]);
@@ -497,49 +518,136 @@
     if (st.refused || st.accepted || st.notAccepted) parts.push(t('set.counts', { refused: st.refused, accepted: st.accepted, notAccepted: st.notAccepted }));
     return parts.join('; ');
   }
-  // Row "CAN transmission": state of the transmit gate (field can.tx since version 0.9.0). Firmware without
-  // transmit hardware reports built = false. Arming switch: renderCanTxBox below.
+  // Last radio command 80 and what the car did with it (car.settings.last); null = none since start.
+  function lastCmdText(st) {
+    if (!st || !st.last) return null;
+    return '80 ' + hex2(st.last.id) + ' ' + hex2(st.last.value) + ': ' + tw(SET_RESULT, st.last.result) + ' (' + fmtAge(st.last.ageMs) + ')';
+  }
+  // Row "CAN transmission" of the bus card: only for firmware that cannot transmit (the row is hidden
+  // in a transmit-capable build, where the Transmission card shows everything).
   function canTxText(tx) {
     if (!tx) return t('cantx.no_data');
-    if (!tx.built) return t('cantx.not_built');
-    let m = t('cantx.summary', { arm: t(tx.armed ? 'cantx.armed' : 'cantx.disarmed'), state: tw(TX_STATE_WORDS, tx.state) });
-    if (typeof tx.armNext === 'boolean' && tx.armNext !== tx.armed) m += ' ' + t('cantx.after_restart', { arm: t(tx.armNext ? 'cantx.armed' : 'cantx.disarmed') });
-    if (tx.fault) m += ', ' + t('cantx.fault_label', { fault: tw(TX_FAULT_WORDS, tx.fault) });
-    m += '; ' + t('cantx.counters', { sent: tx.sent, acked: tx.acked, failed: tx.failed, refused: tx.refused, tec: tx.tec, rec: tx.rec });
-    return m;
+    return t('cantx.not_built');
   }
-  // Arming switch for 15B transmission: only in the transmit-capable build (can.tx.built). The device
-  // accepts "cantx on" / "cantx off" from the panel only from a client in the device's own network
-  // (sys.clientAp); via the home network it answers 403 ap_only. Arming takes effect after a restart.
-  function renderCanTxBox(s) {
+  // Transmission card: only in the transmit-capable build (can.tx.built). The device accepts "cantx on" /
+  // "cantx off" from the panel only from a client in the device's own network (sys.clientAp); via the home
+  // network it answers 403 ap_only. Arming is saved at once and takes effect at the next start of the
+  // program: a restart or a wake-up from sleep. Disarming takes effect immediately.
+  function renderTxCard(s) {
     const tx = s.can ? s.can.tx : null;
-    const box = $('cantx-box');
-    if (!tx || !tx.built) { show(box, false); return; }
-    show(box, true);
+    const built = !!(tx && tx.built);
+    show($('card-tx'), built);
+    $('card-can').classList.toggle('solo', !built);
+    K.can.tx.hidden = built;
+    K.can.tx.previousSibling.hidden = built;
+    if (!built) return;
     const viaAp = !!(s.sys && s.sys.clientAp);
     const next = typeof tx.armNext === 'boolean' ? tx.armNext : tx.armed;
     $('btn-cantx-on').disabled = !viaAp || next;
     $('btn-cantx-off').disabled = !viaAp || (!next && !tx.armed);
-    const parts = [t('cantx.box.now', { state: t(tx.armed ? 'cantx.box.armed_long' : 'cantx.box.disarmed_long') }),
-      t('cantx.box.next', { arm: t(next ? 'cantx.armed' : 'cantx.disarmed') }),
-      tx.fault ? t('cantx.box.gate_fault', { state: tw(TX_STATE_WORDS, tx.state), fault: tw(TX_FAULT_WORDS, tx.fault) })
-        : t('cantx.box.gate', { state: tw(TX_STATE_WORDS, tx.state) })];
-    if (!viaAp) parts.push(t('cantx.box.ap_only'));
-    if (s.car && s.car.settings && typeof s.car.settings.mask === 'number') {
+    show($('tx-ap'), !viaAp);
+    // "Schedule restart" and "Undo" only from the device's own network, like Arm / Disarm: from the home network
+    // "cantx off" is refused (403 ap_only), so a restart that activates arming must not be offered there either.
+    $('btn-tx-restart').disabled = !viaAp;
+    $('btn-tx-undo').disabled = !viaAp;
+    // The same for the restart button of the System tab while arming is waiting: from the home network the
+    // arming could be activated there but not undone.
+    $('btn-restart').disabled = !viaAp && next && !tx.armed;
+    setText(K.tx.now, t(tx.armed ? 'cantx.box.armed_long' : 'cantx.box.disarmed_long'));
+    setText(K.tx.next, t(next ? 'cantx.armed' : 'cantx.disarmed'));
+    setText(K.tx.gate, tx.fault ? t('tx.gate_fault', { state: tw(TX_STATE_WORDS, tx.state), fault: tw(TX_FAULT_WORDS, tx.fault) })
+      : tw(TX_STATE_WORDS, tx.state));
+    K.tx.gate.classList.toggle('bad', !!tx.fault);
+    const st = s.car ? s.car.settings : null;
+    setText(K.tx.last, lastCmdText(st) || t('set.no_cmds'));
+    setText(K.tx.cnt, t('cantx.counters', { sent: tx.sent, acked: tx.acked, failed: tx.failed, refused: tx.refused, tec: tx.tec, rec: tx.rec }));
+    if (st && typeof st.mask === 'number') {
       const ids = [];
-      for (let i = 0; i < 32; i++) if (s.car.settings.mask & (1 << i)) ids.push((i < 16 ? '0' : '') + i.toString(16).toUpperCase());
-      parts.push(t('cantx.box.positions', { list: ids.length ? ids.join(', ') : t('cantx.box.none') }));
+      for (let i = 0; i < 32; i++) if (st.mask & (1 << i)) ids.push((i < 16 ? '0' : '') + i.toString(16).toUpperCase());
+      setText(K.tx.items, t('tx.items', { list: ids.length ? ids.join(', ') : t('cantx.box.none') }));
+    } else setText(K.tx.items, null);
+    // Arming saved but not yet active: a standing row with "Schedule restart" and "Undo" (no toast to miss).
+    show($('tx-pending'), next && !tx.armed);
+    // Result of the last Arm / Disarm from this card: /api/cmd only queues the line, so the proof is the state.
+    if (S.txWant) {
+      if (next === S.txWant.on && (S.txWant.on || !tx.armed)) { S.txWant = null; if (!next) txLine(t('tx.disarmed_now'), 'ok'); }
+      else if (Date.now() - S.txWant.at > 3000) { S.txWant = null; txLine(t('tx.not_saved'), 'bad'); }
     }
-    setText($('cantx-info'), parts.join(' '));
   }
+  function txLine(text, kind) { msg($('tx-msg'), text, kind); }
+  function askArm() {
+    return ask(t('cantx.ask.title'), [t('cantx.ask.p1'), t('cantx.ask.p2'), t('cantx.ask.p3'), t('cantx.ask.p4')], t('cantx.ask.ok'), true);
+  }
+  // "Disarm" and "Undo" are the safe direction: no question.
   async function canTxArm(on) {
-    if (on) {
-      if (!await ask(t('cantx.ask.title'), [t('cantx.ask.p1'), t('cantx.ask.p2'), t('cantx.ask.p3'), t('cantx.ask.p4')],
-        t('cantx.ask.ok'), true)) return;
+    if (on && !await askArm()) return;
+    txLine('', '');
+    // the device skips the arming write while the car needs it: say so instead of sending a line that is dropped
+    if (on && S.status && S.status.car && S.status.car.busy === true) { txLine(t('err.car_busy'), 'bad'); return; }
+    if (await sendCmd(on ? 'cantx on' : 'cantx off', true)) S.txWant = { on: on, at: Date.now() };
+    else txLine(t('tx.cmd_failed', { err: S.cmdErr }), 'bad');
+  }
+
+  // ---------- status bar ----------
+  // Four tiles from the state snapshot that is fetched anyway. cls: '' neutral, ok, idle, bad, on.
+  // The radio counts as answering when its last frame is younger than RADIO_FRESH_MS: with nothing to
+  // report it still sends its clock frame once a minute (measured in the car, 20.11.2026).
+  const RADIO_FRESH_MS = 90000;
+  function tile(id, cls, text) {
+    const n = $(id);
+    const c = 'tile' + (cls ? ' ' + cls : '');
+    if (n.className !== c) n.className = c;
+    setText(n.lastChild, text);
+  }
+  function renderTiles(s) {
+    const can = s.can, radio = s.radio, park = s.park, tx = can.tx;
+    $('sbar').classList.remove('stale');
+    if (!can.ok) tile('tile-can', 'bad', t('sb.fail'));
+    else if (!can.busAlive) tile('tile-can', 'idle', t('can.silent'));
+    else tile('tile-can', 'ok', t('sb.can_alive', { fps: can.framesPerSec }));
+    if (!radio.ok) tile('tile-radio', 'bad', t('sb.radio_port'));
+    else if (!radio.heard) tile('tile-radio', 'idle', t('radio.not_heard'));
+    else if (radio.ageMs !== null && radio.ageMs < RADIO_FRESH_MS) tile('tile-radio', 'ok', t('sb.radio_ok'));
+    else tile('tile-radio', 'idle', t('sb.radio_quiet'));
+    if (!s.audio.ok) tile('tile-park', 'bad', t('sb.audio_fail'));
+    else if (!park.fresh) tile('tile-park', '', t('park.status.no_frame'));
+    else {
+      const f = tw(PARK_STATUS, park.frontStatus), r = tw(PARK_STATUS, park.rearStatus);
+      const act = park.frontStatus === 4 || park.rearStatus === 4, off = park.frontStatus === 2 || park.rearStatus === 2;
+      tile('tile-park', act ? 'ok' : off ? 'idle' : '', f === r ? f : f + ' / ' + r);
     }
-    if (await sendCmd(on ? 'cantx on' : 'cantx off')) {
-      toast(t(on ? 'cantx.toast_armed' : 'cantx.toast_disarmed'));
-    }
+    if (!tx || !tx.built) tile('tile-tx', '', t('sb.tx_listen_only'));
+    else if (tx.fault) tile('tile-tx', 'bad', t('sb.tx_blocked'));
+    else if (tx.armed) tile('tile-tx', 'on', t('cantx.armed'));
+    else if (tx.armNext) tile('tile-tx', 'idle', t('sb.tx_pending'));
+    else tile('tile-tx', '', t('sb.tx_listen'));
+  }
+  // No state snapshot for 3 s (no connection, 503, lockout, tab was in the background): the tiles would
+  // show an old state as current, so they go grey and say so.
+  function markStale() {
+    if (!S.authed || Date.now() - S.statusAt <= 3000) return;
+    $('sbar').classList.add('stale');
+    ['tile-can', 'tile-radio', 'tile-park', 'tile-tx'].forEach(function (id) { tile(id, '', t('sb.stale')); });
+  }
+  // A tile leads to the place that explains it.
+  function goTile(where) {
+    if (where === 'radio') { selectTab('radio'); return; }
+    selectTab('pulpit');
+    let card = $('card-' + where);
+    if (card.hidden) card = $('card-can');
+    card.scrollIntoView({ block: 'start' });
+  }
+  // The tab bar of a wide window sticks right under the header: tell the style sheet the real header height.
+  function fitTop() { document.documentElement.style.setProperty('--top-h', $('top').offsetHeight + 'px'); }
+  // Console tab: one line of car state above the log.
+  function conStatText(s) {
+    const car = s.car, park = s.park;
+    const ign = car.ignitionRaw === null ? t('common.no_frame') : hex2(car.ignitionRaw) +
+      (IGN.values && has.call(IGN.values, String(car.ignitionRaw)) ? ' ' + t(IGN.values[String(car.ignitionRaw)]) : '');
+    return [t(IGN.label) + ': ' + ign,
+      t('park.kv.front') + ': ' + tw(PARK_STATUS, park.frontStatus),
+      t('park.kv.rear') + ': ' + tw(PARK_STATUS, park.rearStatus),
+      t('tx.kv.last') + ': ' + (lastCmdText(car.settings) || '\u2014')].join('; ');
   }
   function doorsText(d) {
     if (typeof d !== 'number') return t('common.no_frame');   // null: no door frame has arrived since start
@@ -556,15 +664,15 @@
   function renderStatus(s) {
     if (!s || !s.sys) return;
     S.status = s;
+    S.statusAt = Date.now();
     if (typeof s.sys.boot === 'number') checkBoot(s.sys.boot);
     const sys = s.sys, can = s.can, car = s.car, park = s.park, radio = s.radio, wifi = s.wifi, audio = s.audio;
 
     setText($('badge-ver'), 'v' + sys.version);
     setText($('badge-mode'), t(sys.mode === 'decoder' ? 'app.mode.decoder' : 'app.mode.listen'));
     $('badge-mode').classList.toggle('warn', sys.mode === 'decoder');
-    const txOn = can.tx && can.tx.armed;   // armed transmit build: no "listen only"
-    setText($('badge-can'), txOn ? 'CAN: ' + t('cantx.armed') : t('app.listen_badge'));
-    $('badge-can').className = 'badge ' + (txOn ? 'warn' : 'listen');
+    renderTiles(s);
+    if (S.tab === 'konsola') setText($('con-stat'), conStatText(s));
 
     // Dashboard
     // ignitionRaw = null: no fresh 0F6 frame (a stale byte is not a reading).
@@ -593,6 +701,9 @@
       setText($('vol-val'), audio.volume + ' %');
     }
     vr.disabled = !audio.ok;
+    // car.busy (firmware after 2.0.0; absent in older ones = not known = enabled): the device would skip the test
+    $('btn-test').disabled = car.busy === true;
+    show($('test-busy'), car.busy === true);
     setText(K.radioDash.on, !radio.heard ? t('radio.not_heard') : t(radio.on ? 'common.on' : 'common.off'));
     // The radio has not responded: the fields hold default values (0), not a reading.
     setText(K.radioDash.vol, radio.heard ? (radio.muted ? t('radio.vol_muted', { v: radio.volume }) : radio.volume) : null);
@@ -605,8 +716,7 @@
     setText(K.can.err, num(can.busErrors));
     setText(K.can.alive, can.busAlive ? t('common.yes') : t('can.silent'));
     setText(K.can.tx, canTxText(can.tx));
-    renderCanTxBox(s);
-    K.can.tx.classList.toggle('bad', !!(can.tx && can.tx.fault));
+    renderTxCard(s);
     K.can.missed.classList.toggle('bad', can.missed > 0);
     K.can.overrun.classList.toggle('bad', can.overrun > 0);
     $('can-state').className = 'dot ' + (can.ok && can.busAlive ? 'ok' : can.ok ? 'idle' : 'bad');
@@ -753,24 +863,38 @@
 
   const hist = [];
   let histPos = 0;
-  async function sendCmd(line) {
+  // confirmed = true: the caller has already asked (button "Arm") or the command needs no question.
+  // "cantx on" and "vset on NN" typed in the console get the same question as the buttons would ask:
+  // both let the device write to the car. The patterns match the device parser (lib/core/can_tx_arm.cpp:
+  // lower case, any number of spaces). Returns true when the device accepted the line; S.cmdErr = error text.
+  async function sendCmd(line, confirmed) {
     line = line.trim();
-    if (!line) return;
-    if (!/^[\x20-\x7E]{1,127}$/.test(line)) { toast(t('console.bad_cmd'), true); return; }
-    if (/^wifi(\s|$)/i.test(line)) { toast(t('console.no_wifi'), true); return; }
+    S.cmdErr = '';
+    if (!line) { S.cmdErr = t('console.bad_cmd'); return false; }
+    if (confirmed !== true) {
+      if (/^cantx +on$/.test(line)) { if (!await askArm()) return false; }
+      else if (/^(vset|ust) +on( |$)/.test(line)) {
+        if (!await ask(t('vset.ask.title'), [t('vset.ask.p1', { cmd: line }), t('vset.ask.p2')], t('vset.ask.ok'), true)) return false;
+      }
+    }
+    if (!/^[\x20-\x7E]{1,127}$/.test(line)) { S.cmdErr = t('console.bad_cmd'); toast(S.cmdErr, true); return false; }
+    if (/^wifi(\s|$)/i.test(line)) { S.cmdErr = t('console.no_wifi'); toast(S.cmdErr, true); return false; }
     if (hist[hist.length - 1] !== line) hist.push(line);
     if (hist.length > 50) hist.shift();
     histPos = hist.length;
     const r = await api('POST', '/api/cmd', { form: { line: line } });
     if (r.status === 200) return true;
-    toast(t('console.cmd_error', { cmd: line, err: errText(r) }), true);
+    S.cmdErr = errText(r);
+    // the refusal also goes into the console log: a toast is gone after 4 s
+    addLogLines([[null, t('console.cmd_error', { cmd: line, err: S.cmdErr })]], true);
+    toast(t('console.cmd_error', { cmd: line, err: S.cmdErr }), true);
     return false;
   }
 
   // ---------- CAN: /api/frames and /api/table ----------
   const TRACE_KEEP = 300;
   const trace = [];            // latest frames for the preview: [ms, id, data]
-  const rec = { on: false, lines: [], frames: 0, started: 0, header: '' };
+  const rec = { on: false, lines: [], frames: 0, started: 0, header: '', saved: false };
   let canPaused = false;
   function masked(id) { return $('mask-vin').checked && VIN_IDS[id] === 1; }
   function canFilter() { return $('can-filter').value.trim().toUpperCase(); }
@@ -905,6 +1029,7 @@
       out.push(l);
     });
     saveFile(IDENT.slug + '_can_' + stamp() + '.log', new Blob([out.join('\n') + '\n'], { type: 'text/plain' }));
+    if (!rec.on) rec.saved = true;
   }
   async function downloadDeviceTrace() {
     const mask = $('mask-vin').checked;
@@ -1211,12 +1336,13 @@
   // With a silent bus and no computer on USB the device waits 60 s for a client, then turns Wi-Fi off
   // and falls asleep (lib/core/net_policy.h); it is then woken only by CAN traffic or power being reapplied.
   function rejoinHint() { return t('ota.rejoin'); }
-  async function waitReboot(oldBoot, limitMs, label) {
+  async function waitReboot(oldBoot, limitMs, label, line) {
+    line = line || otaLine;
     const t0 = Date.now();
     while (Date.now() - t0 < limitMs) {
       await sleep(1000);
       const sec = Math.round((Date.now() - t0) / 1000);
-      otaLine(t('ota.wait', { label: label, s: sec }) + (sec >= 20 ? '. ' + rejoinHint() : ''), 'warn');
+      line(t('ota.wait', { label: label, s: sec }) + (sec >= 20 ? '. ' + rejoinHint() : ''), 'warn');
       const r = await rawFetch('GET', '/api/hello', { noAuth: true, timeout: 2500 }, null);
       if (r.status === 200 && r.data && typeof r.data.boot === 'number' && r.data.boot !== oldBoot) {
         setOffline(false);
@@ -1381,14 +1507,20 @@
       await afterRestart(null, modeChange, t('ota.what_prev'));
     } finally { S.otaBusy = false; }
   }
-  async function restart() {
-    if (!await ask(t('ota.restart_title'), t('ota.restart_ask'), t('ota.restart_ok'), true)) return;
+  // line: where the progress is written (the firmware card by default, the Transmission card for its button).
+  // With arming saved and not yet active the question says what this restart will switch on.
+  async function restart(line) {
+    line = line || otaLine;
+    const tx = S.status && S.status.can ? S.status.can.tx : null;
+    const text = [t('ota.restart_ask')];
+    if (tx && tx.built && tx.armNext && !tx.armed) text.push(t('tx.restart_arms'));
+    if (!await ask(t('ota.restart_title'), text, t('ota.restart_ok'), true)) return;
     const oldBoot = S.boot;
     const r = await api('POST', '/api/restart');
-    if (r.status !== 200) { toast(t('ota.restart_error', { err: errText(r) }), true); return; }
-    toast(t('ota.restart_scheduled'));
-    if (await waitReboot(oldBoot, 120000, t('ota.wait_restart_short'))) otaLine(t('ota.restarted'), 'ok');
-    else otaLine(t('ota.no_return_wait') + ' ' + rejoinHint(), 'bad');
+    if (r.status !== 200) { line(t('ota.restart_error', { err: errText(r) }), 'bad'); return; }
+    line(t('ota.restart_scheduled'), 'warn');
+    if (await waitReboot(oldBoot, 120000, t('ota.wait_restart_short'), line)) line(t('ota.restarted'), 'ok');
+    else line(t('ota.no_return_wait') + ' ' + rejoinHint(), 'bad');
   }
 
   function renderOta(st) {
@@ -1529,6 +1661,12 @@
     document.querySelectorAll('[data-cmd]').forEach(function (b) {
       b.addEventListener('click', function () { sendCmd(b.dataset.cmd); });
     });
+    document.querySelectorAll('.tile').forEach(function (b) {
+      b.addEventListener('click', function () { goTile(b.dataset.go); });
+    });
+    on('btn-tx-restart', 'click', function () { restart(txLine); });
+    on('btn-tx-undo', 'click', function () { canTxArm(false); });
+    window.addEventListener('resize', fitTop);
     on('vol-range', 'input', function () { volDrag = true; setText($('vol-val'), $('vol-range').value + ' %'); });
     on('vol-range', 'change', sendVolume);
     on('btn-test', 'click', function () { sendCmd('test'); });
@@ -1544,10 +1682,17 @@
       if (!canPaused) rerenderTrace();
     });
     on('btn-rec', 'click', function () {
-      if (!rec.on) {
-        rec.lines = []; rec.frames = 0; rec.started = Date.now(); rec.header = recHeader(); rec.on = true;
-      } else rec.on = false;
-      updateRec();
+      if (rec.on) { rec.on = false; updateRec(); return; }
+      // a new recording replaces the previous one: ask when that one has not been downloaded
+      const go = rec.lines.length && !rec.saved ? ask(t('can.rec.ask_title'), t('can.rec.ask_text'), t('can.rec.ask_ok'), true) : Promise.resolve(true);
+      go.then(function (yes) {
+        if (!yes) return;
+        rec.lines = []; rec.frames = 0; rec.started = Date.now(); rec.header = recHeader(); rec.on = true; rec.saved = false;
+        updateRec();
+      });
+    });
+    window.addEventListener('beforeunload', function (e) {
+      if (rec.on || (rec.lines.length && !rec.saved)) { e.preventDefault(); e.returnValue = ''; }
     });
     on('btn-rec-save', 'click', saveRecording);
     on('btn-trace-dl', 'click', downloadDeviceTrace);
@@ -1580,10 +1725,10 @@
     on('btn-ota', 'click', startOta);
     on('btn-ota-refresh', 'click', loadOtaStatus);
     on('btn-rollback', 'click', rollback);
-    on('btn-restart', 'click', restart);
+    on('btn-restart', 'click', function () { restart(); });
     otaStep();     // step 1 of the wizard is marked as the one to do from the start
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('modal').hidden) $('modal-cancel').click(); });
-    setInterval(function () { updateBanner(); if (rec.on) updateRec(); }, 1000);
+    setInterval(function () { updateBanner(); markStale(); if (rec.on) updateRec(); }, 1000);
 
     // Polling (contract, chapter 7)
     loop(pollStatus, 500, always);
@@ -1594,6 +1739,7 @@
     helloLoop();
 
     applyI18n();
+    fitTop();
     selectTab('pulpit');
     const saved = storeGet();
     if (saved) tryLogin(saved, S.remember);

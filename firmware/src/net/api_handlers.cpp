@@ -221,6 +221,9 @@ static esp_err_t handleStatus(httpd_req_t* req) {
     if (s.ignitionFresh) j.unum(s.ignitionRaw); else j.null();      // a stale byte is not a reading
     j.key("acc"); j.boolean(s.acc);
     j.key("reverse"); j.boolean(s.reverse);
+    // The car needs the device (reverse or active sensors): commands that write flash, the test beep and a
+    // restart are refused or wait in this state. Lets the panel say so before the user tries (added after 2.0.0).
+    j.key("busy"); j.boolean(carNeedsDevice(s));
     j.key("lights"); j.boolean(s.lights);
     j.key("doors");
     if (s.doorsKnown) j.unum(s.doors); else j.null();               // no door frame: unknown

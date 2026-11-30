@@ -19,7 +19,7 @@ You need uv and the code of the repository, see [Flash the firmware](../quick-st
     ```
 
 4. Press Enter, type `ver` and press Enter. Expected: a line that starts with `[ver]`, for
-   example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28`.
+   example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`.
 5. Leave the monitor with Ctrl+C.
 
 If the monitor cannot open the port, another program uses it (a second monitor, an upload). Close
@@ -79,8 +79,8 @@ The command names are English. Some old command names still work as aliases, see
 |---|---|
 | `stat` | Mode, driver state, CAN counters, ignition, ACC, reverse, lights, the last parking sensor frame and the CAN transmit gate. Details below. |
 | `radio` | What came from the radio over UART: frame counters, errors, the last volume, time and source. |
-| `ver` | Product, version, mode and build time, for example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28`. |
-| `help` | The list of commands. Any unknown command prints `Unknown command: ...` and the same list. |
+| `ver` | Product, version, mode and build time, for example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`. |
+| `help` | The list of commands in four lines (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Any unknown command prints `Unknown command: "..."` and the same list. |
 
 `stat` prints lines like these:
 
@@ -90,6 +90,7 @@ The command names are English. Some old command names still work as aliases, see
 [stat] ignition=1 (0x8E) acc=1 reverse=0 lights=1
 [park] rear=5 front=4 sound=1 front interval=0x18 zones rear 777 front 537
 [stat] can-tx=none sent=0 acked=0 failed=0 refused=0
+[stat] switches: dump=0 rxlog=1 keys=1 doorswap=1
 ```
 
 - `rx` = frames received, `lost` = frames lost because the receive queue was full, `errors` =
@@ -117,7 +118,7 @@ third should stay at 0 (the third counts frames the radio protocol could not fra
 
 | Command | What it does |
 |---|---|
-| `vol N` | Beep volume, `N` = 0 to 100 percent. The device limits it to its upper limit (80 %, `AUDIO_VOLUME_MAX` in `firmware/src/config.h`). |
+| `vol N` | Beep volume, `N` = 0 to 100 percent. The device limits it to its upper limit (80 %, `AUDIO_VOLUME_MAX` in `firmware/src/config.h`). It says so when it limits the value. Any other argument (`vol abc`) is refused: `[audio] usage: ...`, the volume stays. |
 | `test` | 1.5 s of test beeping, without the car. |
 
 A volume below 15 % works only until the next restart. After a restart the volume is at least
@@ -137,7 +138,7 @@ beside-the-box mode the device sends nothing to the radio, and the reply ends wi
 | `ku CODE` | Sends only "released". Together with `kd` this tests buttons that the radio treats differently when held. |
 | `keys` | Switches the printing of button events on or off. Every call flips it: `[key] printing=1`, then `[key] printing=0`. |
 | `map` | Lists the button remapping table: `[key] swap 9F -> 9B` (a car button with code `9F` sends `9B` to the radio). |
-| `map FROM TO` | Adds a remapping, both codes in hex: `map 9B 1F`. `map 9B 9B` removes it. Stored in flash. At most 16 entries (`[key] swap table full`). |
+| `map FROM TO` | Adds a remapping, both codes in hex: `map 9B 1F`. `map 9B 9B` removes it. Stored in flash. At most 16 entries (`[key] swap table full`). A malformed entry (`map 9B 1FF`) is refused and stores nothing. Empty table: `[key] swap table empty`. |
 | `map reset` | Back to the default remappings of the car profile (none in `generic`). Stored in flash. |
 | `rxlog` | Switches the printing of frames from the radio on or off (`[radio_rx] ...`). |
 | `doorswap` | Swaps left and right doors in the frame for the radio, until the next restart. |
@@ -264,14 +265,14 @@ but Wi-Fi stays as it is until the upload ends.
 |---|---|
 | USB console | everything |
 | web panel, phone on the **device network** | everything except `wifi ...`, `cantx reset` and `set NN VV` |
-| web panel through the **home network** | reading commands; changes only after `wifi lan on` on USB; `cantx on/off` and `vset on/off NN` never |
+| web panel through the **home network** | nothing: every command from the panel console (also `stat`) is refused with `ap_only` until you type `wifi lan on` on USB; then everything as on the device network except `cantx on/off` and `vset on/off NN` |
 
 While reverse gear is engaged or the parking sensors are active:
 
 - the panel refuses `test`, `vol N`, `map FROM TO`, `map reset`, `lang CODE` and `settings import`
-  (`[www] skipped: the car needs the device`);
+  (`[www] skipped: the car needs the device (reverse or sensors active), try again when parked`);
 - USB runs `test`, `vol N`, `map FROM TO` and `map reset` at once and writes them to flash later.
-  It says so with `[audio] volume write deferred: the car needs the device`, later
+  It says so with `[audio] volume write deferred until reverse is off and the sensors are idle (works now, stored then)`, later
   `[audio] deferred volume write 40%: done`. The same for the key table (`[key] ...`);
 - USB refuses `lang CODE` and `settings import` (`... try again shortly`).
 

@@ -38,8 +38,9 @@ counts down; the lock grows with each new series.
 
 [![Dashboard, listen-only build, engine running, front sensors beeping](../../assets/screenshots/panel-dashboard.png)](../../assets/screenshots/panel-dashboard.png)
 
-The home screen of the listen-only build. The header says the mode ("beside the box") and
-"CAN: listen only": this firmware cannot send anything on the car bus.
+The home screen of the listen-only build. The header says the mode ("beside the box"); the
+Transmit tile of the status bar says "listen-only build": this firmware cannot send anything on the
+car bus. (The screenshots on this page were taken before the status bar was added.)
 
 [![Dashboard in the light scheme](../../assets/screenshots/panel-dashboard-light.png)](../../assets/screenshots/panel-dashboard-light.png)
 
@@ -122,8 +123,9 @@ Below 15 % the volume is not stored: a very low value saved by mistake would mut
 
 [![Build with CAN transmission, disarmed](../../assets/screenshots/panel-dashboard-decoder-tx.png)](../../assets/screenshots/panel-dashboard-decoder-tx.png)
 
-Only this build can send on the car bus, and only after it is armed. The CAN bus card shows the
-warning, the gate state and the two buttons.
+Only this build can send on the car bus, and only after it is armed. A separate CAN transmission
+card shows the state, the gate, the last radio command, the warning and the Disarm / Arm buttons at
+the two ends of a row.
 
 [![Arming CAN transmission: the dialog with its warnings](../../assets/screenshots/panel-dashboard-cantx-arm-dialog.png)](../../assets/screenshots/panel-dashboard-cantx-arm-dialog.png)
 
@@ -131,12 +133,14 @@ Arming asks once more and says what will be sent, how it was tested and how to d
 
 [![Arming stored: it takes effect after a restart](../../assets/screenshots/panel-dashboard-cantx-arm-stored.png)](../../assets/screenshots/panel-dashboard-cantx-arm-stored.png)
 
-Arming is stored but the device keeps listening until it restarts: the row says "after restart:
-armed".
+Arming is stored but the device keeps listening until it restarts or wakes up: the row "After a
+restart or wake-up" says "armed", the Transmit tile says "armed after restart", and the card shows a
+standing row with "Schedule restart" and "Undo arming". A restart from the panel is carried out only
+with the ignition off.
 
 [![Armed after the restart](../../assets/screenshots/panel-dashboard-cantx-armed.png)](../../assets/screenshots/panel-dashboard-cantx-armed.png)
 
-After the restart the header badge reads "CAN: armed" and the gate is ready.
+After the restart the Transmit tile of the status bar reads "armed" (blue) and the gate is ready.
 
 [![Transmit build opened from the home network](../../assets/screenshots/panel-dashboard-cantx-home-network.png)](../../assets/screenshots/panel-dashboard-cantx-home-network.png)
 

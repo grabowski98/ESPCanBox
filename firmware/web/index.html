@@ -35,14 +35,21 @@
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
 </svg>
-<header class="top"><div class="top-in">
+<header class="top" id="top"><div class="top-in">
   <div class="brand"><span id="conn" class="dot ok" data-i18n-title="app.conn_title"></span>
     <!-- Project icon (connector housing): docs/assets/brand/panel-header-icon.svg in the text colour, pin holes cut out. -->
     <svg class="mark" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M5 21L5 20L4 20L4 7L5 7L5 6L9 6L9 3L15 3L15 6L19 6L19 7L20 7L20 20L19 20L19 21ZM8 18L7 18L7 15L8 15ZM10 9L11 9L11 12L10 12ZM14 12L13 12L13 9L14 9ZM10 15L11 15L11 18L10 18ZM17 12L16 12L16 9L17 9ZM17 18L16 18L16 15L17 15ZM14 18L13 18L13 15L14 15ZM8 12L7 12L7 9L8 9Z"/></svg><b>{{PROJECT_NAME}}</b></div>
   <div class="badges">
     <span class="badge" id="badge-ver">v—</span>
     <span class="badge" id="badge-mode" data-i18n="app.mode_unknown"></span>
-    <span class="badge listen" id="badge-can" data-i18n="app.listen_badge"></span>
+  </div>
+  <!-- Status bar: four tiles filled from /api/status (no request of its own), visible on every tab.
+       A tile leads to the place that explains its state (data-go, app.js goTile). -->
+  <div class="sbar" id="sbar">
+    <button type="button" class="tile" id="tile-can" data-go="can"><span data-i18n="nav.can"></span><b>—</b></button>
+    <button type="button" class="tile" id="tile-radio" data-go="radio"><span data-i18n="nav.radio"></span><b>—</b></button>
+    <button type="button" class="tile" id="tile-park" data-go="park"><span data-i18n="sb.park"></span><b>—</b></button>
+    <button type="button" class="tile" id="tile-tx" data-go="tx"><span data-i18n="sb.tx"></span><b>—</b></button>
   </div>
 </div></header>
 <div id="banner" class="banner" hidden></div>
@@ -99,13 +106,14 @@
         <p class="muted small legend"><span class="sw z0"></span><span data-i18n="car.legend.very_close"></span> <span class="sw z3"></span><span data-i18n="car.legend.close"></span> <span class="sw z5"></span><span data-i18n="car.legend.far"></span> <span class="sw door-open"></span><span data-i18n="car.legend.open"></span></p>
         <dl class="kv" id="kv-car"></dl>
       </div>
-      <div class="card">
+      <div class="card" id="card-park">
         <h2><svg class="ic g-park" aria-hidden="true"><use href="#i-park"/></svg><span data-i18n="park.title"></span> <span class="tag warn" id="park-stale" hidden data-i18n="park.stale"></span></h2>
         <dl class="kv" id="kv-park"></dl>
         <label for="vol-range"><span data-i18n="park.volume_label"></span> <b id="vol-val">—</b></label>
         <input id="vol-range" class="range" type="range" min="0" max="80" step="1" value="0">
         <div class="toolbar">
-          <button class="btn ghost small" id="btn-test" type="button" data-i18n="park.test_beep"></button>
+          <button class="btn" id="btn-test" type="button" data-i18n="park.test_beep"></button>
+          <span class="muted small" id="test-busy" hidden data-i18n="err.car_busy"></span>
         </div>
         <p class="muted small" data-i18n="park.volume_note"></p>
       </div>
@@ -113,16 +121,28 @@
         <h2><svg class="ic g-radio" aria-hidden="true"><use href="#i-radio"/></svg><span data-i18n="radio.title"></span></h2>
         <dl class="kv" id="kv-radio-dash"></dl>
       </div>
-      <div class="card">
+      <div class="card" id="card-can">
         <h2><svg class="ic g-can" aria-hidden="true"><use href="#i-bus"/></svg><span data-i18n="can.bus_title"></span></h2>
         <dl class="kv" id="kv-can"></dl>
-        <div id="cantx-box" hidden>
-          <p class="msg warn" data-i18n="cantx.warning"></p>
+      </div>
+      <!-- CAN transmission: everything about arming in one card (only in a transmit-capable build).
+           "Disarm" is the safe direction: no question, and at the opposite end of the row from "Arm". -->
+      <div class="card" id="card-tx" hidden>
+        <h2><svg class="ic g-fw" aria-hidden="true"><use href="#i-up"/></svg><span data-i18n="tx.title"></span></h2>
+        <dl class="kv" id="kv-tx"></dl>
+        <div id="tx-pending" hidden>
+          <p class="msg warn" data-i18n="tx.pending"></p>
           <div class="toolbar">
-            <button class="btn danger small" id="btn-cantx-on" type="button" data-i18n="cantx.arm"></button>
-            <button class="btn ghost small" id="btn-cantx-off" type="button" data-i18n="cantx.disarm"></button>
+            <button class="btn danger" id="btn-tx-restart" type="button" data-i18n="tx.restart_now"></button>
+            <button class="btn" id="btn-tx-undo" type="button" data-i18n="tx.undo"></button>
           </div>
-          <p class="muted small" id="cantx-info">—</p>
+        </div>
+        <p id="tx-msg" class="msg"></p>
+        <p class="muted small" data-i18n="cantx.warning"></p>
+        <p class="muted small" id="tx-ap" hidden data-i18n="cantx.box.ap_only"></p>
+        <div class="toolbar split push">
+          <button class="btn" id="btn-cantx-off" type="button" data-i18n="cantx.disarm"></button>
+          <button class="btn danger" id="btn-cantx-on" type="button" data-i18n="cantx.arm"></button>
         </div>
       </div>
     </div>
@@ -197,6 +217,8 @@
   <!-- ===== Console ===== -->
   <section id="tab-konsola" class="tabpane" hidden>
     <div class="card console">
+      <!-- one line of car state above the log, so a test does not need the Dashboard beside it -->
+      <p class="constat small" id="con-stat">—</p>
       <div class="toolbar">
         <input id="log-filter" class="wide" data-i18n-placeholder="console.filter_placeholder" data-i18n-aria="console.filter_aria">
         <button class="btn ghost" id="btn-log-clear" type="button" data-i18n="console.clear"></button>
@@ -207,12 +229,14 @@
         <button class="btn primary" type="submit" data-i18n="console.send"></button>
       </form>
       <div class="toolbar">
-        <button class="btn ghost small" type="button" data-cmd="stat">stat</button>
-        <button class="btn ghost small" type="button" data-cmd="radio">radio</button>
-        <button class="btn ghost small" type="button" data-cmd="test">test</button>
-        <button class="btn ghost small" type="button" data-cmd="keys" data-i18n-title="console.keys_title" data-i18n="console.keys_label"></button>
-        <button class="btn ghost small" type="button" data-cmd="ver">ver</button>
-        <button class="btn ghost small" type="button" data-cmd="map">map</button>
+        <button class="btn ghost" type="button" data-cmd="stat">stat</button>
+        <button class="btn ghost" type="button" data-cmd="radio">radio</button>
+        <button class="btn ghost" type="button" data-cmd="test">test</button>
+        <button class="btn ghost" type="button" data-cmd="keys" data-i18n-title="console.keys_title" data-i18n="console.keys_label"></button>
+        <button class="btn ghost" type="button" data-cmd="ver">ver</button>
+        <button class="btn ghost" type="button" data-cmd="map">map</button>
+        <button class="btn ghost" type="button" data-cmd="cantx">cantx</button>
+        <button class="btn ghost" type="button" data-cmd="vset">vset</button>
       </div>
       <p class="muted small" data-i18n="console.note"></p>
     </div>
@@ -319,7 +343,7 @@
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h2 id="modal-title"></h2>
     <div id="modal-text"></div>
-    <div class="toolbar end">
+    <div class="toolbar split">
       <button class="btn ghost" id="modal-cancel" type="button" data-i18n="modal.cancel"></button>
       <button class="btn primary" id="modal-ok" type="button" data-i18n="modal.ok"></button>
     </div>

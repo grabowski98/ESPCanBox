@@ -25,7 +25,7 @@ Potrzebujesz uv i kodu repozytorium, zobacz [Wgraj program](../quick-start/flash
     ```
 
 4. Naciśnij Enter, wpisz `ver` i naciśnij Enter. Oczekiwane: linia zaczynająca się od `[ver]`, na
-   przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28`.
+   przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`.
 5. Monitor zamykasz klawiszami Ctrl+C.
 
 Jeśli monitor nie może otworzyć portu, używa go inny program (drugi monitor, wgrywanie). Zamknij
@@ -85,8 +85,8 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
 |---|---|
 | `stat` | Tryb, stan sterowników, liczniki CAN, zapłon, ACC, wsteczny, światła, ostatnia ramka czujników parkowania i brama nadawania CAN. Szczegóły niżej. |
 | `radio` | Co przyszło z radia przez UART: liczniki ramek, błędy, ostatnia głośność, czas i źródło. |
-| `ver` | Produkt, wersja, tryb i czas kompilacji, na przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28`. |
-| `help` | Lista poleceń. Każde nieznane polecenie wypisuje `Unknown command: ...` i tę samą listę. |
+| `ver` | Produkt, wersja, tryb i czas kompilacji, na przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`. |
+| `help` | Lista poleceń w czterech liniach (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Każde nieznane polecenie wypisuje `Unknown command: "..."` i tę samą listę. |
 
 `stat` wypisuje linie takie jak te:
 
@@ -96,6 +96,7 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
 [stat] ignition=1 (0x8E) acc=1 reverse=0 lights=1
 [park] rear=5 front=4 sound=1 front interval=0x18 zones rear 777 front 537
 [stat] can-tx=none sent=0 acked=0 failed=0 refused=0
+[stat] switches: dump=0 rxlog=1 keys=1 doorswap=1
 ```
 
 - `rx` = odebrane ramki, `lost` = ramki zgubione, bo kolejka odbiorcza była pełna, `errors` =
@@ -125,7 +126,7 @@ Drugi i trzeci powinny zostać na 0 (trzeci liczy ramki, których protokół rad
 
 | Polecenie | Co robi |
 |---|---|
-| `vol N` | Głośność pikania, `N` = 0 do 100 procent. Urządzenie ogranicza ją do swojej górnej granicy (80 %, `AUDIO_VOLUME_MAX` w `firmware/src/config.h`). |
+| `vol N` | Głośność pikania, `N` = 0 do 100 procent (sama liczba). Urządzenie ogranicza ją do swojej górnej granicy (80 %, `AUDIO_VOLUME_MAX` w `firmware/src/config.h`) i to mówi. Inny argument (`vol abc`) jest odrzucany: `[audio] usage: ...`, głośność bez zmian. |
 | `test` | 1,5 s próbnego pikania, bez auta. |
 
 Głośność poniżej 15 % działa tylko do następnego restartu. Po restarcie głośność wynosi co
@@ -145,7 +146,7 @@ skrzynki urządzenie nic nie wysyła do radia, a odpowiedź kończy się na
 | `ku CODE` | Wysyła tylko „puszczony”. Razem z `kd` sprawdza przyciski, które radio traktuje inaczej, gdy są przytrzymane. |
 | `keys` | Włącza albo wyłącza wypisywanie zdarzeń przycisków. Każde wywołanie przełącza: `[key] printing=1`, potem `[key] printing=0`. |
 | `map` | Wypisuje tabelę zamiany przycisków: `[key] swap 9F -> 9B` (przycisk auta z kodem `9F` wysyła do radia `9B`). |
-| `map FROM TO` | Dodaje zamianę, oba kody szesnastkowo: `map 9B 1F`. `map 9B 9B` ją usuwa. Zapisywane we flash. Najwyżej 16 pozycji (`[key] swap table full`). |
+| `map FROM TO` | Dodaje zamianę, oba kody szesnastkowo, po jednym bajcie: `map 9B 1F`. `map 9B 9B` ją usuwa. Zapisywane we flash. Najwyżej 16 pozycji (`[key] swap table full`). Zły zapis (`map 9B 1FF`) jest odrzucany i nic nie zapisuje. Pusta tabela: `[key] swap table empty`. |
 | `map reset` | Powrót do domyślnych zamian profilu auta (w `generic` brak). Zapisywane we flash. |
 | `rxlog` | Włącza albo wyłącza wypisywanie ramek od radia (`[radio_rx] ...`). |
 | `doorswap` | Zamienia lewe i prawe drzwi w ramce dla radia, do następnego restartu. |
@@ -272,14 +273,14 @@ ustawienie, ale Wi-Fi zostaje bez zmian do końca wgrywania.
 |---|---|
 | konsola USB | wszystko |
 | panel WWW, telefon w **sieci urządzenia** | wszystko oprócz `wifi ...`, `cantx reset` i `set NN VV` |
-| panel WWW przez **sieć domową** | polecenia odczytu; zmiany dopiero po `wifi lan on` na USB; `cantx on/off` i `vset on/off NN` nigdy |
+| panel WWW przez **sieć domową** | nic: każde polecenie z konsoli panelu (także `stat`) dostaje odmowę `ap_only`, dopóki na USB nie wpiszesz `wifi lan on`; potem wszystko jak w sieci urządzenia oprócz `cantx on/off` i `vset on/off NN` |
 
 Gdy włączony jest bieg wsteczny albo działają czujniki parkowania:
 
 - panel odrzuca `test`, `vol N`, `map FROM TO`, `map reset`, `lang CODE` i `settings import`
-  (`[www] skipped: the car needs the device`);
+  (`[www] skipped: the car needs the device (reverse or sensors active), try again when parked`);
 - USB wykonuje `test`, `vol N`, `map FROM TO` i `map reset` od razu, a zapis do flash robi
-  później. Mówi o tym linia `[audio] volume write deferred: the car needs the device`, a potem
+  później. Mówi o tym linia `[audio] volume write deferred until reverse is off and the sensors are idle (works now, stored then)`, a potem
   `[audio] deferred volume write 40%: done`. Tak samo dla tabeli przycisków (`[key] ...`);
 - USB odrzuca `lang CODE` i `settings import` (`... try again shortly`).
 

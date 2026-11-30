@@ -15,5 +15,12 @@ OK    after an overlong line the next line is whole
 OK    an overlong line is reported once and never handed over cut off
 OK    a line of exactly cap - 1 characters is accepted
 OK    cap characters: too long
-console_alias: 14 checks, 0 errors
+--- console arguments ---
+OK    key code: 1F, 9b with spaces, single digit 7
+OK    key code rejected: ZZ, empty, 1FF, trailing text, 0x prefix
+OK    map pair: 9B 1F, lower case and extra spaces
+OK    map pair rejected: one code, 1FF, no space, three codes, reset
+OK    volume: 0, 80 with spaces, 100
+OK    volume rejected: abc, empty, 101, 50%, -5, four digits
+console_alias: 20 checks, 0 errors
 ### code=0

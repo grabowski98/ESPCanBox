@@ -19,6 +19,7 @@
 #include "settings_backup.h"
 #include "ui_lang.h"
 #include "version.h"
+#include "console_args.h"
 #if CAN_TX_MODE == CAN_TX_SETTINGS
 #include "can_tx/can_tx_port.h"
 #endif
@@ -52,6 +53,10 @@ static void printStat(uint32_t now) {
     // Overnight record (RTC memory): wake-ups, parking sensors state changes while asleep, 1A9 presses / releases.
     decoder.formatParkDiag(park, sizeof(park));
     conPrintf("%s", park);
+    // Console switches (each toggled by its own command, valid until a restart): so that "stat" shows
+    // why the console is busy or quiet.
+    conPrintf("[stat] switches: dump=%u rxlog=%u keys=%u doorswap=%u\n", app.dumpCan, radioUartLog(),
+              decoder.keyLog(), decoder.doorSwap());
 }
 
 static void printRadio() {
@@ -83,14 +88,20 @@ static void printRadio() {
 
 static void printVersion() {
     const FwIdent& id = fwIdent();
-    conPrintf("[ver] %s %s %s, built %s\n", id.product, id.version, fwModeName(id.mode), id.build);
+    conPrintf("[ver] %s %s %s, built %s tx=%s net=%s\n", id.product, id.version, fwModeName(id.mode), id.build,
+              id.canTx ? "built" : "none", id.net ? "yes" : "no");
 }
 
 static void printKeyMap() {
+    bool any = false;
     for (uint8_t i = 0; i < xp::KeyCustomizer::MAP_SIZE; i++) {
         const xp::KeyCustomizer::Entry& e = decoder.keyMap().entry(i);
-        if (e.used) conPrintf("[key] swap %02X -> %02X\n", e.from, e.to);
+        if (e.used) {
+            conPrintf("[key] swap %02X -> %02X\n", e.from, e.to);
+            any = true;
+        }
     }
+    if (!any) conPrintln("[key] swap table empty");
 }
 
 // Writes to flash memory (NVS) stop CAN reception for a few ms. When the car needs the device
@@ -110,18 +121,18 @@ static bool writeKeyMap() {
 // carBusy = true only for USB commands at a time when the car needs the device.
 static void saveKeyMap(bool carBusy) {
     if (!saves.request(SaveDeferral::KEYMAP_SAVE, carBusy)) {
-        conPrintln("[key] table write deferred: the car needs the device");
+        conPrintln("[key] table write deferred until reverse is off and the sensors are idle (works now, stored then)");
         return;
     }
-    if (!writeKeyMap()) conPrintln("[key] table write failed");
+    if (!writeKeyMap()) conPrintln("[key] table write FAILED (works until a restart)");
 }
 
 static void clearKeyMap(bool carBusy) {
     if (!saves.request(SaveDeferral::KEYMAP_CLEAR, carBusy)) {
-        conPrintln("[key] table write deferred: the car needs the device");
+        conPrintln("[key] table write deferred until reverse is off and the sensors are idle (works now, stored then)");
         return;
     }
-    if (settingsClearKeyMap() != SetResult::OK) conPrintln("[key] table write failed");
+    if (settingsClearKeyMap() != SetResult::OK) conPrintln("[key] table write FAILED (works until a restart)");
 }
 
 // Transmitting on CAN: disarming ("cantx off") takes effect immediately in RAM; when the car
@@ -331,6 +342,8 @@ static void handleTxCommand(const cantx::Parsed& c, uint32_t now, cantx::Source 
             app.txArmNext = true;
             conPrintf("[cantx] arming stored. Takes effect AFTER A RESTART of the device (now armed=%u). "
                       "Flashing another program disarms.\n", app.txArmed);
+            conPrintln("[cantx] restart: panel (CAN transmission card or System tab; refused while reversing or with "
+                       "sensors active, waits for the ignition off), or a wake-up from sleep");
             break;
         case cantx::Cmd::ARM_OFF:
             decoder.setCanTxArmed(false);          // immediately: the gate refuses, the transmitter is closed
@@ -406,13 +419,16 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
     }
     // From the panel, when the car needs the device (reverse, sensors): no test beeping (it would drown out
     // the sensors) and no writes to flash memory (CAN reception stops then). From USB as before, immediately.
-    unsigned from = 0, to = 0;
-    bool mapSet = strncmp(line, "map", 3) == 0 && sscanf(line + 3, "%x %x", &from, &to) == 2;
+    // "map FROM TO": both codes parsed once, strictly (conargs), and the same result is used by the
+    // "car busy" filter below and by the command itself: "map 9B 1FF" must neither pass the filter nor be saved.
+    uint8_t from = 0, to = 0;
+    const bool mapCmd = strncmp(line, "map ", 4) == 0 && strcmp(line, "map reset") != 0;
+    bool mapSet = mapCmd && conargs::parseHexPair(line + 4, from, to);
     bool mapReset = strcmp(line, "map reset") == 0;     // also a flash write (table removal)
     const bool settingsWrite = strncmp(line, "lang ", 5) == 0 || strncmp(line, "settings import ", 16) == 0;
     if (!fromUsb && decoder.carBusy(now) &&
         (strcmp(line, "test") == 0 || strncmp(line, "vol ", 4) == 0 || mapSet || mapReset || settingsWrite)) {
-        conPrintln("[www] skipped: the car needs the device");
+        conPrintln("[www] skipped: the car needs the device (reverse or sensors active), try again when parked");
         return;
     }
     // From USB the command takes effect immediately, but the flash write waits until the car no longer needs
@@ -425,34 +441,48 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
     } else if (strcmp(line, "ver") == 0) {
         printVersion();
     } else if (strncmp(line, "vol ", 4) == 0) {
-        audioSetVolume((uint8_t)constrain(atoi(line + 4), 0, 100));
+        unsigned req = 0;
+        if (!conargs::parseDecimal(line + 4, 100, req)) {
+            conPrintf("[audio] usage: vol 0-100 (a number), volume stays %u%%\n", audioVolume());
+            return;
+        }
+        audioSetVolume((uint8_t)req);
         uint8_t v = audioVolume();
+        if (req > v) conPrintf("[audio] %u%% is above the maximum, set to %u%%\n", req, v);
         // Stored only from AUDIO_VOLUME_MIN_SAVED: a single "vol 0" must not permanently mute
         // the sensor beeping (in decoder mode it is the only beeping in the car).
         if (v >= AUDIO_VOLUME_MIN_SAVED) {
             conPrintf("[audio] volume=%u%%\n", v);
             if (!saves.request(SaveDeferral::VOLUME, deferSave)) {
                 pendingVolume = v;
-                conPrintln("[audio] volume write deferred: the car needs the device");
+                conPrintln("[audio] volume write deferred until reverse is off and the sensors are idle (works now, stored then)");
             } else if (settingsSetVolume(v) != SetResult::OK) {
-                conPrintln("[audio] volume write failed");
+                conPrintln("[audio] volume write FAILED (works until a restart)");
             }
         } else {
             conPrintf("[audio] volume=%u%% (below %d%% only until restart)\n", v, AUDIO_VOLUME_MIN_SAVED);
         }
     } else if (strcmp(line, "test") == 0) {
         app.test.start(now, 1500);                // 1.5 s of test beeping without the car
-        conPrintln("[audio] test");
+        conPrintln("[audio] test 1.5 s");
     } else if (strncmp(line, "key ", 4) == 0) {
         // Button code test: sends "pressed" and "released" to the radio (works in decoder mode).
-        uint8_t code = (uint8_t)strtoul(line + 4, nullptr, 16);
+        uint8_t code = 0;
+        if (!conargs::parseHexByte(line + 4, code)) {
+            conPrintln("[key] usage: key CODE (one hex byte, e.g. key 1F); nothing sent");
+            return;
+        }
         decoder.injectKey(code, xp::KEY_STATE_PRESSED);
         decoder.injectKey(code, xp::KEY_STATE_RELEASED);
         conPrintf("[key] trial code %02X%s\n", code, radioUartTxEnabled() ? "" : ": not sent (listen mode)");
     } else if (strncmp(line, "kd ", 3) == 0 || strncmp(line, "ku ", 3) == 0) {
         // Only "pressed" (kd) or only "released" (ku): for testing keys that the radio
         // treats differently when held (e.g. screen blanking).
-        uint8_t code = (uint8_t)strtoul(line + 3, nullptr, 16);
+        uint8_t code = 0;
+        if (!conargs::parseHexByte(line + 3, code)) {
+            conPrintln("[key] usage: kd CODE / ku CODE (one hex byte, e.g. kd 1F); nothing sent");
+            return;
+        }
         uint8_t state = line[1] == 'd' ? xp::KEY_STATE_PRESSED : xp::KEY_STATE_RELEASED;
         decoder.injectKey(code, state);
         conPrintf("[key] manual code=%02X state=%u%s\n", code, state,
@@ -467,8 +497,10 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         // "map 9B 1F": the button with code 9B sends 1F to the radio. "map 9B 9B" reverts. A bare "map" = list.
         // The change is stored in the settings and comes back after a restart.
         if (mapSet) {
-            if (!decoder.keyMap().setMap((uint8_t)from, (uint8_t)to)) conPrintln("[key] swap table full");
+            if (!decoder.keyMap().setMap(from, to)) conPrintln("[key] swap table full");
             else saveKeyMap(deferSave);
+        } else if (mapCmd) {
+            conPrintln("[key] usage: map FROM TO (two hex bytes, e.g. map 9B 1F), map reset; nothing changed");
         }
         printKeyMap();
     } else if (strcmp(line, "lang") == 0 || strncmp(line, "lang ", 5) == 0) {
@@ -502,10 +534,15 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         decoder.setKeyLog(!decoder.keyLog());
         conPrintf("[key] printing=%u\n", decoder.keyLog());
     } else if (line[0] != 0) {
-        if (strcmp(line, "help") != 0) conPrintf("Unknown command: %s\n", line);
-        // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out of the help.
-        conPrintf("Commands: stat | radio | ver | vset | cantx | vol 0-100 | test | keys | key/kd/ku CODE | map FROM TO | map reset"
-                  " | lang [CODE|default] | settings [import JSON] | doorswap | rxlog | dump%s | frame e.g. 0E1#B0F000FCFC1EC200\n",
+        if (strcmp(line, "help") != 0) conPrintf("Unknown command: \"%s\" (help lists the commands)\n", line);
+        // One line per group: a single line was longer than the console buffer (CON_PRINTF_MAX 256) and the
+        // panel log line (200), so its end was cut. No line may start with "can0 " or "#" (format for tools).
+        // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out.
+        conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map");
+        conPrintln("Commands, sound and keys: vol 0-100 | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset");
+        conPrintln("Commands, other: lang [CODE|default] | settings import JSON | cantx on|off | vset on|off NN"
+                   " | USB only: cantx reset, set NN VV");
+        conPrintf("Commands, debug: keys | rxlog | dump | doorswap | frame e.g. 0E1#B0F000FCFC1EC200%s\n",
                   fromUsb ? netConsoleHelp() : "");
     }
 }

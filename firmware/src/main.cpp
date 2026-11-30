@@ -195,6 +195,14 @@ void setup() {
     conPrintf("# start: %s\n", startReasonText());
     if (!settingsOk) conPrintln("# settings unavailable (NVS): defaults, changes will not be stored");
     if (!mapOk) conPrintln("# stored key swap table is invalid: the fixed entries apply");
+#if CAN_TX_MODE == CAN_TX_SETTINGS
+    if (txArmed && !app.txArmed) conPrintln("# CAN transmit arming is stored but NOT active: CAN driver or window timer failed");
+#endif
+    // Safe state: 12 V outputs off, amplifier asleep (loop_policy.h). It does not cover the CAN transmit gate,
+    // which depends only on the CAN driver (line above), so the line does not claim "nothing sent".
+    if (!app.canOk || !app.audioOk || !app.radioOk)
+        conPrintln("# SAFE STATE: 12 V outputs off, amplifier asleep, no automatic restart (driver error above)");
+    conPrintln("# commands: help");
     // Driver error: we stay in the safe state (12 V outputs off, amplifier asleep: outputsAllowed / ampAllowed
     // in loop()) and signal it with the red LED (statusLedState keeps it red in loop()).
     // No restart loop: the radio and the car must not receive ACC pulses.
