@@ -23,7 +23,7 @@ Write your results into a copy of `vehicles/_template/README.md` as you go. Comm
 | Measure the line voltages to ground, ignition on | CANH and CANL voltages written down | [Find your bus](find-your-bus.md) |
 | Decide high-speed or low-speed fault-tolerant | conclusion written as a conclusion; oscilloscope check noted as done or still to do | [CAN connection](../install-in-car/can-connection.md) |
 | Measure the terminator of the old CAN box | resistance CANH-CANL, unpowered, written down | [Find your bus](find-your-bus.md#check-the-terminator-of-the-old-box) |
-| Build and flash `listen_generic_wifi` with your first guess of the bit rate | console shows `# profile: car=generic radio=none` | [Flash the firmware](../quick-start/flash.md) |
+| Build and flash `listen_generic_wifi` with your first guess of the bit rate | console shows `# profile: car=generic radio=none board=proto_v1` | [Flash the firmware](../quick-start/flash.md) |
 | Find the bit rate | frames received without errors at one of 50, 100, 125, 250, 500 or 1000 kbit/s | [Find your bus](find-your-bus.md) |
 | Check the bus goes quiet with the key out | time from key out to silence, from a recording | [Find your bus, step 4](find-your-bus.md#step-4-when-is-the-bus-awake) |
 

@@ -65,7 +65,7 @@ jest śledzony w repozytorium).
 
 | Flaga | Wartości | Kto ustawia | Znaczenie |
 |---|---|---|---|
-| `-DBOARD=` | `PROTO_V1`, `TEMPLATE`, `CUSTOM` | wszystkie środowiska: `PROTO_V1` | który nagłówek płytki jest użyty, zobacz [Płytki](#boards) |
+| `-DBOARD=` | `PROTO_V1`, `V2`, `TEMPLATE`, `CUSTOM` | `PROTO_V1`; środowiska `*_v2`: `V2` | który nagłówek płytki jest użyty, zobacz [Płytki](#boards) |
 | `-DBOARD_CUSTOM_HEADER=` | `'"board_<name>.h"'` | twoje własne środowisko | nagłówek dla `BOARD=CUSTOM` |
 | `-DCAR_PROFILE=` | `PSA_AEE2010` (domyślnie), `GENERIC`, `CUSTOM` | `listen_generic_wifi`: `GENERIC` | profil auta: co program wie o aucie |
 | `-DCAR_PROFILE_CUSTOM_HEADER=`, `-DCAR_PROFILE_CUSTOM_OBJECT=` | `'"profile_<name>.h"'`, `kCar<Name>` | twoje własne środowisko | własny profil bez edycji `src/`; dodaj też `lib_deps = car_<name>` |
@@ -146,13 +146,13 @@ wyjaśnia wartość.
 | `AUDIO_VOLUME_DEFAULT` | 40 % | głośność, gdy nic nie jest zapisane |
 | `AUDIO_VOLUME_MAX` | 80 % | górna granica, chroni głośnik 8 Ω / 0,5 W |
 | `AUDIO_VOLUME_MIN_SAVED` | 15 % | najniższa zapisywana głośność; niższa zapisana wartość jest przy starcie podnoszona do tej |
-| `SLEEP_ENABLED`, `SLEEP_AFTER_MS` | 1, 30000 ms | głęboki sen po 30 s ciszy na magistrali (i bez komputera na USB) |
+| `SLEEP_ENABLED`, `SLEEP_AFTER_MS` | 1, 30000 ms | głęboki sen po 30 s ciszy na magistrali (i bez komputera na USB); nigdy bez 12 V na płytce z dzielnikiem zasilania (samo zasilanie z USB: biurko, tablet jako host USB) |
 | `CAN_TX_HW_WINDOW_US` | 25000 µs | sprzętowy licznik czasu, który zamyka nadajnik CAN nawet wtedy, gdy pętla główna się zawiesi (brama zamyka go po 20 ms) |
 | `NET_AP_IP` | 10.50.8.1 | adres urządzenia w jego własnej sieci (/24) |
 | `NET_AP_CHANNEL` | 1 | kanał Wi-Fi sieci urządzenia (przy sieci domowej przechodzi na kanał routera) |
 | `NET_AP_MAX_STATIONS` | 4 | liczba telefonów lub komputerów naraz w sieci urządzenia |
 | `NET_TX_POWER_QDBM` | 44 (11 dBm) | moc nadawania Wi-Fi, w jednostkach 0,25 dBm |
-| `NET_MIN_RAIL_V` | 11,0 V | urządzenie czuwa dla klienta panelu tylko powyżej tego napięcia zasilania (za diodą wejściową) |
+| `NET_MIN_RAIL_V` | 11,0 V (proto_v1, za diodą wejściową) / 11,8 V (v2, na wejściu) | urządzenie czuwa dla klienta panelu tylko powyżej tego napięcia; zależy od `BOARD_VBAT_AFTER_DIODE` (`boards/board_common.h`) |
 | `NET_VBAT_VALID_MIN_V` | 6,0 V | poniżej tej wartości urządzenie uznaje, że nie ma 12 V (tylko zasilanie z USB) |
 | `NET_AP_SSID_PREFIX`, `NET_HOSTNAME` | z `project.json` | nazwa sieci urządzenia i nazwa `.local` |
 
@@ -195,6 +195,7 @@ Piny są wyłącznie w nagłówku płytki w `firmware/boards/`. `config.h` bierz
 | Plik | Zastosowanie |
 |---|---|
 | `board_proto_v1.h` | domowy prototyp v1 (`hardware/prototype-v1/`) z modułem Waveshare ESP32-S3-DEV-KIT-N16R8 |
+| `board_v2.h` | płytka v2 (`hardware/board-v2/`), ten sam moduł w dwóch gniazdach; każdy GPIO używany przez program jak w v1, dzielnik 12 V mierzy na wejściu (`BOARD_VBAT_AFTER_DIODE 0`). Środowiska `listen_wifi_v2`, `decoder_wifi_v2`, `decoder_tx_wifi_v2`. Sprawdzone z netlistą zamówionej płytki, jeszcze nie na prawdziwej płytce |
 | `board_template.h` | punkt wyjścia dla własnej płytki; zatrzymuje kompilację, dopóki go nie wypełnisz |
 | `board_common.h` | kontrole wspólne dla każdej płytki |
 | `board_proto_v1.snapshot.txt` | rozwiązane wartości pinów i płytki v1; `python -I tools/check_board_macros.py` (w `firmware/`) porównuje z nim bieżącą kompilację, więc zmiana nagłówka nie przesunie pinu niezauważenie |
@@ -219,6 +220,7 @@ Piny są wyłącznie w nagłówku płytki w `firmware/boards/`. `config.h` bierz
 | I2C SDA / SCL | `BOARD_PIN_I2C_SDA`, `BOARD_PIN_I2C_SCL` | 8 / 9 | |
 | pomiar 12 V | `BOARD_PIN_VBAT_SENSE` | 7 | dzielnik 470 kΩ / 100 kΩ, za diodą wejściową |
 | dioda stanu | `BOARD_PIN_STATUS_LED` | 38 | dioda RGB (WS2812) na module Waveshare |
+| kolejność kolorów diody | `BOARD_STATUS_LED_SWAP_RG` | 1 | dioda modułu ma zamieniony czerwony z zielonym względem WS2812B; 0 dla zwykłej WS2812B |
 | przycisk | `BOARD_PIN_BUTTON` | 3 | do masy, wewnętrzne podciąganie; pin startowy, zobacz niżej |
 
 „Dolny 3”, „górny 7” i tak dalej to pozycje złącza 2×8 wiązki skrzynki CAN z rynku wtórnego. Kierunki
@@ -249,10 +251,16 @@ poniżej 6 V konsola i panel podają „no 12 V”.
 
 | Kolor | Znaczenie |
 |---|---|
-| niebieski | start |
-| zgaszona | cisza na magistrali (przy wyłączonym zapłonie dioda zostaje ciemna, żeby oszczędzać prąd) |
-| zielony | przychodzą ramki |
+| niebieski | start; potem: przychodzą ramki, aplikacja niepołączona |
+| zgaszona | cisza na magistrali i brak aplikacji (przy wyłączonym zapłonie dioda zostaje ciemna, żeby oszczędzać prąd) |
+| zielony | przychodzą ramki i aplikacja jest połączona |
+| przygaszony zielony | aplikacja połączona, brak ramek (auto wyłączone, tablet włączony) |
 | żółty | gra dźwięk |
+
+„Aplikacja połączona” = linia z USB (aplikacja ESPCanBox wysyła `car watch` co 2 s; liczą się też linie
+`api` i polecenia konsoli) albo zapytanie panelu z hasłem przez Wi-Fi w ostatnich 5 s. Pierwszeństwo:
+czerwony, żółty, potem reszta (`statusLedState` w `lib/core/loop_policy.h`). Przed 2.0.1 zielony oznaczał
+same ramki.
 | czerwony | sterownik nie wystartował (wyjścia zostają wyłączone) albo kontroler CAN nie jest w stanie pracy (przy każdej zmianie pojawia się linia `[can] controller: ...`) |
 
 ### Zasady pinów dla każdej płytki {#pin-rules-for-any-board}

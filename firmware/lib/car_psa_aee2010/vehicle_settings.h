@@ -122,7 +122,9 @@ bool accepted(const RawFrame& f260, uint8_t id, uint8_t value);
 const uint32_t ID_BUTTONS = 0x1A9;
 const uint32_t FRESH_227_MS = 1500;   // 227 every 500 ms
 const uint32_t FRESH_126_MS = 1500;   // 126 every 500 ms
-const uint32_t IGNITION_SETTLE_MS = 3500;   // after ignition on: 227 lamp test 3.0 s plus a margin
+// After ignition on: 227 lamp test plus a margin. Measured 20.11.2026: the 227 byte 1 lamp is lit 2.8-3.0 s and
+// starts ~100 ms BEFORE 0F6 = 88, so counted from 0F6 only 0.5-0.8 s of margin is left. Do not shorten.
+const uint32_t IGNITION_SETTLE_MS = 3500;
 bool isButton(uint8_t id);            // item of Kind::KNOWN_BLOCKED
 // The ignition came on (or the first 0F6 with ignition on after startup or after a 2 s gap) less than
 // IGNITION_SETTLE_MS ago. false when no such moment was seen.

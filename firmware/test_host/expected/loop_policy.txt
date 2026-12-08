@@ -34,10 +34,23 @@ OK    beside the box or profile without outputs: outputs off
 OK    CAN failed: outputs off, amplifier asleep, LED red
 OK    I2S (audio) failed: outputs off, amplifier asleep, LED red
 OK    UART (radio) failed: outputs off, amplifier asleep, LED red
-OK    drivers up, CAN controller not running: red
-OK    drivers up: yellow = sound, green = frames, off = silence (as before)
+OK    drivers up, CAN controller not running: red, also with the app connected
+OK    sound: yellow with or without the app and frames
+OK    frames + app: green
+OK    frames without the app: blue
+OK    app without frames: dim green
+OK    neither: off
+OK    LED order WS2812B: colour sent as given
+OK    LED with red and green swapped: green and red exchanged, blue unchanged
+OK    app link: never seen = no
+OK    app link: under 5000 ms since the last line = yes, from 5000 ms = no
+OK    app link: time newer than now (other task) = age 0 = yes
+OK    app link: counter wrapping through zero counted correctly
 OK    CAN driver up: bus activity = frames received; the RX pin sample is ignored
 OK    CAN driver failed: a LOW sample of the CAN RX pin (dominant bit) counts as bus activity
 OK    CAN driver failed: awake while the bus runs, asleep 30000 ms after the last LOW sample
-loop_policy: 37 checks, 0 errors
+OK    divider, no 12 V (USB power: 0..1.5 V noise): no deep sleep
+OK    divider, 12 V present (parked car, 11..12.6 V): deep sleep allowed as before
+OK    board without a divider: cannot tell, sleeps as before
+loop_policy: 50 checks, 0 errors
 ### code=0

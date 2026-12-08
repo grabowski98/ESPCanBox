@@ -9,8 +9,10 @@
 #include "app_state.h"
 #include "audio_out.h"
 #include "can_bus.h"
+#include "console_cmds.h"
 #include "net/net.h"
 #include "outputs.h"
+#include "settings.h"
 #include "radio_uart.h"
 
 // Fields from canOk to lastKeyMs (diag_types.h). Called only when netStatusDue() returns true,
@@ -44,7 +46,8 @@ void appPublishStatus(uint32_t now, bool busAlive, const BeeperOutput& out) {
     snap.lights = po.illumination;
     snap.doors = decoder.doorState().open;    // vehicle::DOOR_* bits (same values as byte 4 of frame 1A1)
 #if HAS_VBAT_DIVIDER
-    snap.batteryV = batteryVolts();          // one ADC measurement per snapshot
+    snap.batteryV = cmdSupplyVolts(now);     // mean of 16 samples (800 ms), as in "#car" and "stat"; uncalibrated (Wi-Fi policy uses it)
+    snap.vbatCalMv = settingsVcalMv();
 #else
     snap.batteryV = 0.0f;
 #endif

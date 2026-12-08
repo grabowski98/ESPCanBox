@@ -78,6 +78,11 @@
 #ifndef BOARD_PIN_BUTTON
 #define BOARD_PIN_BUTTON -1
 #endif
+// Status LED colour order: 1 = the LED takes red and green swapped compared to a WS2812B (GRB order of the
+// Arduino core), so statusLed() swaps them (lib/core/loop_policy.h ledWireColour). 0 = plain WS2812B.
+#ifndef BOARD_STATUS_LED_SWAP_RG
+#define BOARD_STATUS_LED_SWAP_RG 0
+#endif
 #ifndef BOARD_VBAT_R_TOP_K
 #define BOARD_VBAT_R_TOP_K 0.0f
 #endif
@@ -90,6 +95,18 @@
 #endif
 
 #ifndef BOARD_INCOMPLETE_
+
+// Where the 12 V divider measures (optional, default = proto_v1): 1 = behind the input diode (approx. 0.8 V below
+// the battery), 0 = at the input (board v2: before the PTC and the reverse-polarity FET). Selects the console /
+// panel wording and the Wi-Fi stay-awake threshold NET_MIN_RAIL_V (src/config.h): 11.8 V at the battery.
+#ifndef BOARD_VBAT_AFTER_DIODE
+#define BOARD_VBAT_AFTER_DIODE 1
+#endif
+#if BOARD_VBAT_AFTER_DIODE
+#define BOARD_NET_MIN_V_ 11.0f
+#else
+#define BOARD_NET_MIN_V_ 11.8f
+#endif
 
 // Strapping pins are refused unless the board header says why they are safe (default: not justified).
 #ifndef BOARD_PIN_BUTTON_STRAP_OK

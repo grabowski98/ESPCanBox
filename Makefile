@@ -1,6 +1,6 @@
 # Shortcuts for the usual checks. Run from the repository root (Git Bash on Windows, any shell elsewhere).
 #   make test      host tests of lib/core against the test patterns (CXX=g++ make test to pick a compiler)
-#   make build     compile all six PlatformIO environments (nothing is uploaded)
+#   make build     compile all nine PlatformIO environments (nothing is uploaded)
 #   make check     safety and identity checks (after make build): no CAN transmit outside the tx build,
 #                  identity in sync, private data scan, excluded files, image metadata, constant provenance
 #   make release-check   every check in one go, the same as CI (tools/release_check.sh; builds included)
@@ -9,7 +9,7 @@
 FW := firmware
 PIO ?= uvx platformio
 PYTHON ?= python
-ENVS := listen decoder listen_wifi decoder_wifi decoder_tx_wifi listen_generic_wifi
+ENVS := listen decoder listen_wifi decoder_wifi decoder_tx_wifi listen_generic_wifi listen_wifi_v2 decoder_wifi_v2 decoder_tx_wifi_v2
 
 .PHONY: all test build check release-check
 

@@ -49,7 +49,7 @@ The device switches Wi-Fi off when the car is asleep. Wi-Fi runs while:
 
 After the bus goes quiet, Wi-Fi stays on only for a logged-in client that asked something in the
 last 60 s. That lasts at most 10 minutes, and only while the supply behind the input diode is at
-least 11.0 V (about 11.8 V at the battery), when the board measures it. After a start with a
+least 11.0 V behind the input diode on proto_v1 (about 11.8 V at the battery; board v2 measures at the input and uses 11.8 V), when the board measures it. After a start with a
 silent bus, the first 60 s count as such a request. More rules:
 [Panel API](panel-api.md#post-apirestart). If the panel does not open, see
 [Troubleshooting](../troubleshooting/index.md#the-web-panel-does-not-open).
@@ -106,7 +106,7 @@ The name of the network and the `.local` name come from `ap_ssid_prefix` and `md
   **reverse**, **lights**. A lit chip means "on".
 - A top view of the car: three sensor zones in front and three at the back, coloured from "very
   close" to "far", and the five doors, which light up when open.
-- Rows: **12 V supply (after the diode)** (or "no 12 V (powered from USB)"), **Outside
+- Rows: **12 V supply (after the diode)** (board v2: **12 V supply (at the input)**; or "no 12 V (powered from USB)"), **Outside
   temperature**, **Open** (which doors are open, or "all closed", or "no frame"), **Ignition
   (0F6)**, **Vehicle settings (260 → radio 38)**.
 
@@ -254,6 +254,11 @@ All commands: [USB console](console.md).
 - **Device password**: current password, new password twice (10 to 63 ASCII characters, no
   spaces). After the change every phone has to reconnect to the device network with the new
   password.
+- **Supply voltage calibration**: with 12 V on the board, type the voltage measured with a meter at
+  the supply terminals (in the car: at the battery) and press **Calibrate**; **Remove calibration**
+  goes back to the device's own reading. Same as the console command `vcal` (offset −0.50 to
+  +2.00 V, refused while the car needs the device), see [Console](console.md). The calibration
+  belongs to the board and is not in the settings backup.
 - **Settings backup**: **Save to file** downloads a `.json` file with the panel language, the
   beep volume and the key table; **Load from file** sends such a file back. Passwords, the home
   network, CAN transmission and the vehicle settings are never in it. Details:
@@ -301,6 +306,11 @@ All commands: [USB console](console.md).
    what to do next.
 
 [![Firmware card: a decoder mode file was chosen for a device in beside mode, so step 2 shows a warning with a tick box](../../assets/screenshots/panel-system-firmware-wizard.png)](../../assets/screenshots/panel-system-firmware-wizard.png)
+
+**After every update:** a build with CAN transmission (`decoder_tx_wifi`) starts disarmed, also when you go back
+to the previous firmware: type `cantx on` and restart the device again
+([Arming](../safety/transmit.md#arming)). In decoder mode every restart with the ignition on makes the radio
+report switching off and on (`81 00`, then `81 01` four times; measured, author's capture, 2026-11-20).
 
 **Return to the previous firmware:** the device has two firmware slots, and after an update the
 firmware that ran before stays in the other slot (row "Other slot" of the state above).

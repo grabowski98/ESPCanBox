@@ -27,7 +27,8 @@ Potem wpisz (wpisywanych liter nie widać; po każdym poleceniu naciśnij Enter)
 | `cantx` | `[cantx] built=0: no CAN transmit in this build (CAN listen only)` |
 
 Dioda LED na płytce ESP32-S3 pokazuje stan: niebieska przy starcie, zgaszona, gdy magistrala
-milczy, zielona, gdy przychodzą ramki, żółta, gdy urządzenie pika, czerwona, gdy sterownik nie
+milczy, niebieska, gdy przychodzą ramki, zielona, gdy przychodzą ramki i aplikacja ESPCanBox (albo panel)
+rozmawia z urządzeniem, przygaszona zielona, gdy rozmawia tylko aplikacja, żółta, gdy urządzenie pika, czerwona, gdy sterownik nie
 wystartował (wyjścia zostają wyłączone) albo kontroler CAN nie działa.
 
 Możesz wkleić ramkę CAN do konsoli, na przykład `0E1#B0F000FCFC1EC200`. Urządzenie traktuje ją

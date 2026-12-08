@@ -54,6 +54,9 @@ struct RadioRxStats {
     uint32_t badLength = 0;      // length byte greater than the frame buffer
     uint32_t timeouts = 0;       // frame cut off halfway
     uint32_t strayBytes = 0;     // bytes outside frames that are not acknowledgements
+    // Frames with a known defect of the sender: more data than the length byte says, checksum valid over the
+    // real data. Recognised only to keep badChecksum / strayBytes meaningful; such a frame is never handed over.
+    uint32_t lengthMismatch = 0;
 };
 class RadioRxParser {
 public:

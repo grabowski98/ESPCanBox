@@ -3,6 +3,7 @@
 #include <driver/gpio.h>
 
 #include "config.h"
+#include "loop_policy.h"            // ledWireColour (status LED colour order)
 
 void outputsBegin() {
     // Low level = NPN transistor off = P-MOSFET switch off.
@@ -33,7 +34,8 @@ void outputsAllOff() {
 }
 
 void statusLed(uint8_t r, uint8_t g, uint8_t b) {
-    rgbLedWrite(PIN_STATUS_LED, r, g, b);    // RGB LED (WS2812) on the ESP32 module
+    const LedRgb c = ledWireColour(r, g, b, BOARD_STATUS_LED_SWAP_RG);   // colour order of the module's LED
+    rgbLedWrite(PIN_STATUS_LED, c.r, c.g, c.b);    // RGB LED (WS2812) on the ESP32 module
 }
 
 float batteryVolts() {

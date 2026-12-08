@@ -39,19 +39,29 @@
   <div class="brand"><span id="conn" class="dot ok" data-i18n-title="app.conn_title"></span>
     <!-- Project icon (connector housing): docs/assets/brand/panel-header-icon.svg in the text colour, pin holes cut out. -->
     <svg class="mark" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M5 21L5 20L4 20L4 7L5 7L5 6L9 6L9 3L15 3L15 6L19 6L19 7L20 7L20 20L19 20L19 21ZM8 18L7 18L7 15L8 15ZM10 9L11 9L11 12L10 12ZM14 12L13 12L13 9L14 9ZM10 15L11 15L11 18L10 18ZM17 12L16 12L16 9L17 9ZM17 18L16 18L16 15L17 15ZM14 18L13 18L13 15L14 15ZM8 12L7 12L7 9L8 9Z"/></svg><b>{{PROJECT_NAME}}</b></div>
+  <!-- Tab bar: in the brand row on a wide screen, fixed at the bottom on a phone. -->
+<nav class="tabbar" role="tablist"><div class="tabs-in">
+  <button type="button" data-tab="pulpit" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-dash"/></svg><span data-i18n="nav.dashboard"></span></button>
+  <button type="button" data-tab="can" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-bus"/></svg><span data-i18n="nav.can"></span></button>
+  <button type="button" data-tab="radio" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-radio"/></svg><span data-i18n="nav.radio"></span></button>
+  <button type="button" data-tab="konsola" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-term"/></svg><span data-i18n="nav.console"></span></button>
+  <button type="button" data-tab="system" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-chip"/></svg><span data-i18n="nav.system"></span></button>
+</div></nav>
   <div class="badges">
     <span class="badge" id="badge-ver">v—</span>
     <span class="badge" id="badge-mode" data-i18n="app.mode_unknown"></span>
   </div>
-  <!-- Status bar: four tiles filled from /api/status (no request of its own), visible on every tab.
-       A tile leads to the place that explains its state (data-go, app.js goTile). -->
-  <div class="sbar" id="sbar">
+</div>
+<!-- Status bar under the tabs (controls above, information below): four tiles filled from /api/status
+     (no request of its own), visible on every tab.
+     A tile leads to the place that explains its state (data-go, app.js goTile). -->
+  <div class="sbar-row"><div class="sbar" id="sbar">
     <button type="button" class="tile" id="tile-can" data-go="can"><span data-i18n="nav.can"></span><b>—</b></button>
     <button type="button" class="tile" id="tile-radio" data-go="radio"><span data-i18n="nav.radio"></span><b>—</b></button>
     <button type="button" class="tile" id="tile-park" data-go="park"><span data-i18n="sb.park"></span><b>—</b></button>
     <button type="button" class="tile" id="tile-tx" data-go="tx"><span data-i18n="sb.tx"></span><b>—</b></button>
-  </div>
-</div></header>
+  </div></div>
+</header>
 <div id="banner" class="banner" hidden></div>
 
 <section id="login" class="login" hidden>
@@ -275,6 +285,18 @@
         <p id="pw-msg" class="msg"></p>
       </form>
     </div>
+    <form class="card" id="vcal-form" autocomplete="off">
+      <h2><svg class="ic g-sys" aria-hidden="true"><use href="#i-gauge"/></svg><span data-i18n="vcal.title"></span></h2>
+      <p class="small" data-i18n="vcal.help"></p>
+      <p id="vcal-state"></p>
+      <label for="vcal-in" data-i18n="vcal.meter_label"></label>
+      <input id="vcal-in" maxlength="8" inputmode="decimal" autocomplete="off" spellcheck="false">
+      <div class="toolbar push">
+        <button class="btn primary" type="submit" data-i18n="vcal.submit"></button>
+        <button class="btn ghost" id="btn-vcal-reset" type="button" data-i18n="vcal.reset"></button>
+      </div>
+      <p id="vcal-msg" class="msg"></p>
+    </form>
     <div class="card">
       <h2><svg class="ic g-fw" aria-hidden="true"><use href="#i-save"/></svg><span data-i18n="sys.backup.title"></span></h2>
       <p class="muted small" data-i18n="sys.backup.note"></p>
@@ -330,14 +352,6 @@
     <p class="muted small lang-note" id="lang-note" hidden data-i18n="lang.machine_note"></p>
   </section>
 </main>
-
-<nav class="tabbar" role="tablist"><div class="tabs-in">
-  <button type="button" data-tab="pulpit" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-dash"/></svg><span data-i18n="nav.dashboard"></span></button>
-  <button type="button" data-tab="can" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-bus"/></svg><span data-i18n="nav.can"></span></button>
-  <button type="button" data-tab="radio" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-radio"/></svg><span data-i18n="nav.radio"></span></button>
-  <button type="button" data-tab="konsola" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-term"/></svg><span data-i18n="nav.console"></span></button>
-  <button type="button" data-tab="system" role="tab"><svg class="ti" aria-hidden="true"><use href="#i-chip"/></svg><span data-i18n="nav.system"></span></button>
-</div></nav>
 
 <div id="modal" class="modal" hidden>
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">

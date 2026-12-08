@@ -176,7 +176,7 @@ liczby w `lib/radio_*`. Pilnuj ich ręcznie; przegląd kodu nadal jest potrzebny
 | Wszystko wybierane przy kompilacji, profile są `const` | w czasie pracy nie da się namówić programu na inne auto ani inną listę nadawania. Jedyna tabela zmieniana w czasie pracy to tabela zamiany przycisków radia |
 | Bez pamięci dynamicznej, bez `String`, bez `delay()` w pętli | urządzenie pracuje godzinami w aucie; stałe bufory nie mogą się pofragmentować ani wyczerpać |
 | Logika bez nagłówków sprzętowych | ten sam kod działa na komputerze na prawdziwych nagraniach, więc zmiana jest sprawdzona, zanim trafi do auta |
-| Jedno miejsce, które może nadawać na CAN (`src/can_tx/can_tx_port.cpp`), kompilowane tylko w `decoder_tx_wifi` | pozostałe pięć środowisk w ogóle nie zawiera funkcji nadawania (`tools/check_no_can_tx.sh` sprawdza zbudowane programy) |
+| Jedno miejsce, które może nadawać na CAN (`src/can_tx/can_tx_port.cpp`), kompilowane tylko w `decoder_tx_wifi` i `decoder_tx_wifi_v2` | pozostałe siedem środowisk w ogóle nie zawiera funkcji nadawania (`tools/check_no_can_tx.sh` sprawdza zbudowane programy) |
 | Rozbrojone = kontroler tylko w trybie nasłuchu, uzbrojone = nadajnik zamknięty poza jedną ramką | urządzenie pozostaje niewidoczne dla auta poza kilkoma milisekundami wysyłania. Zobacz [Nadawanie na magistralę CAN](../safety/transmit.md) |
 | Sterownik, który nie wystartuje, zostawia urządzenie w stanie bezpiecznym (wyjścia 12 V wyłączone, czerwona dioda), bez pętli restartów | radio i auto nie mogą dostawać impulsów ACC |
 | Format linii USB `can0 ID#DATA` i linie komentarza zaczynające się od `#` są stałe | czytają je narzędzia; zobacz [Wersjonowanie](versioning.md) |

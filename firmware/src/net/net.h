@@ -212,6 +212,10 @@ void netConfirmHealthy(uint32_t nowMs);
 // memory stops the CAN driver interrupt), and sound may stutter. For the status LED and messages.
 bool netOtaBusy();
 
+// true = netBegin() succeeded at this boot. The firmware update over the USB console needs it: the restart after
+// the update and the confirmation of the new program go through netLoop / netRestartDue / netConfirmHealthy.
+bool netStarted();
+
 // true = an upload is in progress or ended less than NET_FLASH_TAIL_MS ago. main.cpp passes this to
 // PowerPolicy::setLossTolerant(): during this time lost 0F6 frames do not turn off ignition, ACC,
 // illumination or reverse (frame 0F6 arrives every 500 ms, and the normal limit is 1000 ms).
@@ -226,6 +230,11 @@ const uint32_t NET_FLASH_TAIL_MS = 3000;
 // could wait for a slow client. The function prints the restart reason on the first true and right before
 // returning true disconnects the clients of the device's network (deauth, approx. 100 ms), so they reconnect quickly after the restart.
 bool netRestartDue(uint32_t nowMs);
+
+// For an immediate restart from the USB console ("restart"): nullptr = allowed, otherwise the reason it is not.
+// The same refusals as POST /api/restart: new firmware awaiting confirmation (a restart would roll it back),
+// an upload, rollback or scheduled restart in progress (the OTA claim is taken on success, the restart follows).
+const char* netRestartBlocker();
 
 // Preparation for deep sleep. Does NOT WAIT: on the first call it asks the net_wifi task
 // for a full stop (web server, mDNS, WiFi.mode(WIFI_OFF)); returns true when the radio is already
@@ -274,6 +283,9 @@ bool netConsoleCommand(const char* line, bool fromUsb, uint32_t nowMs);
 // Suffix for the console help line: " | wifi [showpass|pass|sta|lan|on|off|newpass]"
 // (empty text in the build without networking).
 const char* netConsoleHelp();
+// Last panel request with the password (Wi-Fi or the home network), for the status LED. false = none since start.
+// The time may be newer than the loop's 'now' (web task on the other core): lib/core/loop_policy.h appLinkRecent.
+bool netClientLast(uint32_t& lastMs);
 
 // Comma-separated codes of the panel dictionaries built into this image (WEB_UI_LANGS from the generated
 // web_langs.h, e.g. "de,en,es,pl,ru,uk"). "" in the build without networking (no panel).
@@ -297,11 +309,14 @@ static inline bool netTakeRequest(NetRequest&, uint32_t) { return false; }
 static inline bool netLoop(const NetLoopInputs&, uint32_t) { return false; }
 static inline void netConfirmHealthy(uint32_t) {}
 static inline bool netOtaBusy() { return false; }
+static inline bool netStarted() { return false; }
 static inline bool netFlashBusy(uint32_t) { return false; }
 static inline bool netRestartDue(uint32_t) { return false; }
+static inline const char* netRestartBlocker() { return nullptr; }
 static inline bool netPrepareSleep() { return true; }
 static inline bool netConsoleCommand(const char*, bool, uint32_t) { return false; }
 static inline const char* netConsoleHelp() { return ""; }
+static inline bool netClientLast(uint32_t& lastMs) { lastMs = 0; return false; }
 static inline const char* netUiLangs() { return ""; }
 const uint32_t NET_STOP_WAIT_MS = 6000;
 

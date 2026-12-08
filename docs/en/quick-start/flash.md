@@ -175,7 +175,7 @@ the device is allowed to do. On the desk `listen_wifi` is enough. For another ca
 reference car, use `listen_generic_wifi` later.
 
 <details class="note" markdown="1">
-<summary>All six environments, and building them all</summary>
+<summary>All environments, and building them all</summary>
 
 Never change the mode by editing `src/config.h`; pick the environment instead.
 
@@ -193,7 +193,7 @@ nothing. The console calls the same mode `alongside the box`.
 
 A bare `uvx platformio run` (without `-e`) builds `listen`, the safe mode without network.
 
-To build all six environments at once, run `make build` in the top directory (needs `make`,
+To build all nine environments (six for prototype v1, three for board v2) at once, run `make build` in the top directory (needs `make`,
 which Git Bash does not include; the plain `uvx platformio run -e ...` commands always work).
 
 Optional settings that stay on your computer go into `firmware/platformio_override.ini` (copy
@@ -275,7 +275,7 @@ lines. They look like this (the first line starts with the project name; `listen
 
 ```text
 # <project name>. CAN 125 kbit/s LISTEN ONLY. Mode: alongside the box (sends nothing).
-# profile: car=psa_aee2010 radio=xp
+# profile: car=psa_aee2010 radio=xp board=proto_v1
 # version: <product> 2.0.0, built <date and time>, network=yes, volume=40%
 # can=ok audio=ok radio=ok
 # start: <reset reason>

@@ -145,7 +145,7 @@ Pola stałej profilu, po kolei:
 
 | Pole | Co tam wpisać |
 |---|---|
-| `id` | krótka nazwa ASCII, pokazywana w konsoli (`# profile: car=mine radio=xp`) i w panelu |
+| `id` | krótka nazwa ASCII, pokazywana w konsoli (`# profile: car=mine radio=xp board=proto_v1`) i w panelu |
 | `canBitrate` | zmierzona prędkość transmisji w bit/s |
 | `physicalLayer` | `vehicle::PhysicalLayer::UNKNOWN`, `HIGH_SPEED` albo `LOW_SPEED_FT`. Tylko informacyjnie: o transceiverze decyduje płytka. Zostaw `UNKNOWN`, dopóki tego nie zmierzysz |
 | `keys`, `keyCount` | tabela przycisków (niżej); `nullptr, 0`, gdy brak |
@@ -364,7 +364,7 @@ Twój profil wybierają trzy flagi kompilacji, bez zmieniania czegokolwiek w `sr
     uvx platformio device monitor
     ```
 
-    Oczekiwany wynik: przy starcie `# profile: car=mine radio=xp`. Port i tryb bootloadera:
+    Oczekiwany wynik: przy starcie `# profile: car=mine radio=xp board=proto_v1`. Port i tryb bootloadera:
     [Wgraj program](../quick-start/flash.md).
 
 `listen_mycar` to program tylko do nasłuchu, w trybie „obok skrzynki”: dekoduje twoje auto, pika

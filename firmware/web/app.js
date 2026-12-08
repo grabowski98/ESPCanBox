@@ -14,6 +14,67 @@
 (function () {
   'use strict';
 
+  // ---------- pure logic (no page access) ----------
+  // Decisions that do not touch the page. tools/test_panel_logic.js loads this file under Node (no
+  // document there: the function returns right after the word tables below) and checks them.
+  const LOGIC = {
+    // ID filter of the CAN tab. The device sends three hex digits ("0E1"); a shorter text matches every
+    // ID that contains it, so "E1" typed by hand does not empty the preview.
+    idMatch: function (id, flt) { return !flt || String(id).indexOf(flt) >= 0; },
+    // A live view is "at its end" within 8 px (rounding of the row height).
+    atEnd: function (scrollTop, clientHeight, scrollHeight) { return scrollTop + clientHeight >= scrollHeight - 8; },
+    // Auto-scroll of a live view. With the view at the size it had at the previous check, the scroll position
+    // is the user's choice (at the end = follow). After a size change (window resize, rotated tablet, tab
+    // shown again) the position says nothing: keep what was chosen before.
+    follow: function (wasOn, sameSize, atEnd) { return sameSize ? atEnd : wasOn; },
+    // Key swap table [[from, to], ...] as one text, independent of the order of the rows.
+    mapSig: function (map) { return map.map(function (p) { return p[0] + '=' + p[1]; }).sort().join(';'); },
+    // The swap editor is refilled from the device when the user has no unsaved rows and the device
+    // table differs from the one the editor was filled from (save applied late, settings import, "map").
+    editorReload: function (devSig, loadedSig, dirty) { return !dirty && devSig !== loadedSig; },
+    // /api/cmd only queues a line; the proof is the state: 'done' when the wanted value is seen,
+    // 'failed' when it is still different after limitMs, 'wait' until then.
+    wantState: function (seen, wanted, ageMs, limitMs) { return seen === wanted ? 'done' : ageMs > limitMs ? 'failed' : 'wait'; },
+    // Adds an item to a bounded list (the oldest ones fall out).
+    pushKeep: function (list, item, keep) { list.push(item); while (list.length > keep) list.shift(); },
+    // Supply voltage calibration ("vcal", lib/core/vbat_cal.h): the meter reading typed by the user,
+    // "12", "12,00" or "11.95 V" -> 12.00; null when not a number of 6-20 V (the device's own limits).
+    vcalVolts: function (input) {
+      const c = String(input).trim().replace(/\s*[vV]$/, '').replace(',', '.');
+      if (!/^\d{1,2}(\.\d{1,3})?$/.test(c)) return null;
+      const v = parseFloat(c);
+      return v >= 6 && v <= 20 ? v : null;
+    },
+    // Console line for the device: always a dot and two decimals, whatever the page language.
+    vcalCmd: function (volts) { return 'vcal ' + volts.toFixed(2); },
+    // Reading without the calibration: car.batteryRailV (after 2.0.0); an older image has only batteryV,
+    // which is the same thing as long as it is not calibrated. null = no 12 V on the board.
+    vcalRail: function (car) {
+      if (!car) return null;
+      if (typeof car.batteryRailV === 'number') return car.batteryRailV;
+      return !car.vbatCal && typeof car.batteryV === 'number' ? car.batteryV : null;
+    },
+    // Offset the device would store (meter minus its reading, -500..2000 mV); null = it would refuse.
+    vcalOffset: function (rail, meter) {
+      if (typeof rail !== 'number' || rail < 6) return null;
+      const mv = Math.round((meter - rail) * 1000);
+      return mv >= -500 && mv <= 2000 ? mv : null;
+    },
+    // Form check before sending: null = fine, else [dictionary key, placeholders].
+    vcalCheck: function (input, rail) {
+      const v = LOGIC.vcalVolts(input);
+      if (v === null) return ['vcal.err.input', null];
+      if (typeof rail !== 'number' || rail < 6) return ['vcal.err.no_12v', null];
+      if (LOGIC.vcalOffset(rail, v) === null) return ['vcal.err.range', { diff: (v - rail).toFixed(2) }];
+      return null;
+    },
+    // The stored offset seen in the status: removal = 0; calibration = within 150 mV of the expected one
+    // (the device averages 16 readings of its own when the line arrives, the page saw an older one).
+    vcalSeen: function (seenMv, wantMv) {
+      return wantMv === 0 ? seenMv === 0 : seenMv !== 0 && Math.abs(seenMv - wantMv) <= 150;
+    }
+  };
+
   // ---------- constants from the contract ----------
   // Dictionaries {lang: {key: text}} (only "en" in the page, the others are added by loadLang), the
   // languages of this image {code: name} and the vehicle profile; tools/embed_web.py replaces the marked {}.
@@ -45,8 +106,16 @@
     car_busy: 'err.car_busy', ota_pending: 'err.ota_pending', restart_pending: 'err.restart_pending',
     no_net: 'err.no_net', mode_change: 'err.mode_change', no_rollback: 'err.no_rollback',
     length_required: 'err.length_required', too_large: 'err.too_large', locked: 'err.locked', flash: 'err.flash',
-    overflow: 'err.overflow', busy: 'err.busy', not_ready: 'err.not_ready'
+    overflow: 'err.overflow', busy: 'err.busy', not_ready: 'err.not_ready', aborted: 'err.aborted'
   };
+  // Words of GET /api/ota/status (last.result, restartReason) -> dictionary keys; "none" is handled apart.
+  const OTA_RESULT = { ok: 'ota.result.ok', error: 'ota.result.error' };
+  const RESTART_REASON = { user: 'ota.reason.user', ota: 'ota.reason.ota', rollback: 'ota.reason.rollback' };
+  LOGIC.words = { ERRORS: ERRORS, OTA_RESULT: OTA_RESULT, RESTART_REASON: RESTART_REASON };
+  if (typeof document === 'undefined') {                       // Node: logic test only, no page
+    if (typeof module === 'object' && module) module.exports = LOGIC;
+    return;
+  }
   const PARK_STATUS = { 0: 'park.status.no_frame', 1: 'park.status.fault', 2: 'park.status.off', 4: 'park.status.active',
     5: 'park.status.waiting', 6: 'park.status.failed' };
   const KEY_STATE = { 0: 'keymap.state.released', 1: 'keymap.state.pressed', 2: 'keymap.state.held' };
@@ -175,7 +244,10 @@
     keymap: null, editorLoaded: false, otaBusy: false, otaLoaded: false,
     // statusAt: time of the last state snapshot (status bar goes grey without one for 3 s).
     // txWant: arming change sent from the Transmission card, waiting to be seen in the state.
-    statusAt: 0, txWant: null, tabRestored: false
+    // volWant: volume sent from the slider, waiting to be seen in the state (same reason as txWant).
+    // vcalWant: calibration offset sent from the System tab ({mv, at}), waiting to be seen in the state.
+    // uploading: a firmware image is being sent; the device serves one request at a time, so nothing else is asked.
+    statusAt: 0, txWant: null, volWant: null, vcalWant: null, uploading: false, tabRestored: false
   };
   // Saved password: sessionStorage (this tab only, the default) or, with "Remember on this device",
   // localStorage (every tab, survives a browser restart). Same key in both; read session first, then local.
@@ -255,9 +327,18 @@
   }
 
   // ---------- requests ----------
+  // Basic login header. btoa() throws on characters outside Latin-1 (Polish letters, Cyrillic): the login then
+  // failed with no message. UTF-8 bytes first: such a password reaches the device and gets the usual 401
+  // (device passwords are ASCII anyway).
+  function basicAuth(pw) {
+    const bytes = new TextEncoder().encode('admin:' + pw);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return 'Basic ' + btoa(bin);
+  }
   async function rawFetch(method, path, opt, pw) {
     const headers = {};
-    if (!opt.noAuth) headers.Authorization = 'Basic ' + btoa('admin:' + pw);
+    if (!opt.noAuth) headers.Authorization = basicAuth(pw);
     let body;
     if (opt.form) {
       body = new URLSearchParams(opt.form).toString();
@@ -306,6 +387,8 @@
     return r;
   }
   function setOffline(v) {
+    // During a firmware upload other requests wait behind it and time out: that is not a lost connection.
+    if (v && S.uploading) return;
     if (S.offline === v) return;
     S.offline = v;
     updateBanner();
@@ -330,7 +413,7 @@
   function loop(fn, delay, cond) {
     async function tick() {
       let again = false;
-      if (S.authed && !S.offline && !document.hidden && Date.now() >= S.lockUntil && cond()) {
+      if (S.authed && !S.offline && !S.uploading && !document.hidden && Date.now() >= S.lockUntil && cond()) {
         try { again = await fn(); } catch (e) { again = false; }
       }
       setTimeout(tick, again ? 30 : (typeof delay === 'function' ? delay() : delay));
@@ -342,7 +425,7 @@
   // /api/hello: no login. Only when there is no connection or no login (shows the lockout).
   async function helloLoop() {
     for (;;) {
-      if (!document.hidden && (S.offline || !S.authed)) {
+      if (!document.hidden && !S.uploading && (S.offline || !S.authed)) {
         const r = await api('GET', '/api/hello', { noAuth: true, quiet: true });
         if (r.status === 200 && r.data) {
           setOffline(false);
@@ -424,8 +507,9 @@
       b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false');
     });
     if (name === 'system' && !S.otaLoaded) loadOtaStatus();
+    if (name === 'can') traceFollow.pin();
     if (name === 'konsola') {
-      const v = $('log-view'); v.scrollTop = v.scrollHeight;
+      const v = $('log-view'); v.scrollTop = v.scrollHeight; logFollow.on = true;
       if (S.status) setText($('con-stat'), conStatText(S.status));
     }
   }
@@ -455,7 +539,7 @@
     K.can = kvGrid($('kv-can'), [['fps', 'can.kv.fps'], ['rx', 'can.kv.rx'], ['missed', 'can.kv.missed'], ['overrun', 'can.kv.overrun'], ['err', 'can.kv.bus_errors'], ['alive', 'can.kv.alive'], ['tx', 'can.kv.tx']]);
     K.tx = kvGrid($('kv-tx'), [['now', 'tx.kv.now'], ['next', 'tx.kv.next'], ['gate', 'tx.kv.gate'], ['last', 'tx.kv.last'], ['cnt', 'tx.kv.counters'], ['items', 'tx.kv.items']]);
     K.radio = kvGrid($('kv-radio'), [['ok', 'radio.kv.uart'], ['tx', 'radio.kv.tx'], ['heard', 'radio.kv.heard'], ['age', 'radio.kv.age'], ['on', 'radio.kv.on'], ['vol', 'radio.kv.volume'], ['muted', 'radio.kv.muted'], ['src', 'radio.kv.source'], ['srcraw', 'radio.kv.source_raw'], ['time', 'radio.kv.time']]);
-    K.link = kvGrid($('kv-link'), [['rxFrames', 'link.kv.rx_frames'], ['rxAcks', 'link.kv.rx_acks'], ['rxBadChecksum', 'link.kv.rx_bad_checksum'], ['rxBadLength', 'link.kv.rx_bad_length'], ['rxTimeouts', 'link.kv.rx_timeouts'], ['rxStray', 'link.kv.rx_stray'], ['txFrames', 'link.kv.tx_frames'], ['txAcks', 'link.kv.tx_acks'], ['txSuppressed', 'link.kv.tx_suppressed'], ['txQueue', 'link.kv.tx_queue'], ['txDropped', 'link.kv.tx_dropped'], ['keysDropped', 'link.kv.keys_dropped'], ['txGated', 'link.kv.tx_gated'], ['slotsFull', 'link.kv.slots_full'], ['settings', 'link.kv.settings'], ['air', 'link.kv.air'], ['unknownCount', 'link.kv.unknown']]);
+    K.link = kvGrid($('kv-link'), [['rxFrames', 'link.kv.rx_frames'], ['rxAcks', 'link.kv.rx_acks'], ['rxBadChecksum', 'link.kv.rx_bad_checksum'], ['rxBadLength', 'link.kv.rx_bad_length'], ['rxLengthMismatch', 'link.kv.rx_length_mismatch'], ['rxTimeouts', 'link.kv.rx_timeouts'], ['rxStray', 'link.kv.rx_stray'], ['txFrames', 'link.kv.tx_frames'], ['txAcks', 'link.kv.tx_acks'], ['txSuppressed', 'link.kv.tx_suppressed'], ['txQueue', 'link.kv.tx_queue'], ['txDropped', 'link.kv.tx_dropped'], ['keysDropped', 'link.kv.keys_dropped'], ['txGated', 'link.kv.tx_gated'], ['slotsFull', 'link.kv.slots_full'], ['settings', 'link.kv.settings'], ['air', 'link.kv.air'], ['unknownCount', 'link.kv.unknown']]);
     K.sys = kvGrid($('kv-sys'), [['version', 'sys.kv.version'], ['build', 'sys.kv.build'], ['elf', 'sys.kv.elf'], ['mode', 'sys.kv.mode'], ['uptime', 'sys.kv.uptime'], ['reset', 'sys.kv.reset'], ['ota', 'sys.kv.ota'], ['temp', 'sys.kv.temp'], ['audio', 'sys.kv.audio']]);
     K.load = kvGrid($('kv-load'), [['loop', 'load.kv.loop'], ['loopMax', 'load.kv.loop_max'], ['loops', 'load.kv.loops'], ['cpu0', 'load.kv.cpu0'], ['heap', 'load.kv.heap'], ['heapMin', 'load.kv.heap_min'], ['heapLargest', 'load.kv.heap_largest'], ['stacks', 'load.kv.stacks'], ['hubDrops', 'load.kv.hub_drops']]);
     K.wifi = kvGrid($('kv-wifi'), [['phase', 'wifi.kv.phase'], ['ap', 'wifi.kv.ap'], ['apIp', 'wifi.kv.ap_ip'], ['chan', 'wifi.kv.channel'], ['stations', 'wifi.kv.stations'], ['sta', 'wifi.kv.sta'], ['staState', 'wifi.kv.sta_state'], ['staIp', 'wifi.kv.sta_ip'], ['rssi', 'wifi.kv.rssi'], ['reason', 'wifi.kv.reason'], ['host', 'wifi.kv.host'], ['step', 'wifi.kv.step'], ['fails', 'wifi.kv.fails'], ['lan', 'wifi.kv.lan']]);
@@ -571,10 +655,11 @@
     // Result of the last Arm / Disarm from this card: /api/cmd only queues the line, so the proof is the state.
     if (S.txWant) {
       if (next === S.txWant.on && (S.txWant.on || !tx.armed)) { S.txWant = null; if (!next) txLine(t('tx.disarmed_now'), 'ok'); }
-      else if (Date.now() - S.txWant.at > 3000) { S.txWant = null; txLine(t('tx.not_saved'), 'bad'); }
+      else if (Date.now() - S.txWant.at > WANT_MS) { S.txWant = null; txLine(t('tx.not_saved'), 'bad'); }
     }
   }
   function txLine(text, kind) { msg($('tx-msg'), text, kind); }
+  const WANT_MS = 3000;       // a queued command must show in the state within this time, else "not saved"
   function askArm() {
     return ask(t('cantx.ask.title'), [t('cantx.ask.p1'), t('cantx.ask.p2'), t('cantx.ask.p3'), t('cantx.ask.p4')], t('cantx.ask.ok'), true);
   }
@@ -625,7 +710,7 @@
   // No state snapshot for 3 s (no connection, 503, lockout, tab was in the background): the tiles would
   // show an old state as current, so they go grey and say so.
   function markStale() {
-    if (!S.authed || Date.now() - S.statusAt <= 3000) return;
+    if (!S.authed || S.uploading || Date.now() - S.statusAt <= 3000) return;
     $('sbar').classList.add('stale');
     ['tile-can', 'tile-radio', 'tile-park', 'tile-tx'].forEach(function (id) { tile(id, '', t('sb.stale')); });
   }
@@ -673,6 +758,7 @@
     $('badge-mode').classList.toggle('warn', sys.mode === 'decoder');
     renderTiles(s);
     if (S.tab === 'konsola') setText($('con-stat'), conStatText(s));
+    renderVcal(s.car);
 
     // Dashboard
     // ignitionRaw = null: no fresh 0F6 frame (a stale byte is not a reading).
@@ -681,6 +767,11 @@
     chip('chip-rev', car.reverse);
     chip('chip-lights', car.lights);
     setText(K.car.bat, car.batteryV === null ? t('car.no_12v') : dec(car.batteryV, 2) + ' V');
+    // Label: calibrated with "vcal" (the battery itself), else by the measurement point (firmware after 2.0.0;
+    // older ones send neither field = behind the diode, as before).
+    const batKey = car.vbatCal ? 'car.kv.battery_cal' : car.batteryPoint === 'input' ? 'car.kv.battery_input' : 'car.kv.battery';
+    const batDt = K.car.bat.previousSibling;
+    if (batDt.getAttribute('data-i18n') !== batKey) { batDt.setAttribute('data-i18n', batKey); setText(batDt, t(batKey)); }
     setText(K.car.temp, car.outsideTempC === null ? t('common.no_frame') : dec(car.outsideTempC, 1) + ' \u00B0C');
     setText(K.car.doors, doorsText(car.doors));
     setText(K.car.ign, car.ignitionRaw === null ? t('common.no_frame') : hex2(car.ignitionRaw) +
@@ -695,7 +786,11 @@
     $('park-stale').hidden = !!park.fresh;
     // Volume slider: while it is being moved (and until the response) we do not overwrite it with the device state.
     const vr = $('vol-range');
-    if (!volDrag && audio.ok) {
+    if (S.volWant) {
+      const w = LOGIC.wantState(audio.volume, S.volWant.v, Date.now() - S.volWant.at, WANT_MS);
+      if (w !== 'wait') { S.volWant = null; if (w === 'failed') toast(t('tx.not_saved'), true); }
+    }
+    if (!volHeld() && audio.ok) {
       if (String(vr.max) !== String(audio.volumeMax)) vr.max = audio.volumeMax;
       if (String(vr.value) !== String(audio.volume)) vr.value = audio.volume;
       setText($('vol-val'), audio.volume + ' %');
@@ -734,6 +829,8 @@
     setText(K.radio.time, radio.time);
     ['rxFrames', 'rxAcks', 'rxBadChecksum', 'rxBadLength', 'rxTimeouts', 'rxStray', 'txFrames', 'txAcks',
       'txSuppressed', 'txDropped', 'keysDropped', 'txGated', 'slotsFull', 'unknownCount'].forEach(function (k) { setText(K.link[k], num(radio[k])); });
+    // rxLengthMismatch: firmware after 2.0.0; absent in older ones = dash
+    setText(K.link.rxLengthMismatch, typeof radio.rxLengthMismatch === 'number' ? num(radio.rxLengthMismatch) : null);
     setText(K.link.txQueue, radio.txQueue + ' / ' + radio.txQueueCap);
     setText(K.link.settings, radio.settingCount ? t('link.last', { n: radio.settingCount, v: radio.lastSetting.join(' = ') }) : String(radio.settingCount));
     setText(K.link.air, radio.airCount ? t('link.last', { n: radio.airCount, v: radio.lastAir.join(' = ') }) : String(radio.airCount));
@@ -806,11 +903,26 @@
   }
 
   // ---------- console: /api/log ----------
+  // Auto-scroll of a live view (console, CAN preview): check() before rows are added, pin() after.
+  // Reading only the position lost the end for good when the view shrank (LOGIC.follow).
+  function follower(view) {
+    const f = { on: true, size: '' };
+    f.check = function () {
+      if (!view.clientHeight) return;            // hidden tab: 0x0 would read as "at end"
+      const size = view.clientWidth + 'x' + view.clientHeight;
+      f.on = LOGIC.follow(f.on, size === f.size, LOGIC.atEnd(view.scrollTop, view.clientHeight, view.scrollHeight));
+      f.size = size;
+    };
+    f.pin = function () { if (f.on) view.scrollTop = view.scrollHeight; };
+    return f;
+  }
+  let logFollow = null, traceFollow = null;      // set in init()
+
   const LOG_KEEP = 1500;
   const logLines = [];   // [time ms | null, text]
   function addLogLines(lines, local) {
     const view = $('log-view');
-    const atEnd = view.scrollTop + view.clientHeight >= view.scrollHeight - 8;
+    logFollow.check();
     const f = $('log-filter').value.toLowerCase();
     lines.forEach(function (l) {
       logLines.push(l);
@@ -818,7 +930,7 @@
     });
     while (logLines.length > LOG_KEEP) logLines.shift();
     while (view.childNodes.length > LOG_KEEP) view.removeChild(view.firstChild);
-    if (atEnd) view.scrollTop = view.scrollHeight;
+    logFollow.pin();
   }
   function logRow(l, local) {
     const row = el('div', 'logline' + (local ? ' local' : ''));
@@ -833,6 +945,7 @@
     logLines.forEach(function (l) {
       if (!f || String(l[1]).toLowerCase().indexOf(f) >= 0) view.appendChild(logRow(l, l[0] === null));
     });
+    logFollow.on = true;
     view.scrollTop = view.scrollHeight;
   }
   async function pollLog() {
@@ -851,14 +964,23 @@
 
   // Beep volume: the "vol N" command only after the slider is released (change event), because every
   // command from 15 % upwards is a write to the device's flash memory.
-  let volDrag = false;
+  // While the slider is being moved the device state does not overwrite it. A time limit instead of a flag:
+  // a gesture that ends on its starting value fires no change event, and a flag would stay set for good.
+  const VOL_HOLD_MS = 5000;
+  let volHoldUntil = 0;
+  function volHeld() { return Date.now() < volHoldUntil || S.volWant !== null; }
   async function sendVolume() {
     const v = parseInt($('vol-range').value, 10);
-    if (isNaN(v)) { volDrag = false; return; }
-    await sendCmd('vol ' + v);
+    if (isNaN(v)) { volHoldUntil = 0; return; }
+    // the device skips "vol" while the car needs it: say so instead of sending a line that is dropped
+    if (S.status && S.status.car && S.status.car.busy === true) { volHoldUntil = 0; toast(t('err.car_busy'), true); return; }
+    volHoldUntil = Date.now() + VOL_HOLD_MS;
+    const ok = await sendCmd('vol ' + v);
+    volHoldUntil = 0;
+    if (!ok) return;                         // sendCmd has shown the refusal; the slider goes back to the device value
+    // /api/cmd only queued the line: renderStatus waits for the new volume and reports when it does not come.
+    S.volWant = { v: v, at: Date.now() };
     if (v < 15) toast(t('park.vol_low', { v: v }));
-    // The device state controls the slider again after the next state snapshot (every 200 ms).
-    setTimeout(function () { volDrag = false; }, 600);
   }
 
   const hist = [];
@@ -893,7 +1015,10 @@
 
   // ---------- CAN: /api/frames and /api/table ----------
   const TRACE_KEEP = 300;
-  const trace = [];            // latest frames for the preview: [ms, id, data]
+  const trace = [];            // latest frames of all IDs: [ms, id, data]
+  // Frames that passed the ID filter = what the preview shows. Kept apart from "trace": with a filter on one ID
+  // the last 300 frames of all IDs hold about a second of it, and Resume or the VIN switch would drop the rest.
+  const shown = [];
   const rec = { on: false, lines: [], frames: 0, started: 0, header: '', saved: false };
   let canPaused = false;
   function masked(id) { return $('mask-vin').checked && VIN_IDS[id] === 1; }
@@ -905,11 +1030,17 @@
     row.appendChild(el('span', 'data', masked(f[1]) ? '\u2022\u2022' : f[2].replace(/(..)(?!$)/g, '$1 ')));
     return row;
   }
-  function rerenderTrace() {
+  // refilter = true after a filter change: the list is rebuilt from the latest frames of all IDs.
+  function rerenderTrace(refilter) {
     const v = $('trace-view');
     clear(v);
-    const flt = canFilter();
-    trace.forEach(function (f) { if (!flt || f[1] === flt) v.appendChild(traceRow(f)); });
+    if (refilter) {
+      const flt = canFilter();
+      shown.length = 0;
+      trace.forEach(function (f) { if (LOGIC.idMatch(f[1], flt)) shown.push(f); });
+    }
+    shown.forEach(function (f) { v.appendChild(traceRow(f)); });
+    traceFollow.on = true;
     v.scrollTop = v.scrollHeight;
   }
   async function pollFrames() {
@@ -922,16 +1053,18 @@
     if (hadCur && b0 !== null && d.boot !== b0) { S.frCur = null; return true; }
     if (rec.on && d.dropped > 0) rec.lines.push('# lost ' + d.dropped + ' frames');   // same comment as /api/trace.log
     const v = $('trace-view');
-    const atEnd = v.scrollTop + v.clientHeight >= v.scrollHeight - 8;
+    traceFollow.check();
     const flt = canFilter();
     (d.frames || []).forEach(function (f) {
       if (rec.on) { rec.lines.push('(' + devTime(f[0]) + ') can0 ' + f[1] + '#' + f[2]); rec.frames++; }
-      trace.push(f);
-      if (!canPaused && (!flt || f[1] === flt)) v.appendChild(traceRow(f));
+      LOGIC.pushKeep(trace, f, TRACE_KEEP);
+      if (LOGIC.idMatch(f[1], flt)) {
+        LOGIC.pushKeep(shown, f, TRACE_KEEP);
+        if (!canPaused) v.appendChild(traceRow(f));
+      }
     });
-    while (trace.length > TRACE_KEEP) trace.shift();
     while (v.childNodes.length > TRACE_KEEP) v.removeChild(v.firstChild);
-    if (atEnd && !canPaused) v.scrollTop = v.scrollHeight;
+    if (!canPaused) traceFollow.pin();
     S.frCur = d.next;
     updateRec();
     return d.next < d.head;
@@ -1002,7 +1135,7 @@
   function setCanFilter(id) {
     $('can-filter').value = id;
     Object.keys(tableRows).forEach(function (k) { tableRows[k].row.classList.toggle('sel', k === id); });
-    rerenderTrace();
+    rerenderTrace(true);
   }
   function updateRec() {
     const b = $('btn-rec');
@@ -1095,8 +1228,10 @@
     editorRows.length = 0;
     map.forEach(function (p) { addEditorRow(p[0], p[1]); });
     S.editorLoaded = true;
+    editorSig = LOGIC.mapSig(map);
     $('map-dirty').hidden = true;
   }
+  let editorSig = null;        // device table the editor was last filled from (LOGIC.mapSig)
   function markDirty() { $('map-dirty').hidden = false; }
   function mapText(map) { return map.length ? map.map(function (p) { return p[0] + '=' + p[1]; }).join(';') : t('keymap.none'); }
   async function pollKeymap() {
@@ -1106,7 +1241,9 @@
     S.keymap = d;
     setText($('map-current'), mapText(d.map));
     setText($('map-defaults'), mapText(d.defaults));
-    if (!S.editorLoaded) loadEditor(d.map);
+    // Also after a late write, a settings import or a "map" command: an editor left with the old table
+    // would overwrite the newer one at the next Save. Unsaved rows of the user are never replaced.
+    if (!S.editorLoaded || LOGIC.editorReload(LOGIC.mapSig(d.map), editorSig, !$('map-dirty').hidden)) loadEditor(d.map);
     const lk = d.lastKey;
     if (lk) {
       const n = keyName(CAR_KEYS, lk.code);
@@ -1128,14 +1265,25 @@
     const r = await api('POST', '/api/keymap', { form: { map: pairs.join(';') } });
     if (r.status === 200) {
       toast(t('keymap.saved'));
-      S.editorLoaded = false;
+      // The rows stay as typed: the device holds the write while the car needs it, and the first answer
+      // would bring the old table back. The editor is refilled when the device table changes (pollKeymap).
+      const dev = S.keymap ? LOGIC.mapSig(S.keymap.map) : null;
+      const want = LOGIC.mapSig(pairs.map(function (p) { return p.split('='); }));
+      if (dev === null) S.editorLoaded = false;
+      else if (dev === want) loadEditor(S.keymap.map);          // nothing changes on the device
+      else { editorSig = dev; $('map-dirty').hidden = true; }
       setTimeout(pollKeymap, 400);
     } else toast(t('keymap.save_error', { err: errText(r) }), true);
   }
   async function resetKeymap() {
     if (!await ask(t('keymap.builtin'), t('keymap.reset_ask'), t('keymap.reset_ok'))) return;
     const r = await api('POST', '/api/keymap', { form: { reset: '1' } });
-    if (r.status === 200) { toast(t('keymap.reset_done')); S.editorLoaded = false; setTimeout(pollKeymap, 400); }
+    if (r.status === 200) {
+      toast(t('keymap.reset_done'));
+      // unsaved rows are dropped now; the built-in table arrives when the device has applied the reset
+      if (S.keymap) loadEditor(S.keymap.map); else S.editorLoaded = false;
+      setTimeout(pollKeymap, 400);
+    }
     else toast(errText(r), true);
   }
   async function sendKey(cmd) {
@@ -1167,6 +1315,49 @@
       $('sta-pass').value = '';
     } else msg(out, errText(r), 'bad');
   }
+  // ---------- supply voltage calibration ("vcal" over POST /api/cmd, same as the console) ----------
+  // The device stores meter minus its own reading (docs: reference/console.md, vcal). /api/cmd only queues
+  // the line, so the result is read from car.vbatCal in the state; a refusal (no 12 V, reverse or sensors,
+  // write error) is a console line only.
+  const VCAL_WAIT_MS = 6000;
+  function renderVcal(car) {
+    if (!car) return;
+    const rail = LOGIC.vcalRail(car);
+    const railText = rail === null ? t('car.no_12v') : dec(rail, 2) + ' V';
+    const cal = car.vbatCal || 0;
+    setText($('vcal-state'), cal === 0 ? t('vcal.state.none', { rail: railText })
+      : t('vcal.state.cal', { ofs: (cal > 0 ? '+' : '−') + Math.abs(cal), rail: railText,
+          shown: typeof car.batteryV === 'number' ? dec(car.batteryV, 2) + ' V' : '—' }));
+    const w = S.vcalWant;
+    if (!w) return;
+    const out = $('vcal-msg');
+    if (LOGIC.vcalSeen(cal, w.mv)) {
+      S.vcalWant = null;
+      msg(out, w.mv === 0 ? t('vcal.removed') : t('vcal.done', { ofs: (cal > 0 ? '+' : '−') + Math.abs(cal) }), 'ok');
+    } else if (Date.now() - w.at > VCAL_WAIT_MS) {
+      S.vcalWant = null;
+      msg(out, t('vcal.failed'), 'bad');
+    }
+  }
+  async function vcalPost(line, wantMv) {
+    const out = $('vcal-msg');
+    msg(out, t('vcal.sent', { cmd: line }), '');
+    if (!await sendCmd(line, true)) { msg(out, S.cmdErr, 'bad'); return; }
+    S.vcalWant = { mv: wantMv, at: Date.now() };
+  }
+  function vcalSend() {
+    const input = $('vcal-in').value;
+    const rail = LOGIC.vcalRail(S.status && S.status.car);
+    const bad = LOGIC.vcalCheck(input, rail);
+    if (bad) { msg($('vcal-msg'), t(bad[0], bad[1] || undefined), 'bad'); return; }
+    const v = LOGIC.vcalVolts(input);
+    vcalPost(LOGIC.vcalCmd(v), LOGIC.vcalOffset(rail, v));
+  }
+  async function vcalReset() {
+    if (!await ask(t('vcal.ask.title'), t('vcal.ask.text'), t('vcal.ask.ok'), true)) return;
+    vcalPost('vcal reset', 0);
+  }
+
   async function changePassword() {
     const out = $('pw-msg');
     const old = $('pw-old').value, nw = $('pw-new').value, nw2 = $('pw-new2').value;
@@ -1273,7 +1464,11 @@
     $('ota-acks').appendChild(d);
     return { need: need, box: box };
   }
+  // A language change runs the check again (the rows are texts); a run overtaken by a newer one stops after
+  // reading the file, otherwise both would add their rows and acknowledgement boxes.
+  let pickGen = 0;
   async function onFilePicked() {
+    const gen = ++pickGen;
     const f = $('ota-file').files[0];
     const info = $('ota-file-info');
     image = null;
@@ -1284,6 +1479,7 @@
     otaStep();
     if (!f) return;
     const buf = new Uint8Array(await f.arrayBuffer());
+    if (gen !== pickGen) return;
     const g = el('dl', 'kv');
     function row(k, v, cls) { g.appendChild(el('dt', null, t(k))); g.appendChild(el('dd', cls || null, v)); }
     function line(txt, cls) { info.appendChild(el('div', cls || null, txt)); }
@@ -1397,7 +1593,7 @@
     return new Promise(function (resolve) {
       const x = new XMLHttpRequest();
       x.open('POST', '/api/ota' + query);
-      x.setRequestHeader('Authorization', 'Basic ' + btoa('admin:' + S.pw));
+      x.setRequestHeader('Authorization', basicAuth(S.pw));
       x.setRequestHeader('Content-Type', 'application/octet-stream');
       x.timeout = 200000;                    // the device aborts after 180 s
       x.upload.onprogress = function (e) { if (e.lengthComputable) progress(e.loaded / e.total); };
@@ -1444,7 +1640,11 @@
       const oldBoot = S.boot;
       otaLine(t('ota.sending'), 'warn');
       progress(0);
-      let r = await uploadXhr(q.length ? '?' + q.join('&') : '');
+      // No polling while the image is on its way: the device has one web task, the other requests would
+      // only wait behind the upload, time out and show "no connection" in the middle of flashing.
+      let r;
+      S.uploading = true;
+      try { r = await uploadXhr(q.length ? '?' + q.join('&') : ''); } finally { S.uploading = false; }
       // The device checks the marker once more (no_net, mode_change, wrong_product): then the usual
       // refusal message below; we never give consents without asking.
       progress(null);
@@ -1541,10 +1741,10 @@
     else od = o.version + ' (' + modeWord(o.mode) + (o.net ? '' : ', ' + t('ota.other.no_net')) + '), ' + o.build + (o.bootable ? '' : ', ' + t('ota.other.not_bootable'));
     row(t('ota.kv.other', { slot: o.slot }), od);
     if (o.image && o.scanned) row(t('ota.kv.other_hash'), o.elf ? o.elf + (o.elf === st.running.elf ? ' ' + t('ota.same_as_running') : '') : null);
-    row(t('ota.kv.last'), st.last.result === 'none' ? t('ota.last_none') : st.last.result + (st.last.error ? ': ' + tw(ERRORS, st.last.error) : '') + ', ' + num(st.last.bytes) + ' B');
+    row(t('ota.kv.last'), st.last.result === 'none' ? t('ota.last_none') : tw(OTA_RESULT, st.last.result) + (st.last.error ? ': ' + tw(ERRORS, st.last.error) : '') + ', ' + num(st.last.bytes) + ' B');
     row(t('ota.kv.max'), num(st.slotSize) + ' B');
     if (st.carBusy) row(t('ota.kv.note'), t('ota.car_busy_note'));
-    if (st.restartPending) row(t('ota.kv.restart'), t('ota.restart_planned', { reason: st.restartReason }));
+    if (st.restartPending) row(t('ota.kv.restart'), t('ota.restart_planned', { reason: tw(RESTART_REASON, st.restartReason) }));
     box.appendChild(g);
     $('btn-rollback').disabled = !st.canRollback;
   }
@@ -1667,7 +1867,10 @@
     on('btn-tx-restart', 'click', function () { restart(txLine); });
     on('btn-tx-undo', 'click', function () { canTxArm(false); });
     window.addEventListener('resize', fitTop);
-    on('vol-range', 'input', function () { volDrag = true; setText($('vol-val'), $('vol-range').value + ' %'); });
+    logFollow = follower($('log-view'));
+    traceFollow = follower($('trace-view'));
+    window.addEventListener('resize', function () { logFollow.pin(); traceFollow.pin(); });
+    on('vol-range', 'input', function () { volHoldUntil = Date.now() + VOL_HOLD_MS; setText($('vol-val'), $('vol-range').value + ' %'); });
     on('vol-range', 'change', sendVolume);
     on('btn-test', 'click', function () { sendCmd('test'); });
     on('btn-cantx-on', 'click', function () { canTxArm(true); });
@@ -1718,6 +1921,8 @@
     on('sta-form', 'submit', function (e) { e.preventDefault(); saveSta(false); });
     on('btn-sta-forget', 'click', function () { saveSta(true); });
     on('pw-form', 'submit', function (e) { e.preventDefault(); changePassword(); });
+    on('vcal-form', 'submit', function (e) { e.preventDefault(); vcalSend(); });
+    on('btn-vcal-reset', 'click', vcalReset);
     on('btn-set-export', 'click', exportSettings);
     on('btn-set-import', 'click', function () { $('set-file').click(); });
     on('set-file', 'change', importSettings);

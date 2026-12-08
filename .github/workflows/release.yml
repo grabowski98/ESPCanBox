@@ -7,13 +7,13 @@
 # board and tried in one car (CHANGELOG.md, section 2.0.0).
 #
 # What it does:
-#   1. tools/release_check.sh (all checks; builds the six environments with -ffile-prefix-map, so the
+#   1. tools/release_check.sh (all checks; builds the nine environments with -ffile-prefix-map, so the
 #      project code in the images holds "." and "~/.platformio" instead of runner paths);
-#   2. packs ONLY the five environments without CAN transmit (listen, decoder, listen_wifi, decoder_wifi,
-#      listen_generic_wifi): the application image (for an update over Wi-Fi or esptool at 0x10000) and a
+#   2. packs ONLY the seven environments without CAN transmit (listen, decoder, listen_wifi, decoder_wifi,
+#      listen_generic_wifi, listen_wifi_v2, decoder_wifi_v2): the application image (for an update over Wi-Fi or esptool at 0x10000) and a
 #      merged image written at address 0 (tools/merge_image.py, for ESP Web Tools or one esptool command).
-#      decoder_tx_wifi is built only so check_no_can_tx.sh can confirm it is the one program with
-#      twai_transmit; it is never packed. Whoever wants to transmit builds it on purpose (docs, safety).
+#      decoder_tx_wifi and decoder_tx_wifi_v2 are built only so check_no_can_tx.sh can confirm they are the only programs with
+#      twai_transmit; they are never packed. Whoever wants to transmit builds it on purpose (docs, safety).
 #      dist/licenses/ gets LICENSE, LICENSE-docs, LICENSE-hardware, NOTICE, LICENSES/LGPL-2.1.txt,
 #      LICENSES/THIRD-PARTY.md (with the repository, ref, commit and package versions of this build
 #      appended) and LICENSES/third-party/ (licence texts of the third-party parts in the images).
@@ -50,7 +50,7 @@ jobs:
       PIO: uvx --from platformio==6.2.0 platformio
       PYTHON: python
       PYTHONDONTWRITEBYTECODE: "1"
-      RELEASE_ENVS: listen decoder listen_wifi decoder_wifi listen_generic_wifi
+      RELEASE_ENVS: listen decoder listen_wifi decoder_wifi listen_generic_wifi listen_wifi_v2 decoder_wifi_v2
       # Arduino core version named in LICENSES/THIRD-PARTY.md; the build stops when another one was installed.
       ARDUINO_ESP32_VERSION: "3.3.12"
     steps:
@@ -71,7 +71,7 @@ jobs:
         env:
           BENCH_TESTED: ${{ inputs.bench_tested }}
         run: |
-          # x.y.z or a pre-release x.y.z-beta.N; the value goes into file names, so only these characters
+          # x.y.z or a pre-release x.y.z-beta.N / x.y.z-rc.N; the value goes into file names, so only these characters
           version=$(sed -n 's/^#define FW_VERSION "\([0-9][0-9A-Za-z.-]*\)".*/\1/p' firmware/src/version.h)
           [ -n "$version" ] || { echo "no FW_VERSION in firmware/src/version.h"; exit 1; }
           echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$' ||

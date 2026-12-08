@@ -124,4 +124,31 @@ bool changesState(Cmd cmd) {
            cmd == Cmd::MASK_OFF || cmd == Cmd::SET;
 }
 
+RestartCmd parseRestart(const char* line) {
+    if (line == nullptr) return RestartCmd::NONE;
+    while (*line == ' ') line++;
+    static const char W[] = "restart";
+    for (size_t i = 0; i < sizeof(W) - 1; i++)
+        if (line[i] != W[i]) return RestartCmd::NONE;
+    const char* p = line + sizeof(W) - 1;
+    const char* afterWord = p;
+    while (*p == ' ') p++;
+    if (*p == 0) return RestartCmd::RESTART;
+    if (p == afterWord) return RestartCmd::NONE;          // "restartx"
+    static const char F[] = "force";
+    for (size_t i = 0; i < sizeof(F) - 1; i++)
+        if (p[i] != F[i]) return RestartCmd::NONE;
+    p += sizeof(F) - 1;
+    while (*p == ' ') p++;
+    return *p == 0 ? RestartCmd::FORCE : RestartCmd::NONE;
+}
+
+RestartRefuse restartAllowed(Source from, bool force, bool carBusy, bool accOn, bool savePending) {
+    if (from != Source::USB) return RestartRefuse::NOT_USB;
+    if (carBusy) return RestartRefuse::CAR_BUSY;
+    if (accOn && !force) return RestartRefuse::ACC_ON;
+    if (savePending) return RestartRefuse::SAVE_PENDING;
+    return RestartRefuse::OK;
+}
+
 }  // namespace cantx

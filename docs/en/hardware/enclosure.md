@@ -1,5 +1,7 @@
 # Enclosure
 
+> **Board v2:** the enclosure for the new 4-layer board is in `hardware/board-v2/enclosure/` (README there). This page describes the prototype case.
+
 A two-part 3D-printed case for the prototype board. Files are in
 `hardware/prototype-v1/enclosure/`.
 

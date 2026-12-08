@@ -54,12 +54,12 @@ Od strony auta urządzenie jest odbiornikiem CAN. W każdej zwykłej kompilacji 
 > [Nadawanie na magistralę CAN](../safety/transmit.md) i nie zaakceptujesz ryzyka. Nigdy nie
 > wysyłaj ramek, których sam nie nagrałeś z auta.
 
-Tylko jedno środowisko, `decoder_tx_wifi`, może nadawać na magistralę auta. Robi to dopiero wtedy,
+Tylko `decoder_tx_wifi` (i ten sam program dla płytki v2, `decoder_tx_wifi_v2`) może nadawać na magistralę auta. Robi to dopiero wtedy,
 gdy celowo je uzbroisz i zrestartujesz urządzenie:
 
 | Kompilacja | Ramki, które może wysłać na magistralę auta |
 |---|---|
-| wszystkie środowiska poza `decoder_tx_wifi` | żadne |
+| wszystkie środowiska poza `decoder_tx_wifi` i `decoder_tx_wifi_v2` | żadne |
 | `decoder_tx_wifi` (domyślnie) | tylko ramkę `15B`, sprawdzaną wyłącznie po identyfikatorze i długości, po `cantx on` i restarcie |
 | `decoder_tx_wifi` z `-DCAN_TX_EXPERIMENTAL=1` we własnym `platformio_override.ini` | `15B` oraz ramka próbna `1A9` (tylko przyciski czujników parkowania i martwego pola) |
 

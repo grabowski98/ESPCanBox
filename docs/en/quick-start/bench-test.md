@@ -21,7 +21,8 @@ monitor. Then type (your typing is not shown; press Enter after each command):
 | `cantx` | `[cantx] built=0: no CAN transmit in this build (CAN listen only)` |
 
 The LED on the ESP32-S3 board shows the state: blue at start, off while the bus is silent,
-green while frames arrive, yellow while the device beeps, red when a driver failed at start (the
+blue while frames arrive, green while frames arrive and the ESPCanBox app (or the panel) talks to the
+device, dim green when only the app talks, yellow while the device beeps, red when a driver failed at start (the
 outputs stay off) or the CAN controller is not running.
 
 You can paste a CAN frame into the console, for example `0E1#B0F000FCFC1EC200`. The device

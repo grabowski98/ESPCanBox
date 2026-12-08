@@ -12,6 +12,15 @@ OK    361: content and time (6 bytes)
 OK    227: content and time (5 bytes)
 OK    3E1: content and time (5 bytes)
 OK    217: content and time
+OK    221: content and time
+OK    2A1: content and time
+OK    261: content and time
+OK    350: content and time
+OK    126: content and time
+OK    2AD: content and time
+OK    1E8: content and time
+OK    2A7: content and time
+OK    267: content and time
 OK    later frames did not touch earlier ones
 OK    msAnyFrame = time of the last frame
 OK    260: new content replaces the old one
@@ -44,7 +53,7 @@ OK    1A1 another message: no
 OK    1A1 too short: no
 OK    1A1 with a message while the lamp is lit: yes
 OK    128 lamp off: doors known (closed)
-checks: 45, errors: 0
+checks: 54, errors: 0
 record test_data/captures/can_20261110_190421.log: frames 186700, last at 1254301 ms
   0F6: frames 1727, last 8E 59 1E 21 82 59 58 24 (length 8)
   036: frames 8591, last 0E 00 64 2F 31 00 01 AC (length 8)
@@ -76,6 +85,15 @@ OK    361: content and time (6 bytes)
 OK    227: content and time (5 bytes)
 OK    3E1: content and time (5 bytes)
 OK    217: content and time
+OK    221: content and time
+OK    2A1: content and time
+OK    261: content and time
+OK    350: content and time
+OK    126: content and time
+OK    2AD: content and time
+OK    1E8: content and time
+OK    2A7: content and time
+OK    267: content and time
 OK    later frames did not touch earlier ones
 OK    msAnyFrame = time of the last frame
 OK    260: new content replaces the old one
@@ -108,7 +126,7 @@ OK    1A1 another message: no
 OK    1A1 too short: no
 OK    1A1 with a message while the lamp is lit: yes
 OK    128 lamp off: doors known (closed)
-checks: 45, errors: 0
+checks: 54, errors: 0
 record test_data/captures/centralka_can_20261117_184411.log: frames 1732, last at 302498 ms
   0F6: frames 20, last 8E 56 1E 33 BE 5D 5D 24 (length 8)
   036: frames 101, last 0E 00 64 2F 31 00 01 AC (length 8)

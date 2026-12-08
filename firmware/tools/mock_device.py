@@ -542,6 +542,32 @@ class Device:
                 self.log("[vset] item %02X %s, mask=0x%08X" % (nn, "ENABLED" if on else "disabled", self.vset_mask))
         return True
 
+    def run_vcal(self, arg, busy):
+        # console_cmds.cpp cmdVcal: offset = meter - reading, -500..2000 mV, only with 12 V (--supply-v).
+        rail = self.args.supply_v or 0.0
+        cal = getattr(self, "vcal_mv", 0)
+        if not arg:
+            if cal == 0:
+                self.log("[vcal] not calibrated; rail %.2fV. Set: vcal <meter volts at the battery>" % rail)
+            else:
+                self.log("[vcal] offset %+dmV; rail %.2fV, shown %.2fV" % (cal, rail, rail + cal / 1000.0))
+            return
+        if busy:
+            self.log("[vcal] skipped: the car needs the device (reverse / sensors), try again shortly")
+            return
+        mv = 0
+        if arg != "reset":
+            if not re.fullmatch(r"[0-9.]+", arg) or arg.count(".") > 1 or not 6.0 <= float(arg) <= 20.0:
+                self.log("[vcal] usage: vcal 14.70 (meter at the battery, 6-20 V) | vcal reset")
+                return
+            mv = round((float(arg) - rail) * 1000)
+            if rail < 6.0 or not -500 <= mv <= 2000:
+                self.log("[vcal] refused: rail %.2fV, meter %.2fV; needs 12 V on the board and an offset of -500..2000 mV" %
+                         (rail, float(arg)))
+                return
+        self.vcal_mv = mv
+        self.log("[vcal] calibration removed" if mv == 0 else "[vcal] stored offset %+dmV" % mv)
+
     def run_cmd(self, line):
         now = self.now()
         self.log("# www> " + line)
@@ -565,13 +591,13 @@ class Device:
             sv = self.args.supply_v
             self.log("[stat] rx=%d lost=0 errors=0 bus=%s volume=%d%% %s" %
                      (self.rx, "active" if alive else "quiet", self.volume,
-                      "supply=%.2fV (after the diode)" % sv if sv else "supply=no 12V (0.00V)"))
+                      "supply=%.2fV (%s)" % (sv, "at the input" if self.args.board_v2 else "after the diode") if sv else "supply=no 12V (0.00V)"))
             self.log("[stat] ignition=%d (0x%02X) acc=%d reverse=%d lights=%d" %
                      (po["ignition"], self.body_raw, po["acc"], po["reverse"], po["lights"]))
             self.print_park()
             self.log("[stat] switches: dump=%d rxlog=1 keys=%d doorswap=1" % (self.dump, self.log_keys))
         elif line == "radio":
-            self.log("[radio] transmit=%s received frames=0 acks=0 bad checksum=0 truncated=0 garbage=0" %
+            self.log("[radio] transmit=%s received frames=0 acks=0 bad checksum=0 truncated=0 garbage=0 bad length=0 length mismatch=0" %
                      ("YES" if self.running["mode"] == "decoder" else "no"))
             self.log("[radio] the radio has not spoken yet")
         elif line == "ver":
@@ -593,6 +619,8 @@ class Device:
                 self.log("[audio] volume=%d%%" % self.volume)
             else:
                 self.log("[audio] volume=%d%% (below 15%% only until restart)" % self.volume)
+        elif line == "vcal" or line.startswith("vcal "):
+            self.run_vcal(line[5:].strip(" "), busy)
         elif line == "test":
             self.test_until = now + 1500
             self.log("[audio] test 1.5 s")
@@ -650,6 +678,8 @@ class Device:
                 self.log("[settings] import refused (%s), nothing changed" % bad)
             else:
                 self.apply_import(vals)
+        elif line in ("restart", "restart force"):
+            self.log("[sys] restart: USB only; in the panel use the System tab (it waits for the ignition off)")
         elif line == "doorswap":
             self.log("[car] door side swap=0; until restart")
         elif line == "rxlog":
@@ -665,7 +695,7 @@ class Device:
             self.log("Commands, state: stat | radio | ver | vset | cantx | settings | map")
             self.log("Commands, sound and keys: vol 0-100 | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset")
             self.log("Commands, other: lang [CODE|default] | settings import JSON | cantx on|off | vset on|off NN"
-                     " | USB only: cantx reset, set NN VV")
+                     " | USB only: cantx reset, set NN VV, restart [force]")
             self.log("Commands, debug: keys | rxlog | dump | doorswap | frame e.g. 0E1#B0F000FCFC1EC200")
 
     # --- settings backup (lib/core/settings_backup.h) ---
@@ -825,7 +855,7 @@ class Device:
                            "sent": 0, "acked": 0, "failed": 0, "refused": 0, "tec": 0, "rec": 0}},
             "car": {"ignition": po["ignition"], "ignitionRaw": self.body_raw if fresh0f6 else None, "acc": po["acc"],
                     "reverse": po["reverse"], "busy": self.car_busy(now), "lights": po["lights"], "doors": self.doors if self.doors_known else None,
-                    "batteryV": self.args.supply_v or None, "outsideTempC": round(self.temp, 1) if have_temp else None,
+                    "batteryPoint": "input" if self.args.board_v2 else "after_diode", "batteryV": (round(self.args.supply_v + getattr(self, "vcal_mv", 0) / 1000.0, 2) if self.args.supply_v else None), "batteryRailV": self.args.supply_v or None, "vbatCal": getattr(self, "vcal_mv", 0), "outsideTempC": round(self.temp, 1) if have_temp else None,
                     "settings": settings},
             "park": {"fresh": pf, "rearStatus": p["rearStatus"], "frontStatus": p["frontStatus"],
                      "sound": p["sound"], "soundFront": p["soundFront"], "interval": p["interval"],
@@ -834,7 +864,7 @@ class Device:
             "radio": {"ok": True, "txEnabled": r["mode"] == "decoder", "heard": False, "ageMs": None,
                       "on": False, "volume": 0, "muted": False, "source": [0] * 8, "time": None,
                       "rxFrames": 0, "rxAcks": 0, "rxBadChecksum": 0, "rxBadLength": 0, "rxTimeouts": 0,
-                      "rxStray": 0, "txFrames": 0, "txAcks": 0, "txSuppressed": 0, "txQueue": 0,
+                      "rxStray": 0, "rxLengthMismatch": 0, "txFrames": 0, "txAcks": 0, "txSuppressed": 0, "txQueue": 0,
                       "txQueueCap": 24, "txDropped": 0, "keysDropped": 0, "txGated": 0, "slotsFull": 0,
                       "settingCount": 0,
                       "lastSetting": [0, 0], "airCount": 0, "lastAir": [0, 0], "unknownCount": 0},
@@ -1330,6 +1360,9 @@ class Handler(BaseHTTPRequestHandler):
         # followed by the end of the line or a space
         if re.match(r" *wifi(?: |$)", line, re.IGNORECASE):
             return self.send_err(400, "bad_request", "usb_only")
+        # "restart" / "restart force": USB console only (cantx::parseRestart); the panel has POST /api/restart
+        if re.fullmatch(r" *restart(?: +force)? *", line):
+            return self.send_err(400, "bad_request", "usb_only")
         # CAN transmission (since 1.0.0): "cantx reset" and "set NN VV" only from USB; "cantx on|off" and
         # "vset on|off NN" (old name "ust" accepted too) from the panel only from a client in the device's own network (also with "wifi lan on").
         if re.fullmatch(r"cantx +reset|set +[0-9A-Fa-f]{1,2} +[0-9A-Fa-f]{1,2}", line):
@@ -1640,6 +1673,7 @@ def main():
     ap.add_argument("--lan", action="store_true", help="client from the home network: login lockout, 403 ap_only")
     ap.add_argument("--lan-admin", action="store_true", help="as after 'wifi lan on': changes allowed from the home network")
     ap.add_argument("--mode", choices=("listen", "decoder"), default="listen")
+    ap.add_argument("--board-v2", action="store_true", help="board v2: 12 V measured at the input (batteryPoint = input)")
     ap.add_argument("--can-tx", action="store_true",
                     help="the running program can send frame 15B (canTx = 1, like decoder_tx_wifi); "
                          "the mock transmits nothing, it only shows the arming switch")

@@ -146,7 +146,7 @@ Los campos de la constante del perfil, en orden:
 
 | Campo | Qué poner ahí |
 |---|---|
-| `id` | nombre ASCII corto, se muestra en la consola (`# profile: car=mine radio=xp`) y en el panel |
+| `id` | nombre ASCII corto, se muestra en la consola (`# profile: car=mine radio=xp board=proto_v1`) y en el panel |
 | `canBitrate` | la velocidad de bits medida en bit/s |
 | `physicalLayer` | `vehicle::PhysicalLayer::UNKNOWN`, `HIGH_SPEED` o `LOW_SPEED_FT`. Solo informativo: el transceptor lo decide la placa. Deja `UNKNOWN` hasta que lo hayas medido |
 | `keys`, `keyCount` | la tabla de botones (abajo); `nullptr, 0` si no hay ninguno |
@@ -367,7 +367,7 @@ Tu perfil se elige con tres opciones de compilación, sin editar nada en `src/`.
     uvx platformio device monitor
     ```
 
-    Resultado esperado: `# profile: car=mine radio=xp` al arrancar. Puerto y modo bootloader:
+    Resultado esperado: `# profile: car=mine radio=xp board=proto_v1` al arrancar. Puerto y modo bootloader:
     [Flashear el firmware](../quick-start/flash.md).
 
 `listen_mycar` es una compilación de solo escucha "junto a la caja" (modo paralelo): decodifica tu

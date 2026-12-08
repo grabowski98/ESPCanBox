@@ -81,6 +81,17 @@ void SettingsChanger::start(uint8_t id, uint8_t value, const CarState& car, cons
     attempt(car, c, nowMs);
 }
 
+bool SettingsChanger::gateBusy() const {
+    const TxState s = gate_->state();
+    return s == TxState::OPENING || s == TxState::SENDING || s == TxState::COOLDOWN;
+}
+
+// A busy gate answers BUSY without being asked, so TxStats::refused counts only real refusals
+// (disarmed, no ignition, limit ...). The gate itself checks the same again on every request.
+TxRefuse SettingsChanger::requestGate(const CanFrame& f, const TxConditions& c, uint32_t nowMs) {
+    return gateBusy() ? TxRefuse::BUSY : gate_->request(f, c, nowMs);
+}
+
 // Steps 1-4: frame from the current 260 and request to the gate. Also called when retrying (WAIT_GATE),
 // always on the current frame 260.
 void SettingsChanger::attempt(const CarState& car, const TxConditions& c, uint32_t nowMs) {
@@ -108,7 +119,7 @@ void SettingsChanger::attempt(const CarState& car, const TxConditions& c, uint32
     f.id = psa::ID_TX_SETTINGS;
     f.len = 8;
     memcpy(f.data, frame_, 8);
-    TxRefuse t = gate_->request(f, c, nowMs);
+    TxRefuse t = requestGate(f, c, nowMs);
     if (t == TxRefuse::OK) {
         memcpy(ref260_, &car.f260.d[1], 5);
         ref260Ms_ = car.f260.ms;
@@ -143,6 +154,7 @@ void SettingsChanger::attemptButton(const CarState& car, const TxConditions& c, 
     // The press needs a release after it: refuse now if the per-minute limit has no room for both frames,
     // rather than leave the button "pressed" on the bus.
     if (gate_->rateFree(nowMs) < 2) {
+        gate_->noteRefused();                    // a real refusal: visible in TxStats::refused
         finish(ChangeResult::REFUSED, Refuse::OK, TxRefuse::RATE, false, nowMs);
         return;
     }
@@ -151,7 +163,7 @@ void SettingsChanger::attemptButton(const CarState& car, const TxConditions& c, 
     f.id = ID_BUTTONS;
     f.len = 8;
     memcpy(f.data, frame_, 8);
-    TxRefuse t = gate_->request(f, c, nowMs);
+    TxRefuse t = requestGate(f, c, nowMs);
     if (t == TxRefuse::OK) {
         haveNew260_ = false;
         tReq_ = nowMs;
@@ -191,13 +203,14 @@ void SettingsChanger::tickRelease(const TxConditions& c, uint32_t nowMs) {
         f.id = ID_BUTTONS;
         f.len = 8;
         releaseFrame(f.data);
-        TxRefuse t = gate_->request(f, c, nowMs);
+        TxRefuse t = requestGate(f, c, nowMs);
         if (t == TxRefuse::OK) {
             tRelReq_ = nowMs;
             rel_ = Rel::WAIT_TX;
             return;
         }
         // The gate pause after the press (BUSY) and a temporary controller refusal: retry on every pass,
+        // without asking a busy gate (requestGate),
         // at most RELEASE_GIVEUP_MS. Any other refusal (disarmed, no ignition, quiet bus ...): give up now.
         if ((t == TxRefuse::BUSY || t == TxRefuse::CONTROLLER) && since < RELEASE_DELAY_MS + RELEASE_GIVEUP_MS) return;
         endRelease(false, false, t, nowMs);

@@ -1,7 +1,7 @@
 # Checks of every push and pull request. Linux runner, tools through uv (no other installs).
 #
 # Step "All checks" runs tools/release_check.sh, the same single command a contributor runs at home:
-#   host tests (zig compiler), can_diff self test, build of the six environments, check_no_can_tx.sh,
+#   host tests (zig compiler), can_diff self test, build of the nine environments, check_no_can_tx.sh,
 #   check_tx_profile_lock.sh (generic / example / custom profile), check_layering.py, check_i18n.py,
 #   set_project_name.py --check, scan_private.py, check_excluded.py, strip_exif.py --check,
 #   check_provenance.py, check_doc_links.py, check_translations.py, mkdocs build --strict, actionlint.

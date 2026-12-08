@@ -47,7 +47,7 @@ CAN page of this site. See the [glossary](../contributing/glossary.md).
 | box -> radio and radio -> box on two separate wires | measured; pins in `vehicles/peugeot-508-sw-2015/wiring.md` |
 | frame: `2E CMD LEN DATA[LEN] CHK` | measured |
 | `CHK = ~(CMD + LEN + sum of DATA) & 0xFF` | measured |
-| one acknowledge byte after every frame: the radio sends `FF`, the box sends `F3` (`F0` once at start-up) | measured |
+| one acknowledge byte after every frame: the radio sends `FF`, the box sends `F3`; the box answered each malformed `C5` frame of the radio with `F0` instead (13 of 13 in `can_20261111_190551.log` and `can_20261111_190817.log`, e.g. 79.394 -> 79.396 s; no other `F0` acknowledge in the recordings). No other bad frame was recorded, so `F0` as the answer to any bad frame is an inference. The firmware sends no acknowledge for such a frame | measured |
 | commands `01`-`7F` go from the box to the radio, `80`-`FF` from the radio to the box; exception: `EA` from the box | measured |
 | at power-up the box prints ASCII text (version, build date) on its line, then frames start | measured |
 
@@ -89,6 +89,8 @@ The parking zones of CAN `0E1` (0 nearest ... 7 far) become radio values like th
 After the ignition is switched on, the box sends this group four times, about 1 s apart:
 `38`, `EA 01 0A`, `71`, `01`, `3B`, `3C`, `30`, `3E 00`, `36`, `33`, `34`, `35`, `21`, `3D`,
 `44 01`.
+`44 01` there is the BSI economy mode bit at that moment, not a rule for "ignition on, engine off" (see the `44` row).
+The firmware does not send `3B` and `3D`: a known gap. Their values are on the bus (CAN `1E8`, `2A7`, `267`), but nothing builds the frames; what the radio shows without them was not measured.
 
 ### Key codes
 
@@ -159,6 +161,10 @@ screen) were recorded on 2026-11-19 with an owner marker before each press
 in `radios/xp-simple-soft/provenance.md`). The firmware prints them with their names and sends
 nothing to the car. `C2` (tuner) is recognised and ignored. Frame `C5` is not recognised: it was
 seen only with a length byte that does not match its data, and its meaning was never measured.
+The measured shape is `2E C5 02 d0 d1 d2 d3 d4 CHK`: length byte 2, five data bytes, checksum over
+all five. The parser drops it as before (nothing is handed over, no acknowledgement) and counts it
+apart (`length mismatch=` in the `radio` command, `rxLengthMismatch` in the panel API), so it no
+longer shows up as one bad checksum and three bytes outside frames.
 
 ## Not known
 

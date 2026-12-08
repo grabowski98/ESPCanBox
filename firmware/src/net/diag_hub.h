@@ -107,7 +107,8 @@ bool diagHeads(uint32_t& logHead, uint32_t& logOldest, uint32_t& traceHead, uint
 
 // ---------- request queue ----------
 
-// Web task: inserts a request (copy). Does not wait for space. false = queue full or the hub
+// Web task (and the main loop for a rollback over USB, ota.cpp otaQueueRollback): inserts a request (copy).
+// Does not wait for space. false = queue full or the hub
 // has not started; the server then answers 503 "busy". The FreeRTOS queue has its own protection,
 // the hub lock is not taken here.
 bool diagPostRequest(const NetRequest& r);

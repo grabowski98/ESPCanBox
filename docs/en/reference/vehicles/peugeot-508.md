@@ -73,7 +73,7 @@ All rows are measured on this car unless the row says otherwise.
 | indicators | `0F6` 8.1-8.0 | step in a recording |
 | outside temperature | `0F6` byte 7: value / 2 - 40 °C | matches the box frame to the radio in 21 of 21 frames |
 | lights on | `036` 4.5 | lights on / off steps |
-| economy mode (ignition on, engine off) | `036` 3.7 | 10 of 10 frames |
+| economy mode of the BSI (not simply "ignition on, engine off": the bit stayed 0 for 104 s of ignition on with the engine off after a stop, author's capture, 2026-11-20) | `036` 3.7 | 10 of 10 frames |
 | panel power knob pressed | `036` byte 7: `01` idle, `02` pressed | CAN + UART recording |
 | parking sensors | `0E1`, see [below](#parking-sensors-0e1) | many approaches front and rear; the box frame to the radio matches in 394 of 396 frames |
 | sensors inhibited | `126` byte 1 = `18` | 4 presses of the screen button |
@@ -107,6 +107,10 @@ Frame `0E1` comes from the parking sensor module every 100 ms (measured:
 | display request | 1 together with an obstacle | measured |
 
 The front sensors start to request sound at interval `18` (measured with this device in the car).
+
+With the engine off, `0E1` byte 1 does not tell whether the sensors are switched on: it stayed `D8` the whole
+time (author's capture, 2026-11-20, ignition off and then ignition on without the engine). Read the on / off
+state only from `126` byte 1.
 
 ## Personalisation with 15B and 260
 

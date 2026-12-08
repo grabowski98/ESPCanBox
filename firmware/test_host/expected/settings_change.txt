@@ -17,6 +17,7 @@ OK    no ignition / flash write: REFUSED with the gate reason, no retry
 OK    gate without hardware (NOT_BUILT): every command at once REFUSED with txRefuse = NOT_BUILT, nobody asks the gate
 --- two commands, retrying, 260 changing meanwhile ---
 OK    80 01 01 and 50 ms later 80 02 01: two 15B frames 505 ms apart, the second = 00 34 97 BA F5 40 00 00 (has the change of the first)
+OK    the second one waited for the gate pause: gate refusals counted = 0 (expected 0)
 OK    three commands: one waiting place, the last one wins (80 02 01 dropped with a report: REFUSED, busy)
 OK    80 02 01, then 80 02 00 while waiting: the same item is replaced without a report (80 02 00 = ALREADY)
 OK    REC != 0 for 150 ms, meanwhile a new 260: 15B frame built from the NEW 260 (00 1C 97 BA D5 40 00 00)
@@ -44,10 +45,11 @@ OK    a stale 227 or a 227 pasted from the panel: refused (no fresh state frame)
 OK    a stale 126 or a 126 pasted from the panel: refused (no fresh state frame), nothing sent
 OK    ignition on, 227 = 10 00 10 then 50 00 10: 80 05 01, 80 0C 01, 80 05 00 refused (no state), nothing sent; after 3.5 s 80 05 01 = ALREADY
 OK    engine start 88 -> 90 -> 91 -> 92 -> 8A -> 8E: no new settle time, 80 05 01 right after 8E = ALREADY
+OK    engine start 88 -> 90 -> 91 -> 89 -> 8A -> 8E: no new settle time, 80 05 01 right after 8E = ALREADY
 OK    blind spot on, reverse engaged, 227 byte 3 = 10: 80 0C 01 refused (no state), nothing sent; reverse released, 227 byte 3 = 11: refused for 500 ms, then 80 0C 01 = ALREADY
 OK    80 0C 00 sent, then reverse clears 227 byte 3 bit 0: not taken as ACCEPTED (NOT_ACCEPTED)
 OK    gate: 1A9 with content outside the two allowed ones (also 00 90, Stop and Start), 364 in any form, frame 2E9: refused
-settings_change: 42 checks, 0 errors
+settings_change: 44 checks, 0 errors
 ### code=0
 ### settings_change can_20261111_191045.log
   562.656 s  radio: 80 01 01

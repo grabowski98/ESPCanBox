@@ -54,7 +54,7 @@ CAN w tym serwisie. Zobacz [słowniczek](../contributing/glossary.md).
 | skrzynka -> radio i radio -> skrzynka na dwóch osobnych przewodach | zmierzone; piny w `vehicles/peugeot-508-sw-2015/wiring.md` |
 | ramka: `2E CMD LEN DATA[LEN] CHK` | zmierzone |
 | `CHK = ~(CMD + LEN + sum of DATA) & 0xFF` | zmierzone |
-| po każdej ramce jeden bajt potwierdzenia: radio wysyła `FF`, skrzynka wysyła `F3` (raz przy starcie `F0`) | zmierzone |
+| po każdej ramce jeden bajt potwierdzenia: radio wysyła `FF`, skrzynka wysyła `F3`; na każdą wadliwą ramkę `C5` radia skrzynka odpowiedziała zamiast tego `F0` (13 z 13 w `can_20261111_190551.log` i `can_20261111_190817.log`, np. 79,394 -> 79,396 s; innych potwierdzeń `F0` w nagraniach nie ma). Innej złej ramki nie nagrano, więc `F0` jako odpowiedź na każdą złą ramkę to wniosek. Program nie wysyła potwierdzenia takiej ramki | zmierzone |
 | polecenia `01`-`7F` idą ze skrzynki do radia, `80`-`FF` z radia do skrzynki; wyjątek: `EA` od skrzynki | zmierzone |
 | po włączeniu zasilania skrzynka wypisuje na swojej linii tekst ASCII (wersja, data kompilacji), potem zaczynają się ramki | zmierzone |
 
@@ -95,6 +95,8 @@ radia tak: 0->0, 1->1, 2->1, 3->2, 4->2, 5->3, 6->3, 7->5 (zgadza się 394 z 396
 Po włączeniu zapłonu skrzynka wysyła tę grupę cztery razy, w odstępach około 1 s:
 `38`, `EA 01 0A`, `71`, `01`, `3B`, `3C`, `30`, `3E 00`, `36`, `33`, `34`, `35`, `21`, `3D`,
 `44 01`.
+`44 01` to tutaj bit trybu ekonomicznego BSI z tej chwili, a nie reguła „zapłon włączony, silnik wyłączony” (zobacz wiersz `44`).
+Program nie wysyła `3B` ani `3D`: znana luka. Ich wartości są na magistrali (CAN `1E8`, `2A7`, `267`), ale nic nie buduje tych ramek; co radio pokazuje bez nich, nie zmierzono.
 
 ### Kody przycisków {#key-codes}
 
@@ -166,6 +168,10 @@ nagrano 19.11.2026 ze znacznikiem właściciela przed każdym naciśnięciem
 `radios/xp-simple-soft/provenance.md`). Program wypisuje je z nazwami i nic nie wysyła do auta.
 `C2` (tuner) jest rozpoznawane i pomijane. Ramka `C5` nie jest rozpoznawana: widziano ją tylko z
 bajtem długości niezgodnym z danymi, a jej znaczenia nigdy nie zmierzono.
+Zmierzona postać to `2E C5 02 d0 d1 d2 d3 d4 CHK`: bajt długości 2, pięć bajtów danych, suma po
+wszystkich pięciu. Parser odrzuca ją jak dotąd (nic nie przekazuje dalej, bez potwierdzenia) i liczy
+osobno (`length mismatch=` w poleceniu `radio`, `rxLengthMismatch` w API panelu), więc nie widać jej
+już jako jednej złej sumy i trzech bajtów poza ramkami.
 
 ## Nie wiadomo {#not-known}
 

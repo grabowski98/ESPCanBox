@@ -1,6 +1,6 @@
 ### conformance can_20261111_190817.log
 Box line: frames 124, bad checksum 0, bad length 0, truncated 0, bytes outside frames 5
-Radio line:  frames 169, bad checksum 5, bad length 0, truncated 0, acks 139
+Radio line:  frames 169, bad checksum 0, bad length 0, truncated 0, acks 139, bytes outside frames 0, length mismatch 5
 From radio frames: volume 3, time 2026-11-11 19:10, settings 0, unknown commands 0
 
 KEYS: presses from the box 16, matching 16, with a difference 0, missing from us 0, extra from us 0
@@ -22,7 +22,7 @@ RESULT: MATCH
 ### code=0
 ### conformance can_20261111_191045.log
 Box line: frames 688, bad checksum 0, bad length 0, truncated 0, bytes outside frames 0
-Radio line:  frames 515, bad checksum 0, bad length 0, truncated 0, acks 661
+Radio line:  frames 515, bad checksum 0, bad length 0, truncated 0, acks 661, bytes outside frames 1, length mismatch 0
 From radio frames: volume 3, time 2026-11-11 19:18, settings 2, unknown commands 0
 
 KEYS: presses from the box 20, matching 20, with a difference 0, missing from us 0, extra from us 0

@@ -135,7 +135,7 @@ The fields of the profile constant, in order:
 
 | Field | What to put there |
 |---|---|
-| `id` | short ASCII name, shown in the console (`# profile: car=mine radio=xp`) and in the panel |
+| `id` | short ASCII name, shown in the console (`# profile: car=mine radio=xp board=proto_v1`) and in the panel |
 | `canBitrate` | the measured bit rate in bit/s |
 | `physicalLayer` | `vehicle::PhysicalLayer::UNKNOWN`, `HIGH_SPEED` or `LOW_SPEED_FT`. Informational only: the board decides the transceiver. Leave `UNKNOWN` until you have measured it |
 | `keys`, `keyCount` | the button table (below); `nullptr, 0` for none |
@@ -352,7 +352,7 @@ Your profile is selected with three build flags, without editing anything in `sr
     uvx platformio device monitor
     ```
 
-    Expected: `# profile: car=mine radio=xp` at start-up. Port and bootloader mode:
+    Expected: `# profile: car=mine radio=xp board=proto_v1` at start-up. Port and bootloader mode:
     [Flash the firmware](../quick-start/flash.md).
 
 `listen_mycar` is a listen-only build "beside the box": it decodes your car, beeps the parking

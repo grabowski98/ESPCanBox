@@ -77,7 +77,7 @@ Wszystkie wiersze są zmierzone w tym aucie, chyba że wiersz mówi inaczej.
 | kierunkowskazy | `0F6` 8.1-8.0 | krok w nagraniu |
 | temperatura zewnętrzna | `0F6` bajt 7: wartość / 2 - 40 °C | zgadza się z ramką skrzynki do radia w 21 z 21 ramek |
 | światła włączone | `036` 4.5 | kroki włączenia / wyłączenia świateł |
-| tryb ekonomiczny (zapłon włączony, silnik wyłączony) | `036` 3.7 | 10 z 10 ramek |
+| tryb ekonomiczny BSI (to nie po prostu „zapłon włączony, silnik wyłączony”: bit został 0 przez 104 s włączonego zapłonu z wyłączonym silnikiem po postoju, zapis autora, 20.11.2026) | `036` 3.7 | 10 z 10 ramek |
 | wciśnięte pokrętło zasilania na panelu | `036` bajt 7: `01` spoczynek, `02` wciśnięte | nagranie CAN + UART |
 | czujniki parkowania | `0E1`, zobacz [niżej](#parking-sensors-0e1) | wiele podjazdów przodem i tyłem; ramka skrzynki do radia zgadza się w 394 z 396 ramek |
 | czujniki zablokowane | `126` bajt 1 = `18` | 4 naciśnięcia przycisku na ekranie |
@@ -111,6 +111,10 @@ Ramka `0E1` przychodzi z modułu czujników parkowania co 100 ms (zmierzone:
 | żądanie wyświetlenia | 1 razem z przeszkodą | zmierzone |
 
 Przednie czujniki zaczynają żądać dźwięku przy odstępie `18` (zmierzone tym urządzeniem w aucie).
+
+Przy wyłączonym silniku `0E1` bajt 1 nie mówi, czy czujniki są włączone: przez cały czas był `D8`
+(zapis autora, 20.11.2026, zapłon wyłączony, a potem zapłon włączony bez silnika). Stan włączone / wyłączone
+czytaj tylko z `126` bajt 1.
 
 ## Personalizacja przez 15B i 260 {#personalisation-with-15b-and-260}
 

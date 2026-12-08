@@ -90,7 +90,7 @@ struct TxStats {
     uint32_t sent = 0;       // frames handed to the controller (every attempt, including a retry after arbitration)
     uint32_t acked = 0;      // acknowledged by another node
     uint32_t failed = 0;     // finished without acknowledgement (including window overrun)
-    uint32_t refused = 0;    // requests rejected by request()
+    uint32_t refused = 0;    // requests rejected by request(), plus refusals reported with noteRefused()
     TxFault fault = TxFault::NONE;   // latch reason (kept until clearFault)
     uint16_t tec = 0, rec = 0;       // from the last port read (request, end of pause)
 };
@@ -132,6 +132,9 @@ public:
     // How many more requests the per-minute limit would accept now (0..RATE_MAX). Read only: changes no
     // limit. Used to refuse a button press when its release frame would not fit in the limit.
     uint8_t rateFree(uint32_t nowMs) const;
+    // Counts a refusal decided by the caller before request() (the rateFree() check above). Statistics only:
+    // no state, limit or transmitter change.
+    void noteRefused() { stats_.refused++; }
     void forceClose();                              // before sleep, restart, update: transmitter disabled
     void latchFault(TxFault reason);                // also from outside (SettingsChanger)
     void clearFault();                              // FAULT -> IDLE

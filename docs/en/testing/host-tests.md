@@ -84,6 +84,15 @@ A short map. The script itself (`firmware/tools/run_host_tests.sh`) has a commen
 | `settings_change`, `can_tx_arm`, `tx_path`, `tx_path_default` | the whole path radio command -> gate -> stub port, arming tied to the build | synthetic and one recording |
 | `key_tables`, `radio_none`, `profile_tables`, `example_car`, `radio_example` | car profiles and radio protocols, including the `generic` profile, the template profile and the template radio protocol (`radio_example`: its own framing only, no XP frame on the radio line) | recordings and a synthetic log |
 | `net_policy`, `net_rings`, `net_util` | when Wi-Fi runs, panel buffers, password and firmware marker | synthetic, one fixture file |
+| `button_release` | the release frame after a `1A9` button press, built with `CAN_TX_1A9_RELEASE=0` and `=1` | synthetic |
+| `park_diag` | overnight parking sensors record: stability, comparison after a wake-up, counters | synthetic |
+| `console_alias` | the old console command name `ust` as an alias of `vset`; an overlong USB line is dropped whole | synthetic |
+| `radio_stub` | a foreign radio protocol gets car-neutral data for the radio screen | two recordings |
+| `settings_backup` | panel language codes and the settings export / import text | synthetic |
+| `api_line`, `tablet_lines` | the USB lines for the tablet app: `api` requests and `#api` responses, `#car`, `#car2`, `#key` | synthetic |
+| `usb_ota` | firmware update over the USB console: `ota` lines and `#ota` replies, SHA-256 test vectors, full upload to a fake flash, repeated line, wrong offset, bad hash, timeout, abort, image checks | synthetic |
+| `ota_rollback` | going back to the previous program: the checks of `POST /api/ota/rollback` in order (shared by Wi-Fi and USB, consents, mode marker) and the scan of the other slot in 4 KB steps (marker across chunks, no marker, read error, cancel) | synthetic images |
+| `panel_logic` | the page-independent logic of the web panel (`web/app.js`, object `LOGIC`): CAN ID filter, live view scrolling, key table, queued commands, supply voltage calibration form, API words in every dictionary. Needs Node; without it the test is skipped (exit code 0) | synthetic |
 | `golden_stream` (three passes) | the full stream to the radio, the outputs and the console, byte for byte | five recordings and four variants, see [Golden files](golden-files.md) |
 
 > [!NOTE]

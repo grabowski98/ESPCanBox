@@ -21,6 +21,7 @@
 #include "diag_hub.h"
 #include "http_server.h"
 #include "ota.h"
+#include "ota_rollback.h"     // rollback::decide, SlotScan (lib/core, test_host/ota_rollback)
 #include "version.h"
 #include "settings.h"
 
@@ -85,8 +86,25 @@ static bool s_otherScanned = false;
 // Even when it now holds a complete image (rejected in step E) or the beginning of a new image with
 // the marker, it is no longer "the previous firmware", so rollback is unavailable until the restart
 // (docs/PANEL_API.md, chapter 6). After the restart the variable returns to false together with the whole program.
-static bool s_otherOverwritten = false;
+static volatile bool s_otherOverwritten = false;   // read also by otaGetStatusQuick (any task)
 static StatusSnapshot s_snap;            // copy of the state snapshot for the handlers in this file
+
+// ---------- upload over the USB console (main loop, ota_usb.cpp) ----------
+
+static volatile bool s_usbBusy = false;          // a USB session holds the claim and may write the other slot
+static volatile bool s_usbOverwrote = false;     // a USB session wrote the other slot (read by the web task)
+// USB session progress for GET /api/ota/status ("usb"): written by the main loop (otaUsbProgress), read by any task.
+static volatile uint8_t s_usbState = 0;          // 0 idle, 1 receiving, 2 done (usbota::State)
+static volatile uint32_t s_usbNext = 0;
+static volatile uint32_t s_usbSize = 0;
+
+// ---------- copy of the other slot for otaGetStatusQuick (any task, under s_mux) ----------
+// Written by the web task at the end of otaGetStatus (after a scan), read by the main loop for the panel over USB,
+// which must not scan the slot (up to approx. 2 s of flash reads) nor touch the web task variables above.
+static OtaSlotInfo s_otherPub;
+static bool s_otherPubOk = false;
+static bool s_canRollbackPub = false;
+static volatile bool s_scanWanted = false;     // the USB panel asked for the state: the main loop scans (otaScanPoll)
 
 // ---------- helpers ----------
 
@@ -282,7 +300,7 @@ void otaNoteCarBusy(bool carBusy) {
 
 // ---------- any task ----------
 
-bool otaBusy() { return s_busy; }
+bool otaBusy() { return s_busy || s_usbBusy; }
 bool otaPendingVerify() { return s_state == OtaImgState::PENDING && !s_confirmDone; }
 OtaImgState otaRunningState() { return s_state; }
 const char* otaRunningElf() { return s_elf; }
@@ -328,12 +346,73 @@ RestartReason otaRestartReason() {
     return r;
 }
 
+// ---------- upload over the USB console (main loop) ----------
+
+void otaUsbSetBusy(bool busy) { s_usbBusy = busy; }
+
+void otaUsbStarted() { s_usbOverwrote = true; }
+
+void otaUsbProgress(uint8_t state, uint32_t next, uint32_t size) {
+    s_usbState = state;
+    s_usbNext = next;
+    s_usbSize = size;
+}
+
+void otaUsbResult(bool ok, const char* err, uint32_t bytes) {
+    setLast(ok ? OtaLastResult::OK : OtaLastResult::FAILED, ok ? "" : err, bytes);
+}
+
+esp_err_t otaUsbSwitch(const esp_partition_t* part) {
+    disarmBeforeSwitch();
+    esp_err_t e = esp_ota_set_boot_partition(part);
+    if (e == ESP_OK) otaScheduleRestart(RestartReason::OTA, OTA_RESTART_DELAY_MS);   // the claim stays until the restart
+    return e;
+}
+
 // ---------- state (web task) ----------
 
 // Scans the other firmware slot for the FwIdent marker. Flash read in portions
 // of OTA_CHUNK into httpBuf(); the marker usually lies in the constants area near the start of the image, so
 // the scan usually ends after a few hundred KB. Aborted when the car needs the device
 // (checked every 64 KB) or when the server is being stopped.
+// First byte of the slot and its state in otadata (cheap: 1 byte and the otadata sectors). Any task.
+static void slotBasics(const esp_partition_t* p, OtaSlotInfo& info) {
+    copyLabel(info.label, sizeof(info.label), p);
+    if (p == nullptr) return;
+    uint8_t b = 0;
+    if (esp_partition_read(p, 0, &b, 1) == ESP_OK) info.hasImage = b == 0xE9;
+    esp_ota_img_states_t ist;
+    if (esp_ota_get_state_partition(p, &ist) == ESP_OK) {
+        info.bootable = info.hasImage && ist != ESP_OTA_IMG_INVALID && ist != ESP_OTA_IMG_ABORTED;
+    } else {
+        info.bootable = info.hasImage;       // no entry in otadata: the image itself decides about the start
+    }
+}
+
+// Result of a finished scan: ELF hash from the app description and the marker fields. Any task.
+static void slotFromScan(const esp_partition_t* p, bool found, const FwIdent& id, OtaSlotInfo& info) {
+    info.scanned = true;
+    // ELF hash from the application description (as for the running firmware): distinguishes images with the same version
+    // and the same build time. The description is read from flash (approx. 256 B), without verifying the whole image.
+    esp_app_desc_t desc;
+    if (esp_ota_get_partition_description(p, &desc) == ESP_OK) toHexUpper(desc.app_elf_sha256, 8, info.elf);
+    if (!found) return;
+    info.identFound = fwIdentAcceptable(id, FW_PRODUCT, false);
+    if (!info.identFound) return;
+    // Texts from the image are untrusted: copied with a length limit, always zero-terminated.
+    size_t nv = strnlen(id.version, sizeof(id.version));
+    if (nv > sizeof(info.version) - 1) nv = sizeof(info.version) - 1;
+    memcpy(info.version, id.version, nv);
+    info.version[nv] = 0;
+    size_t nb = strnlen(id.build, sizeof(id.build));
+    if (nb > sizeof(info.build) - 1) nb = sizeof(info.build) - 1;
+    memcpy(info.build, id.build, nb);
+    info.build[nb] = 0;
+    info.mode = id.mode;
+    info.net = id.net;
+    info.canTx = id.canTx;
+}
+
 static void scanOther() {
     const esp_partition_t* p = esp_ota_get_next_update_partition(nullptr);
     OtaSlotInfo info;
@@ -344,13 +423,7 @@ static void scanOther() {
         return;
     }
     uint8_t* buf = (uint8_t*)httpBuf();
-    if (esp_partition_read(p, 0, buf, 1) == ESP_OK) info.hasImage = buf[0] == 0xE9;
-    esp_ota_img_states_t ist;
-    if (esp_ota_get_state_partition(p, &ist) == ESP_OK) {
-        info.bootable = info.hasImage && ist != ESP_OTA_IMG_INVALID && ist != ESP_OTA_IMG_ABORTED;
-    } else {
-        info.bootable = info.hasImage;       // no entry in otadata: the image itself decides about the start
-    }
+    slotBasics(p, info);
     if (!info.hasImage || s_otherOverwritten) {
         // Empty or overwritten by an upload since start: nothing to search for and nothing to go back to.
         if (s_otherOverwritten) info.bootable = false;
@@ -385,35 +458,72 @@ static void scanOther() {
         sc.feed(buf, n);
         if (sc.found()) break;
     }
-    info.scanned = true;
-    // ELF hash from the application description (as for the running firmware): distinguishes images with the same version
-    // and the same build time. The description is read from flash (approx. 256 B), without verifying the whole image.
-    esp_app_desc_t desc;
-    if (esp_ota_get_partition_description(p, &desc) == ESP_OK) toHexUpper(desc.app_elf_sha256, 8, info.elf);
-    if (sc.found()) {
-        const FwIdent& id = sc.ident();
-        info.identFound = fwIdentAcceptable(id, FW_PRODUCT, false);
-        if (info.identFound) {
-            // Texts from the image are untrusted: copied with a length limit, always zero-terminated.
-            size_t nv = strnlen(id.version, sizeof(id.version));
-            if (nv > sizeof(info.version) - 1) nv = sizeof(info.version) - 1;
-            memcpy(info.version, id.version, nv);
-            info.version[nv] = 0;
-            size_t nb = strnlen(id.build, sizeof(id.build));
-            if (nb > sizeof(info.build) - 1) nb = sizeof(info.build) - 1;
-            memcpy(info.build, id.build, nb);
-            info.build[nb] = 0;
-            info.mode = id.mode;
-            info.net = id.net;
-            info.canTx = id.canTx;
-        }
-    }
+    slotFromScan(p, sc.found(), sc.ident(), info);
     s_other = info;
     s_otherScanned = true;
 }
 
+// ---------- the other slot scanned by the main loop (panel over USB) ----------
+
+// One chunk of the other slot per pass, only after the panel over USB asked for the state (otaGetStatusQuick sets
+// s_scanWanted). Paused while the car needs the device, cancelled during an upload or once the slot is overwritten.
+// One esp_partition_read of OTA_CHUNK bytes per pass (the same chunk the web task reads at a time); the whole slot
+// in at most approx. 800 passes. The result goes to the copy read by otaGetStatusQuick. Main loop only.
+void otaScanPoll(bool carBusy) {
+    static SlotScan scan(fwIdent().magic);
+    static uint8_t buf[OTA_CHUNK];           // static: not on the loop stack
+    static const esp_partition_t* part = nullptr;
+    if (!s_scanWanted) return;
+    if (otaBusy() || s_usbOverwrote || s_otherOverwritten || otaRestartPending()) {
+        scan.cancel();
+        s_scanWanted = false;
+        return;
+    }
+    if (carBusy) return;                     // pause: the scan goes on when the car no longer needs the device
+    if (scan.state() != SlotScan::State::RUNNING) {
+        part = esp_ota_get_next_update_partition(nullptr);
+        OtaSlotInfo basics;
+        slotBasics(part, basics);
+        if (part == nullptr || !basics.hasImage) {   // empty slot: nothing to search for
+            basics.scanned = true;
+            portENTER_CRITICAL(&s_mux);
+            s_otherPub = basics;
+            s_otherPubOk = true;
+            s_canRollbackPub = false;
+            portEXIT_CRITICAL(&s_mux);
+            s_scanWanted = false;
+            return;
+        }
+        scan.start(part->size);
+    }
+    const SlotScan::State st = scan.step(
+        [](uint32_t off, uint8_t* b, size_t n) { return esp_partition_read(part, off, b, n) == ESP_OK; }, buf,
+        sizeof(buf));
+    if (st == SlotScan::State::RUNNING) return;
+    s_scanWanted = false;
+    if (st != SlotScan::State::DONE) return;  // read error: the next status request starts again
+    OtaSlotInfo info;
+    slotBasics(part, info);
+    slotFromScan(part, scan.found(), scan.ident(), info);
+    // Rollback possible = this project's image that the bootloader may start. The full image check
+    // (esp_ota_check_rollback_is_possible: SHA-256 of the whole image) is not done in the loop; IDF does it anyway
+    // in esp_ota_set_boot_partition when the rollback is executed, and refuses a damaged image there.
+    const bool can = info.identFound && info.bootable;
+    portENTER_CRITICAL(&s_mux);
+    s_otherPub = info;
+    s_otherPubOk = true;
+    s_canRollbackPub = can;
+    portEXIT_CRITICAL(&s_mux);
+    conLogf("[ota] other slot %s scanned in the loop: %s", info.label,
+            info.identFound ? info.version : "no marker of this project");
+}
+
 void otaGetStatus(OtaStatus& out) {
     out = OtaStatus();
+    if (s_usbOverwrote && !s_otherOverwritten) {   // the USB path cannot touch these web-task variables itself
+        s_otherOverwritten = true;
+        s_otherScanned = false;
+    }
     out.running = s_state;
     memcpy(out.runningElf, s_elf, sizeof(out.runningElf));
     copyLabel(out.runningLabel, sizeof(out.runningLabel), esp_ota_get_running_partition());
@@ -424,13 +534,56 @@ void otaGetStatus(OtaStatus& out) {
         if (since < 0) since = 0;
         out.confirmInMs = (uint32_t)since < OTA_CONFIRM_AFTER_MS ? OTA_CONFIRM_AFTER_MS - (uint32_t)since : 0;
     }
-    out.busy = s_busy;
+    out.busy = otaBusy();                    // an upload over Wi-Fi or over the USB console
     out.restartPending = otaRestartPending();
     out.restartReason = otaRestartReason();
     if (!s_otherScanned) scanOther();
     out.other = s_other;
     out.canRollback = (s_state == OtaImgState::PENDING) ||
                       (s_other.identFound && s_other.bootable && esp_ota_check_rollback_is_possible());
+    portENTER_CRITICAL(&s_mux);
+    s_otherPub = s_other;
+    s_otherPubOk = s_other.scanned;
+    s_canRollbackPub = out.canRollback;
+    portEXIT_CRITICAL(&s_mux);
+    out.lastResult = s_lastResult;
+    memcpy(out.lastError, s_lastError, sizeof(out.lastError));
+    out.lastError[sizeof(out.lastError) - 1] = 0;
+    out.lastBytes = s_lastBytes;
+}
+
+void otaGetStatusQuick(OtaStatus& out) {
+    out = OtaStatus();
+    out.running = s_state;
+    memcpy(out.runningElf, s_elf, sizeof(out.runningElf));
+    out.runningElf[sizeof(out.runningElf) - 1] = 0;
+    copyLabel(out.runningLabel, sizeof(out.runningLabel), esp_ota_get_running_partition());
+    const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
+    out.slotSize = next != nullptr ? next->size : 0;
+    if (s_state == OtaImgState::PENDING && !s_confirmDone) {
+        int32_t since = (int32_t)(millis() - s_bootMs);
+        if (since < 0) since = 0;
+        out.confirmInMs = (uint32_t)since < OTA_CONFIRM_AFTER_MS ? OTA_CONFIRM_AFTER_MS - (uint32_t)since : 0;
+    }
+    out.busy = otaBusy();
+    out.restartPending = otaRestartPending();
+    out.restartReason = otaRestartReason();
+    const bool overwritten = s_usbOverwrote || s_otherOverwritten;
+    portENTER_CRITICAL(&s_mux);
+    const bool pubOk = s_otherPubOk && !overwritten;
+    if (pubOk) out.other = s_otherPub;
+    const bool pubRollback = s_canRollbackPub;
+    portEXIT_CRITICAL(&s_mux);
+    if (!pubOk && next != nullptr) {
+        // Not scanned yet (or overwritten since): "scanned": false, as in the web API when a scan is skipped. The
+        // cheap facts are read here as scanOther does (1 byte of the slot, the otadata state), so that the panel does
+        // not show a slot holding the previous program as empty (bench via the tablet 05.12.2026). The marker scan
+        // runs in the main loop in steps (otaScanPoll), started here; the panel asks again.
+        slotBasics(next, out.other);
+        if (overwritten) out.other.bootable = false;
+        else if (out.other.hasImage) s_scanWanted = true;
+    }
+    out.canRollback = (s_state == OtaImgState::PENDING) || (pubOk && pubRollback);
     out.lastResult = s_lastResult;
     memcpy(out.lastError, s_lastError, sizeof(out.lastError));
     out.lastError[sizeof(out.lastError) - 1] = 0;
@@ -439,16 +592,8 @@ void otaGetStatus(OtaStatus& out) {
 
 // ---------- GET /api/ota/status ----------
 
-static esp_err_t handleStatus(httpd_req_t* req) {
-    esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
-    OtaStatus st;
-    otaGetStatus(st);                        // destroys httpBuf(): JSON is assembled only afterwards
-    bool have = false;
-    bool carBusy = snapCarBusy(have);
+void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy) {
     const FwIdent& id = fwIdent();
-
-    JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
     j.beginObject();
     j.key("state");
     j.str(st.running == OtaImgState::VALID ? "valid" : st.running == OtaImgState::PENDING ? "pending" : "none");
@@ -496,11 +641,86 @@ static esp_err_t handleStatus(httpd_req_t* req) {
     j.key("bytes"); j.unum(st.lastBytes);
     j.endObject();
 
+    // Upload over the USB console (added in 2.0.1, at the end: older readers ignore it).
+    const uint8_t us = s_usbState;
+    j.key("usb");
+    j.beginObject();
+    j.key("state"); j.str(us == 1 ? "receiving" : us == 2 ? "done" : "idle");
+    j.key("next"); j.unum(s_usbNext);
+    j.key("size"); j.unum(s_usbSize);
     j.endObject();
+
+    j.endObject();
+}
+
+static esp_err_t handleStatus(httpd_req_t* req) {
+    esp_err_t ret = ESP_OK;
+    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
+    OtaStatus st;
+    otaGetStatus(st);                        // destroys httpBuf(): JSON is assembled only afterwards
+    bool have = false;
+    bool carBusy = snapCarBusy(have);
+    JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
+    otaStatusJson(j, st, carBusy);
     return httpSendJson(req, j);
 }
 
 // ---------- POST /api/ota/rollback ----------
+
+// ---------- rollback request: shared by Wi-Fi (handleRollback) and the USB "api" line (api_handlers.cpp) ----------
+
+HttpStatus otaHttpStatus(uint16_t code) {
+    switch (code) {
+        case 403: return HttpStatus::FORBIDDEN;
+        case 409: return HttpStatus::CONFLICT;
+        case 503: return HttpStatus::UNAVAILABLE;
+        default: return HttpStatus::INTERNAL;
+    }
+}
+
+rollback::Decision otaRollbackDecide(const OtaStatus& st, bool haveSnapshot, bool carBusy, bool force, bool modeOk,
+                                     bool peerAp) {
+    rollback::Inputs in;
+    in.haveSnapshot = haveSnapshot;
+    in.carBusy = carBusy;
+    in.restartPending = otaRestartPending();
+    in.canRollback = st.canRollback;
+    in.runningPending = st.running == OtaImgState::PENDING;
+    in.otherImage = st.other.hasImage;
+    in.otherScanned = st.other.scanned;
+    in.otherKnown = st.other.identFound;
+    in.otherNet = st.other.net;
+    in.otherMode = st.other.mode;
+    in.otherCanTx = st.other.canTx;
+    in.force = force;
+    in.modeOk = modeOk;
+    in.peerAp = peerAp;
+    return rollback::decide(in, fwIdent());
+}
+
+const char* otaQueueRollback(bool modeMark, const char* from) {
+    if (!otaTryClaim()) return "restart_pending";
+    // The request is approx. 200 B: static, not on the task stack (http_server.h, rule 3). Two tasks may call this,
+    // but only the one holding the claim gets here, and the claim stays until the restart or the release below.
+    static NetRequest rq;
+    rq = NetRequest();
+    rq.kind = NetReqKind::OTA_ROLLBACK;
+    if (modeMark) rq.text[0] = 'M';          // mode change (consent mode=1 checked): the main loop writes the marker
+    if (!diagPostRequest(rq)) {
+        otaRelease();
+        return "busy";
+    }
+    // The claim stays: otaExecuteRollback releases it on failure, otherwise the restart does.
+    conLogf("[ota] rollback requested from the %s", from);
+    return nullptr;
+}
+
+void otaRollbackQueuedJson(JsonWriter& j) {
+    j.beginObject();
+    j.key("queued"); j.boolean(true);
+    j.key("restartInMs"); j.unum(OTA_RESTART_DELAY_MS);
+    j.endObject();
+}
 
 // Consent from a URL parameter: exactly "1".
 static bool consent(httpd_req_t* req, const char* key) {
@@ -520,57 +740,24 @@ static esp_err_t handleRollback(httpd_req_t* req) {
     const bool force = consent(req, "force");
     const bool modeOk = consent(req, "mode");
 
-    esp_err_t e;
     bool have = false;
-    bool carBusy = snapCarBusy(have);
-    if (!have) {
-        e = httpSendError(req, HttpStatus::UNAVAILABLE, "not_ready");
-    } else if (carBusy) {
-        e = httpSendError(req, HttpStatus::CONFLICT, "car_busy");
-    } else if (otaRestartPending()) {
-        e = httpSendError(req, HttpStatus::CONFLICT, "restart_pending");
+    const bool carBusy = snapCarBusy(have);
+    OtaStatus st;
+    if (have && !carBusy && !otaRestartPending()) otaGetStatus(st);   // may scan the other slot (up to approx. 2 s)
+    const rollback::Decision d = otaRollbackDecide(st, have, carBusy, force, modeOk, httpPeerIsAp(req));
+    esp_err_t e;
+    if (d.code != 0) {
+        e = httpSendError(req, otaHttpStatus(d.code), d.err);
     } else {
-        OtaStatus st;
-        otaGetStatus(st);
-        const OtaSlotInfo& o = st.other;
-        const bool pending = st.running == OtaImgState::PENDING;
-        if (!st.canRollback) {
-            e = httpSendError(req, HttpStatus::CONFLICT, "no_rollback");
-        } else if (o.hasImage && !o.scanned) {
-            // Unknown what is in the other slot (scan aborted): try again shortly.
-            e = httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
-        } else if (!pending && o.identFound && o.net == 0 && !force) {
-            e = httpSendError(req, HttpStatus::CONFLICT, "no_net");
-        } else if (o.identFound && fwIdentModeChange(fwIdent(), o.mode, o.canTx) && !modeOk) {
-            // Change of operating mode or of the ability to transmit on CAN: separate consent (mode=1).
-            e = httpSendError(req, HttpStatus::CONFLICT, "mode_change");
-        } else if (o.identFound && fwIdentModeChange(fwIdent(), o.mode, o.canTx) && !httpPeerIsAp(req)) {
-            // The same rule as "cantx on": a change of the ability to transmit only from the device's own network,
-            // even after "wifi lan on" (review 19.11.2026).
-            e = httpSendError(req, HttpStatus::FORBIDDEN, "ap_only");
-        } else if (!otaTryClaim()) {
-            e = httpSendError(req, HttpStatus::CONFLICT, "restart_pending");
+        // The claim and the request to the main loop; the JSON answer is built afterwards (httpBuf free).
+        const char* err = otaQueueRollback(d.modeMark, "panel");
+        if (err != nullptr) {
+            e = httpSendError(req, strcmp(err, "busy") == 0 ? HttpStatus::UNAVAILABLE : HttpStatus::CONFLICT, err);
         } else {
-            // The request is approx. 200 B: static, not on the web task stack (http_server.h, rule 3).
-            static NetRequest rq;
-            rq = NetRequest();
-            rq.kind = NetReqKind::OTA_ROLLBACK;
-            // Mode change (consent mode=1 checked above): the main loop will write the mode marker.
-            if (!pending && o.identFound && fwIdentModeChange(fwIdent(), o.mode, o.canTx)) rq.text[0] = 'M';
-            if (!diagPostRequest(rq)) {
-                otaRelease();
-                e = httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
-            } else {
-                // The claim stays: otaExecuteRollback releases it on failure, otherwise the restart does.
-                conLogf("[ota] rollback requested from the panel");
-                char b[64];
-                JsonWriter j(b, sizeof(b));
-                j.beginObject();
-                j.key("queued"); j.boolean(true);
-                j.key("restartInMs"); j.unum(OTA_RESTART_DELAY_MS);
-                j.endObject();
-                e = httpSendJson(req, j);
-            }
+            char b[64];
+            JsonWriter j(b, sizeof(b));
+            otaRollbackQueuedJson(j);
+            e = httpSendJson(req, j);
         }
     }
     return (keepConn && e == ESP_OK) ? ESP_OK : ESP_FAIL;

@@ -48,7 +48,7 @@ uvx platformio device monitor -b 115200
 |---|---|---|---|
 | 1.1 | Upload finishes | PlatformIO ends with `SUCCESS` | |
 | 1.2 | Start lines on USB | a line with `LISTEN ONLY. Mode: alongside the box (sends nothing).` | |
-| 1.3 | Profile line | `# profile: car=psa_aee2010 radio=xp` | |
+| 1.3 | Profile line | `# profile: car=psa_aee2010 radio=xp board=proto_v1` | |
 | 1.4 | Driver line | `# can=ok audio=ok radio=ok` (any `FAIL` = stop, see [Troubleshooting](../troubleshooting/index.md#the-device-reports-fail-at-start)) | |
 | 1.5 | Type `ver` | `[ver] <product> <version> listen, built <date time>` | |
 | 1.6 | Type `help` | the list of commands | |

@@ -1,0 +1,31 @@
+### tablet_lines
+== #car ==
+  #car ign=0 acc=0 rev=0 ill=0 doors=-1 vbat=- temp=- park=- s260=-
+OK    nothing known
+  #car ign=1 acc=1 rev=0 ill=1 doors=64 vbat=13.90 temp=6.0 park=7,7,7,7,3,7 s260=A41C8FBBC55000
+OK    all fields
+  #car ign=1 acc=1 rev=0 ill=1 doors=0 vbat=13.90 temp=-12.5 park=7,7,7,7,3,7 s260=-
+OK    doors closed, negative temperature, empty 260
+OK    260 with length 200 cut to 8 bytes
+OK    small buffer: truncated and terminated
+== hexField ==
+OK    8 bytes
+OK    3 bytes
+OK    stale or never seen -> -
+OK    length 0 -> -
+OK    length 9 cut to 8
+OK    buffer of 6: two whole bytes, terminated
+== #car2 ==
+  #car2 t0=0012AB34CD56EF00 t1=- t2=- air=0800001E1E40 p126=00B000 l227=40001100 e3E1=00000040 h2AD=20 v1E8=- v2A7=- v267=-
+OK    example from Car2LineTest
+  longest line: 241 characters
+OK    longest #car2 fits in 256 (CON_PRINTF_MAX)
+== #key ==
+  #key 14 1
+OK    pressed
+  #key 9E 0
+OK    released
+  #key 05 2
+OK    held
+failures: 0
+### code=0

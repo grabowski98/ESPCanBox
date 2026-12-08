@@ -450,9 +450,9 @@ int main(int argc, char** argv) {
     std::printf("%s: steps %lu, stalls %lu, CAN frames %lu (dropped %lu), bytes from the radio %lu\n",
                 base.c_str(), steps, stalls, canTotal - canDropped, canDropped, uartABytes);
     const xp::ParserStats& rs = radioParser.stats();
-    std::printf("  from the radio: frames %lu (with a command number < 80: %lu), bad checksum %lu, bad length %lu, truncated %lu\n",
+    std::printf("  from the radio: frames %lu (with a command number < 80: %lu), bad checksum %lu, bad length %lu, truncated %lu, length mismatch %lu\n",
                 radioFrames, radioFramesLow, (unsigned long)rs.badChecksum, (unsigned long)rs.badLength,
-                (unsigned long)rs.timeouts);
+                (unsigned long)rs.timeouts, (unsigned long)rs.lengthMismatch);
     std::printf("  to the radio: frames %zu:", txLines.size());
     for (const auto& kv : ourCount) std::printf(" %02X=%lu", kv.first, kv.second);
     std::printf("\n  outputs: %zu lines, console: %zu lines%s\n", outLines.size(), g_console.size(),

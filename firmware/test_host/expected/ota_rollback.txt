@@ -1,0 +1,30 @@
+### ota_rollback
+--- decision (same order as over Wi-Fi) ---
+OK    parked, previous program of the same mode: allowed, no mode marker
+OK    no state snapshot: 503 not_ready
+OK    reverse / sensors: 409 car_busy
+OK    not_ready checked before car_busy
+OK    restart scheduled: 409 restart_pending
+OK    nothing to go back to: 409 no_rollback
+OK    image in the other slot not scanned yet: 503 busy
+OK    previous image without the panel: 409 no_net
+OK    ... with force=1: allowed
+OK    running program pending: no_net does not apply (rejecting it)
+OK    other operating mode: 409 mode_change
+OK    ... with mode=1: allowed, mode marker written
+OK    ... from the home network: 403 ap_only
+OK    other CAN transmit capability counts as a mode change (mode=1, marker)
+OK    pending program rejected: no mode marker
+OK    image without the marker (scanned): marker bytes not used
+--- slot scan in steps ---
+OK    before start: IDLE
+OK    marker across two chunks: found
+OK    stops at the chunk with the end of the marker (4 reads of 4096 B, not 16)
+OK    marker fields read
+OK    no marker: whole slot read (4096 + 4096 + 1808 B), DONE without marker
+OK    read error: FAILED, no marker
+OK    start again after a failure: found
+OK    cancelled: step reads nothing
+OK    empty slot (size 0): DONE at once
+ota_rollback: 25 checks, 0 errors
+### code=0

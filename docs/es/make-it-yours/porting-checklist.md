@@ -30,7 +30,7 @@ comandos con `tools/` se ejecutan desde la carpeta que indica la fila: la del re
 | Medir las tensiones de las líneas a masa, con el encendido puesto | tensiones de CANH y CANL apuntadas | [Encuentra tu bus](find-your-bus.md) |
 | Decidir si es de alta velocidad o de baja velocidad tolerante a fallos | conclusión escrita como conclusión; comprobación con osciloscopio anotada como hecha o pendiente | [Conexión CAN](../../en/install-in-car/can-connection.md) |
 | Medir el terminador de la caja CAN antigua | resistencia CANH-CANL, sin alimentación, apuntada | [Encuentra tu bus](find-your-bus.md#check-the-terminator-of-the-old-box) |
-| Compilar y flashear `listen_generic_wifi` con tu primera suposición de velocidad de bits | la consola muestra `# profile: car=generic radio=none` | [Flashear el firmware](../quick-start/flash.md) |
+| Compilar y flashear `listen_generic_wifi` con tu primera suposición de velocidad de bits | la consola muestra `# profile: car=generic radio=none board=proto_v1` | [Flashear el firmware](../quick-start/flash.md) |
 | Encontrar la velocidad de bits | tramas recibidas sin errores a 50, 100, 125, 250, 500 o 1000 kbit/s | [Encuentra tu bus](find-your-bus.md) |
 | Comprobar que el bus queda en silencio con la llave quitada | tiempo desde quitar la llave hasta el silencio, a partir de una grabación | [Encuentra tu bus, paso 4](find-your-bus.md#step-4-when-is-the-bus-awake) |
 

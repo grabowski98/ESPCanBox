@@ -118,7 +118,7 @@ Wi-Fi działa, gdy (z kodu, `firmware/lib/core/net_policy.h` i `firmware/src/con
 
 Gdy magistrala ucichnie, Wi-Fi zostaje włączone tylko dla zalogowanego klienta, który o coś pytał
 w ostatnich 60 s. Trwa to najwyżej 10 minut i tylko wtedy, gdy zasilanie za diodą wejściową ma
-co najmniej 11,0 V (ok. 11,8 V na akumulatorze), o ile płytka je mierzy. Po starcie przy cichej
+co najmniej 11,0 V za diodą wejściową w proto_v1 (ok. 11,8 V na akumulatorze; płytka v2 mierzy na wejściu i ma próg 11,8 V), o ile płytka je mierzy. Po starcie przy cichej
 magistrali pierwsze 60 s liczy się jak takie pytanie.
 
 Z sieci domowej (po `wifi sta`) panel jest tylko do odczytu, dopóki nie wpiszesz na USB

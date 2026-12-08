@@ -16,6 +16,7 @@
 // NOT in the backup, on purpose: the device password and the home network (secrets; the home network name
 // alone cannot be restored without its password), CAN transmit arming and the vehicle settings item
 // mask (transmit domain: only the explicit commands "cantx on" and "vset on|off NN" change them).
+// Also not the supply calibration "vcal" (lib/core/vbat_cal.h): it belongs to the input diode of one board.
 //
 // Import rules (parse): a field that is absent = unchanged; a field with null = back to the default;
 // unknown field, duplicate field, wrong type or value out of range = error and NOTHING is applied. Strings

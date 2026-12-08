@@ -69,6 +69,9 @@ Status values:
 | `xp_protocol RADIO_VOLUME=C4` | measured | every volume change, CAN 1A5 follows, can_20261111_190817.log, can_20261111_191045.log (CAN + both UART lines); confirmed again in the author's capture, 2026-11-20: 26 frames after the volume keys |
 | `xp_protocol RADIO_VARIANT=CA` | measured | CA 00 at radio start, can_20261111_190817.log, can_20261111_191045.log (CAN + both UART lines); confirmed again in the author's capture, 2026-11-20: at radio start |
 | `xp_protocol RADIO_TEXT=CB` | measured | CB 02 / 04 + 32 zero bytes at start, can_20261111_190817.log, can_20261111_191045.log (CAN + both UART lines) |
+| `xp_protocol RADIO_C5=C5` | measured | 13 radio frames `2E C5 02 d0 d1 d2 d3 d4 CHK` (length byte 2, five data bytes, checksum valid over all five), can_20261111_190551.log (8, e.g. 79.394 s) and can_20261111_190817.log (5); the box answered each with `F0`. Meaning of the frame not measured; the firmware only counts it |
+| `xp_protocol C5_SENT_LEN=2` | measured | the length byte of those 13 frames (see `RADIO_C5`) |
+| `xp_protocol C5_TAIL=3` | measured | the three bytes after the position where a 2-byte frame would end: d3, d4, CHK (see `RADIO_C5`) |
 | `xp_protocol BOX_TRIP_NOW=33` | measured | 9 of 9 frames match CAN 221, can_20261111_190817.log, can_20261111_191045.log (CAN + both UART lines); confirmed again in the author's capture, 2026-11-20 (radio-side frames recomputed by this firmware's code from the CAN frames of the capture; the UART line to the radio was not recorded): 12 of 12 |
 | `xp_protocol BOX_TRIP_1=34` | measured | 10 of 10 frames match CAN 2A1, can_20261111_190817.log, can_20261111_191045.log (CAN + both UART lines); confirmed again in the author's capture, 2026-11-20 (radio-side frames recomputed by this firmware's code from the CAN frames of the capture; the UART line to the radio was not recorded): 15 of 15 |
 | `xp_protocol BOX_TRIP_2=35` | measured | 11 of 11 frames match CAN 261, can_20261111_190817.log, can_20261111_191045.log (CAN + both UART lines); confirmed again in the author's capture, 2026-11-20 (radio-side frames recomputed by this firmware's code from the CAN frames of the capture; the UART line to the radio was not recorded): 12 of 12 |
@@ -219,7 +222,7 @@ constants that had it before that day:
 - **33 removed from the code**: the 16 bits of frame `364` with the whole climate trial (console
   command `climate`, the `364` row of the transmit allow list with its validator and the fast lane of
   the gate); 11 language codes other than Polish; the settings `80 04`, `80 08`, `80 0E` (the radio
-  never sent them); the radio frame `C5`; the sound row `84 01`; the Stop and Start content of `1A9`
+  never sent them); the radio frame `C5` (back since then as a counter only, see `RADIO_C5` in the table); the sound row `84 01`; the Stop and Start content of `1A9`
   (`b7 = 90`, never recorded). Together with them the rows `air364 idle` and `tx_allowlist
   ID_TX_CLIMATE=364` (measured, but without code) left the table. The stream to the radio and the
   outputs of the reference pair are identical byte for byte (golden files).

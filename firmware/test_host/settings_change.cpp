@@ -313,6 +313,9 @@ static void testQueueAndTiming() {
         check(queued && first && second && gap >= 500 && s.reps.size() == 2 && s.last(vset::ChangeResult::ACCEPTED) &&
                   s.reps[1].id == 0x02 && s.gate.stats().fault == TxFault::NONE,
               line);
+        std::snprintf(line, sizeof(line), "the second one waited for the gate pause: gate refusals counted = %lu (expected 0)",
+                      (unsigned long)s.gate.stats().refused);
+        check(s.gate.stats().refused == 0, line);
     }
     {
         Sim s(true, true, vset::ENABLED_DEFAULT | (1UL << 0x02) | (1UL << 0x06));
@@ -746,9 +749,10 @@ static void testButtons() {
               "ignition on, 227 = 10 00 10 then 50 00 10: 80 05 01, 80 0C 01, 80 05 00 refused (no state), nothing sent; "
               "after 3.5 s 80 05 01 = ALREADY");
     }
-    {
+    for (int variant = 0; variant < 2; variant++) {
         // Engine start is not a new "ignition on": byte 1 of 0F6 goes 88 -> 90 -> 91 -> 92 -> 8A -> 8E
-        // (centralka_can_20261119_150048.log 749.7..751.4 s). The state must stay known right after 8E.
+        // (centralka_can_20261119_150048.log 749.7..751.4 s); on 20.11.2026 89 came instead of 92 (second variant).
+        // The state must stay known right after 8E.
         Sim s(true, true, 0xFFFFFFFFUL);
         s.can(frame(0x0F6, {0x80, 0x59, 0x1E, 0x23, 0x23, 0x5C, 0x5C, 0x24}));
         for (int i = 0; i < 8; i++) {
@@ -756,7 +760,7 @@ static void testButtons() {
             s.can(frame(0x0F6, {0x88, 0x59, 0x1E, 0x23, 0x23, 0x5C, 0x5C, 0x24}));
             s.can(frame(0x126, {0x18, 0xB0, 0x00}));
         }
-        const uint8_t crank[] = {0x90, 0x91, 0x92, 0x8A, 0x8E};
+        const uint8_t crank[] = {0x90, 0x91, (uint8_t)(variant == 0 ? 0x92 : 0x89), 0x8A, 0x8E};
         for (uint8_t b : crank) {
             s.step(300);
             s.can(frame(0x0F6, {b, 0x59, 0x1E, 0x23, 0x23, 0x5C, 0x5C, 0x24}));
@@ -766,7 +770,8 @@ static void testButtons() {
         s.cmd(0x05, 1);
         s.step(10);
         check(s.reps.size() == 1 && s.reps[0].result == vset::ChangeResult::ALREADY && s.port.sent.empty(),
-              "engine start 88 -> 90 -> 91 -> 92 -> 8A -> 8E: no new settle time, 80 05 01 right after 8E = ALREADY");
+              variant == 0 ? "engine start 88 -> 90 -> 91 -> 92 -> 8A -> 8E: no new settle time, 80 05 01 right after 8E = ALREADY"
+                           : "engine start 88 -> 90 -> 91 -> 89 -> 8A -> 8E: no new settle time, 80 05 01 right after 8E = ALREADY");
     }
     {
         // Reverse clears the blind spot LED (227 byte 3 bit 0) about 40 ms after it is engaged and the bit returns

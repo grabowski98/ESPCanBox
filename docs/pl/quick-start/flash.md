@@ -180,7 +180,7 @@ urządzeniu wolno robić. Na biurko wystarczy `listen_wifi`. Do innego auta niż
 później `listen_generic_wifi`.
 
 <details class="note" markdown="1">
-<summary>Wszystkie sześć środowisk i kompilacja wszystkich naraz</summary>
+<summary>Wszystkie środowiska i kompilacja wszystkich naraz</summary>
 
 Nigdy nie zmieniaj trybu przez edycję `src/config.h`; zamiast tego wybierz środowisko.
 
@@ -198,7 +198,7 @@ wysyła. Konsola nazywa ten sam tryb `alongside the box`.
 
 Samo `uvx platformio run` (bez `-e`) kompiluje `listen`, bezpieczny tryb bez sieci.
 
-Żeby skompilować wszystkie sześć środowisk naraz, uruchom `make build` w głównym katalogu
+Żeby skompilować wszystkie dziewięć środowisk (sześć dla prototypu v1, trzy dla płytki v2) naraz, uruchom `make build` w głównym katalogu
 (potrzebny jest `make`, którego Git Bash nie zawiera; zwykłe polecenia
 `uvx platformio run -e ...` działają zawsze).
 
@@ -282,7 +282,7 @@ startowe. Wyglądają tak (pierwsza linia zaczyna się od nazwy projektu; `liste
 
 ```text
 # <project name>. CAN 125 kbit/s LISTEN ONLY. Mode: alongside the box (sends nothing).
-# profile: car=psa_aee2010 radio=xp
+# profile: car=psa_aee2010 radio=xp board=proto_v1
 # version: <product> 2.0.0, built <date and time>, network=yes, volume=40%
 # can=ok audio=ok radio=ok
 # start: <reset reason>

@@ -54,8 +54,8 @@ Build `listen` or `listen_wifi`. The CAN box stays connected and does everything
 
     If you see something else, switch the ignition off and go to
     [When something goes wrong](#when-something-goes-wrong).
-4. The LED of the ESP32 module: green while frames arrive, yellow while the device makes a sound,
-   off when the bus is quiet, red after a driver error at start.
+4. The LED of the ESP32 module: blue while frames arrive (green when the app is connected too), yellow
+   while the device makes a sound, off when the bus is quiet, red after a driver error at start.
 5. Drive slowly towards the obstacle. The device beeps from its own speaker by the parking sensor
    frame, in both modes, next to the car's own beeper. `stat` shows the zones in the `[park]`
    line. Set the volume with `vol 0-100` (limited to 80); `vol 0` silences it until the next
@@ -90,7 +90,7 @@ Only for a car with a profile that drives a radio (`psa_aee2010` on the referenc
    ([Radio connection](radio-connection.md)).
 2. Ignition on. The radio starts. The start line said `LISTEN ONLY` and
    `Mode: DECODER (sends to the radio, drives ACC).`; `stat` shows `mode=DECODER` and `acc=1`.
-3. `radio`: frames from the radio arrive (`received frames=` rises). Some radios send a malformed `C5` frame; each one counts as one bad checksum and three garbage bytes, so `bad checksum=` rising slowly with `garbage=` exactly three times as large is normal. Any other ratio means a wiring or baud-rate problem.
+3. `radio`: frames from the radio arrive (`received frames=` rises). Some radios send a malformed `C5` frame (length byte 2, five data bytes); it is counted apart as `length mismatch=` at the end of the line, which is normal. `bad checksum=` or `garbage=` rising means a wiring or baud-rate problem. (Firmware up to 2.0.0 counted each such `C5` as one bad checksum and three garbage bytes.)
 4. Check one function at a time and write the result down:
 
     | Check | What you should see |
@@ -114,6 +114,8 @@ Only for a car with a profile that drives a radio (`psa_aee2010` on the referenc
 | decoder mode, CAN box unplugged: the device recorded about 10 s of CAN frames (140.5-148.3 s and 300.2-302.5 s of the session); about 26 600 frames in between were lost by the recording in the web panel, whose browser tab was hidden, not by the device ([Record the bus](../make-it-yours/record.md)) | measured: `firmware/test_data/captures/centralka_can_20261117_184411.log` |
 | in decoder mode the radio sends its commands to the device (for example vehicle settings), and the console names each of them | measured: device console |
 | the factory beeping through the steering column module had been switched off in the body control unit, so the device speaker was the only parking beeper | measured: observed in the car |
+| a restart of the device with the ignition on (also after flashing) makes the radio report switching off and on: it sent `81 00`, then `81 01` four times. What the radio screen shows then was not recorded (unverified). Flash and restart while parked | measured: author's capture, 2026-11-20 |
+| with the engine off, `0E1` byte 1 does not tell whether the parking sensors are switched on (it stayed `D8`); check the on / off state only in `126` byte 1 | measured: author's capture, 2026-11-20 |
 | which radio functions work in decoder mode in the car, one by one | not all checked yet; the [Peugeot 508 SW](../reference/vehicles/peugeot-508.md) page lists what is measured |
 
 ## After parking: the remote key

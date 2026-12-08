@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Check of CAN transmission in the built programs (after compiling every environment listed below):
-#   - environments without transmission (listen, decoder, listen_wifi, decoder_wifi, listen_generic_wifi): firmware.elf MUST NOT contain the functions twai_transmit or
+#   - environments without transmission (listen, decoder, listen_wifi, decoder_wifi, listen_generic_wifi, listen_wifi_v2,
+#     decoder_wifi_v2): firmware.elf MUST NOT contain the functions twai_transmit or
 #     twai_transmit_v2 (the linker removes them when nobody calls them);
-#   - the transmitting one, decoder_tx_wifi: the function twai_transmit MUST be present (otherwise it is the wrong program);
+#   - the transmitting ones, decoder_tx_wifi and decoder_tx_wifi_v2: the function twai_transmit MUST be present (otherwise it
+#     is the wrong program);
 #   - in the sources (src/, lib/) the word twai_transmit may be called only in src/can_tx/can_tx_port.cpp.
 #
 #   bash tools/check_no_can_tx.sh      exit code 0 = all three conditions met
@@ -23,7 +25,7 @@ if [ ! -x "$NM" ]; then
 fi
 
 bad=0
-for env in listen decoder listen_wifi decoder_wifi listen_generic_wifi; do
+for env in listen decoder listen_wifi decoder_wifi listen_generic_wifi listen_wifi_v2 decoder_wifi_v2; do
     elf=.pio/build/$env/firmware.elf
     if [ ! -f "$elf" ]; then
         echo "FAIL   $env: no $elf (build first)"
@@ -48,8 +50,8 @@ for env in listen decoder listen_wifi decoder_wifi listen_generic_wifi; do
     fi
 done
 
-# The transmitting environment: the program that transmits frame 15B. The symbol must be present.
-env=decoder_tx_wifi
+# The transmitting environments: the programs that transmit frame 15B. The symbol must be present.
+for env in decoder_tx_wifi decoder_tx_wifi_v2; do
 elf=.pio/build/$env/firmware.elf
 if [ ! -f "$elf" ]; then
     echo "FAIL   $env: no $elf (build first)"
@@ -68,6 +70,7 @@ else
         echo "OK     $env: twai_transmit present, $hits hits ($total symbols)"
     fi
 fi
+done
 
 # Sources: outside src/can_tx/can_tx_port.cpp the word twai_transmit does not occur at all (not even in comments),
 # and in that file there is exactly one call (comment lines do not count).
@@ -86,5 +89,5 @@ if [ $bad -ne 0 ]; then
     echo "Check FAILED."
     exit 1
 fi
-echo "No twai_transmit in the five environments without transmit; present in decoder_tx_wifi."
+echo "No twai_transmit in the seven environments without transmit; present in decoder_tx_wifi and decoder_tx_wifi_v2."
 exit 0

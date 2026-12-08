@@ -24,6 +24,16 @@ OK    panel on the device's own network: state, arming, disarming, mask; reset a
 OK    panel through the home network: only reading the state (1 command of 9)
 OK    NONE and BAD: never
 OK    commands that change the state: 6 (on, off, reset, vset on, vset off, set)
+--- restart from the console ---
+OK    "restart" (also with spaces around): RESTART
+OK    "restart force": FORCE
+OK    not the command: null, empty, prefix, longer word, other argument, upper case, other commands
+OK    USB, ignition off, car idle, nothing to save: OK
+OK    panel (own network or home network), any state, also with force: NOT_USB
+OK    reverse or sensors active: CAR_BUSY, force does not help
+OK    radio has ACC: ACC_ON; with force: OK
+OK    settings write waiting: SAVE_PENDING, force does not help
+OK    ACC and a waiting write together: the ACC answer comes first
 --- item mask ---
 OK    items that can be enabled: mask 0x000092E6 (01, 02, 05, 06, 07, 09, 0C, 0F)
 OK    default mask = item 01 only
@@ -33,5 +43,5 @@ OK    12 items of groups D and E (15, 18, 1A, 0A, 0B, 10, 03, 14, 16, 19, 1F, 0D
 OK    numbers outside the table (11, 00, FF; 04, 08, 0E removed on 19.11.2026): UNKNOWN_ID
 OK    mask from flash: bits of items that cannot be sent are cleared (FFFFFFFF -> sendable only)
 OK    each of the 8 enableable items: enabling and disabling changes only its bit
-can_tx_arm: 30 checks, 0 errors
+can_tx_arm: 39 checks, 0 errors
 ### code=0

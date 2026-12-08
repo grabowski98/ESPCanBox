@@ -10,7 +10,7 @@
 # Steps (run from the repository root; every step runs even after a failure, a summary is printed at the end):
 #   firmware/  host tests (tools/run_host_tests.sh; compiler from CXX, default zig through uvx)
 #              can_diff self test on the synthetic capture
-#              build of the six environments, check_no_can_tx.sh, check_tx_profile_lock.sh
+#              build of the nine environments (six for prototype v1, three for board v2), check_no_can_tx.sh, check_tx_profile_lock.sh
 #              check_layering.py, check_i18n.py (all six panel languages)
 #   root       set_project_name.py --check, scan_private.py, check_excluded.py, strip_exif.py --check,
 #              check_provenance.py, check_doc_links.py, check_translations.py, make_screenshots.py --list,
@@ -35,7 +35,7 @@ PIO=${PIO:-uvx platformio}
 PYTHON=${PYTHON:-python}
 MKDOCS=${MKDOCS:-uvx --from mkdocs-material==9.8.1 --with mkdocs-static-i18n==1.3.1 mkdocs}
 ACTIONLINT=${ACTIONLINT:-uvx --from actionlint-py==1.7.12.25 --with shellcheck-py==0.11.0.1 actionlint}
-ENVS="listen decoder listen_wifi decoder_wifi decoder_tx_wifi listen_generic_wifi"
+ENVS="listen decoder listen_wifi decoder_wifi decoder_tx_wifi listen_generic_wifi listen_wifi_v2 decoder_wifi_v2 decoder_tx_wifi_v2"
 LANGS="en,pl,de,es,ru,uk"
 export PIO
 

@@ -1,0 +1,116 @@
+### usb_ota
+--- SHA-256 test vectors (FIPS 180-4) ---
+OK    empty
+OK    abc
+OK    448-bit message (two blocks)
+OK    byte by byte
+OK    one million 'a'
+--- line recognition ---
+OK    otax is not an ota line
+OK    stat is not an ota line
+OK    bare ota: usage
+OK    unknown subcommand: usage
+OK    status when idle
+OK    data without begin: idle
+OK    end without begin: idle
+OK    abort when idle: ok
+OK    abort when idle does not touch the port
+--- begin: arguments and refusals ---
+OK    begin without hash
+OK    hash with 63 digits
+OK    hash with 65 digits
+OK    negative size
+OK    size above 32 bits
+OK    below 64 KB: bad_image
+OK    above the slot: too_large
+OK    car busy: car_busy
+OK    settings write waiting: saves_pending
+OK    claim taken (Wi-Fi upload): busy
+OK    running program awaits confirmation: ota_pending
+OK    status shows the last refusal
+OK    no session after refusals
+--- full upload, 512-byte lines ---
+      begin -> #ota ok begin 512
+OK    receiving after begin
+OK    all lines acknowledged with the next offset
+OK    only full 4096-byte blocks written before end
+OK    status before end
+      end -> #ota ok end 70001 2.0.1
+OK    end: ok with size and version
+OK    flash holds exactly the image
+OK    last block = the remainder
+OK    Port::finish once with the version
+OK    no abort
+OK    second end repeats the reply (lost reply)
+OK    second end does not finish again
+OK    status: restart
+OK    begin after success: restart_pending
+OK    abort after success: restart_pending
+OK    data after success: restart_pending
+--- uneven lines (1, 3, 100, 511 bytes) ---
+OK    every line acknowledged
+OK    end ok
+OK    flash holds exactly the image
+--- repeated line, wrong offset, bad lines ---
+OK    first line
+OK    same line again: ok, not written twice
+OK    gap: retry offset 512
+OK    old offset, other length: retry offset
+OK    bad base64: retry data
+OK    bad padding: retry data
+OK    no data: retry data
+OK    bad offset: retry data
+OK    513 bytes: retry data
+OK    line too long for the console: retry data
+OK    session still running
+OK    rest of the image
+OK    end ok
+OK    flash holds exactly the image (repeat not written)
+OK    line too long without a session: usage
+--- second begin during a session, end too early ---
+OK    second begin: busy
+OK    the running session is unchanged
+OK    end before all data: retry offset
+OK    abort
+OK    port aborted and released
+OK    status after abort
+OK    new begin after abort
+--- bad hash, extra data ---
+OK    all lines accepted
+OK    end: sha256
+OK    aborted, not finished
+OK    session over
+OK    65536 bytes accepted
+OK    more than announced: err size
+OK    aborted
+--- timeout and car busy ---
+OK    just before the limit: nothing
+OK    status keeps the session alive
+OK    limit counted from the status line
+OK    30 s without a line: timeout
+OK    aborted
+OK    idle: poll says nothing
+OK    reverse during upload: car_busy
+OK    data line while the car needs the device: car_busy
+OK    end while the car needs the device
+--- image checks ---
+OK    bad header: bad_image at the first block
+OK    nothing written to flash
+OK    other product
+OK    no network panel
+OK    other mode
+OK    CAN transmit capability
+OK    no marker: wrong_product
+OK    version text sanitised (no spaces, printable)
+--- Port errors ---
+OK    write error: flash
+OK    aborted and released
+OK    image check by the Port fails: its reason
+OK    session over without a second abort
+OK    a new upload may start
+--- line lengths ---
+OK    512 bytes = 684 base64 characters
+OK    longest data line fits LINE_CAP
+      longest data line: 704 characters, LINE_CAP 720
+98 checks, 0 failed
+### code=0

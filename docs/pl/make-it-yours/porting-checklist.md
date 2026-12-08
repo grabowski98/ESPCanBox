@@ -29,7 +29,7 @@ uruchamiasz z folderu podanego w wierszu: z katalogu repozytorium albo z `firmwa
 | Zmierz napięcia linii względem masy, zapłon włączony | zapisane napięcia CANH i CANL | [Znajdź swoją magistralę](find-your-bus.md) |
 | Rozstrzygnij: high-speed czy low-speed fault-tolerant | wniosek zapisany jako wniosek; sprawdzenie oscyloskopem odnotowane jako zrobione albo do zrobienia | [Połączenie z CAN](../install-in-car/can-connection.md) |
 | Zmierz terminator starej skrzynki CAN | opór CANH-CANL, bez zasilania, zapisany | [Znajdź swoją magistralę](find-your-bus.md#check-the-terminator-of-the-old-box) |
-| Zbuduj i wgraj `listen_generic_wifi` z pierwszą próbą prędkości transmisji | konsola pokazuje `# profile: car=generic radio=none` | [Wgraj program](../quick-start/flash.md) |
+| Zbuduj i wgraj `listen_generic_wifi` z pierwszą próbą prędkości transmisji | konsola pokazuje `# profile: car=generic radio=none board=proto_v1` | [Wgraj program](../quick-start/flash.md) |
 | Ustal prędkość transmisji | ramki odebrane bez błędów przy jednej z prędkości 50, 100, 125, 250, 500 albo 1000 kbit/s | [Znajdź swoją magistralę](find-your-bus.md) |
 | Sprawdź, czy magistrala cichnie po wyjęciu kluczyka | czas od wyjęcia kluczyka do ciszy, z nagrania | [Znajdź swoją magistralę, krok 4](find-your-bus.md#step-4-when-is-the-bus-awake) |
 

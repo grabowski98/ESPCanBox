@@ -167,6 +167,10 @@ static void testPressAndRelease() {
     check(s.rels.size() == 1 && s.rels[0].sent && s.rels[0].acked && s.relMs[0] > s.repMs[0] && s.s126 == 0x18 &&
               s.gate.stats().fault == TxFault::NONE && s.port.maxOnMs <= CanTxGate::WINDOW_MS,
           "release event: sent, acked, after the ACCEPTED report; state unchanged by the release; no latch");
+    // Waiting for the gate pause is not a refusal (before the fix: one per loop pass, ~300 at a 1 ms step).
+    std::snprintf(line, sizeof(line), "press + release: gate refusals counted = %lu (expected 0)",
+                  (unsigned long)s.gate.stats().refused);
+    check(s.gate.stats().refused == 0, line);
 #else
     check(s.port.sent.size() == 1 && s.rels.empty() && !s.ch.busy(),
           "CAN_TX_1A9_RELEASE=0: no release queued, one frame only");
@@ -265,6 +269,11 @@ static void testRateRoom() {
     check(s.port.sent.size() == 9 && s.reps.size() == 1 && s.reps[0].result == vset::ChangeResult::REFUSED &&
               s.reps[0].txRefuse == TxRefuse::RATE && s.rels.empty(),
           "9 frames in the last minute: the press is refused (no room for press + release), nothing sent");
+    // A real refusal is counted once, also when the changer refuses before asking the gate.
+    char line[120];
+    std::snprintf(line, sizeof(line), "refused press: gate refusals counted = %lu (expected 1)",
+                  (unsigned long)s.gate.stats().refused);
+    check(s.gate.stats().refused == 1, line);
 #else
     check(s.port.sent.size() == 10 && is1A9(s.port.sent[9].f, 0x04) && s.reps.size() == 1 &&
               s.reps[0].result == vset::ChangeResult::ACCEPTED,
@@ -342,11 +351,11 @@ static void testDecoderLines() {
     const bool ok = g_lines.size() == 3 && g_lines[0].find("[vset] 1A9 00 7F FF 04 FF 00 10 00 sent (acked after") == 0 &&
                     g_lines[1] == "[vset] radar switch = 1: ACCEPTED by BSI after 6 ms\n" &&
                     g_lines[2].find("[vset] 1A9 20 7F FF 00 FF 00 50 00 release sent (acked after ") == 0 &&
-                    std::strcmp(diag, "[diag] wakes=0 park-flips-asleep=0 1A9 press=1 release=1\n") == 0;
+                    std::strcmp(diag, "[diag] wakes=0 park-flips-asleep=0 1A9 press=1 release=1 compared=-\n") == 0;
     check(ok, "press line, ACCEPTED, release line; [diag] press=1 release=1");
 #else
     const bool ok = g_lines.size() == 2 && g_lines[1] == "[vset] radar switch = 1: ACCEPTED by BSI after 6 ms\n" &&
-                    std::strcmp(diag, "[diag] wakes=0 park-flips-asleep=0 1A9 press=1 release=0\n") == 0;
+                    std::strcmp(diag, "[diag] wakes=0 park-flips-asleep=0 1A9 press=1 release=0 compared=-\n") == 0;
     check(ok, "press line, ACCEPTED, no release line; [diag] press=1 release=0");
 #endif
 }
@@ -392,7 +401,7 @@ static void testDecoderNotHandedOver() {
     std::printf("      %s", diag);
     const bool ok = port.sent.empty() && !g_lines.empty() &&
                     g_lines[0].find("[vset] 1A9 00 7F FF 04 FF 00 10 00 NOT ACKED") == 0 &&
-                    std::strcmp(diag, "[diag] wakes=0 park-flips-asleep=0 1A9 press=0 release=0\n") == 0;
+                    std::strcmp(diag, "[diag] wakes=0 park-flips-asleep=0 1A9 press=0 release=0 compared=-\n") == 0;
     check(ok, "send() refused by the controller: NOT ACKED line, [diag] press=0 release=0");
 }
 

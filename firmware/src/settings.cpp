@@ -19,6 +19,7 @@
 #include "project_identity.h"
 #include "settings_backup.h"
 #include "ui_lang.h"
+#include "vbat_cal.h"
 
 static const char* NS = PROJECT_NVS_NAMESPACE;   // NVS namespace (at most 15 characters, project.json)
 static const char* K_PASS = "pass";
@@ -31,6 +32,7 @@ static const char* K_LAN_ADMIN = "lan_admin";
 static const char* K_CANTX = "cantx";         // build string of the program in which "cantx on" was entered
 static const char* K_VSETMASK = "vsetmask";   // mask of vehicle settings items
 static const char* K_UI_LANG = "ui_lang";     // web panel language code (lib/core/ui_lang.h)
+static const char* K_VCAL = "vcal";           // supply calibration offset in mV (putShort, lib/core/vbat_cal.h); not in the backup
 // Storing an empty button table: Preferences::putString returns 0 for an empty text and on error.
 static const char* KEYMAP_EMPTY = "-";
 
@@ -53,6 +55,7 @@ static bool s_haveSta = false;
 static char s_keymap[KEYMAP_CAP] = "";
 static bool s_haveKeymap = false;
 static uint8_t s_vol = 0;
+static int16_t s_vcalMv = 0;    // 0 = not calibrated
 static bool s_haveVol = false;
 static bool s_netOn = true;
 static bool s_lanAdmin = false;
@@ -168,6 +171,9 @@ bool settingsBegin() {
     if (haveKeymap && !keymapTextAcceptable(keymap)) haveKeymap = false;
     if (!haveKeymap) keymap[0] = 0;
 
+    // Supply calibration: a value outside the range (another firmware) = not calibrated.
+    int16_t vcal = s_prefs.isKey(K_VCAL) ? s_prefs.getShort(K_VCAL, 0) : 0;
+    if (!vbatcal::storedValid(vcal)) vcal = 0;
     bool haveVol = s_prefs.isKey(K_VOL);
     uint8_t vol = haveVol ? s_prefs.getUChar(K_VOL, 0) : 0;
     if (vol > 100) haveVol = false;
@@ -199,6 +205,7 @@ bool settingsBegin() {
     s_haveSta = haveSta;
     memcpy(s_keymap, keymap, sizeof(s_keymap));
     s_haveKeymap = haveKeymap;
+    s_vcalMv = vcal;
     s_vol = vol;
     s_haveVol = haveVol;
     s_netOn = netOn;
@@ -443,6 +450,31 @@ SetResult settingsClearKeyMap() {
     portENTER_CRITICAL(&s_mux);
     s_keymap[0] = 0;
     s_haveKeymap = false;
+    portEXIT_CRITICAL(&s_mux);
+    return SetResult::OK;
+}
+
+int16_t settingsVcalMv() {
+    portENTER_CRITICAL(&s_mux);
+    int16_t v = s_vcalMv;
+    portEXIT_CRITICAL(&s_mux);
+    return v;
+}
+
+SetResult settingsSetVcalMv(int16_t mv) {
+    if (mv != 0 && !vbatcal::storedValid(mv)) return SetResult::INVALID;
+    if (!s_nvsOk) return SetResult::STORE_FAILED;
+    portENTER_CRITICAL(&s_mux);
+    bool same = s_vcalMv == mv;
+    portEXIT_CRITICAL(&s_mux);
+    if (same) return SetResult::OK;
+    if (mv == 0) {
+        if (s_prefs.isKey(K_VCAL) && !s_prefs.remove(K_VCAL)) return SetResult::STORE_FAILED;
+    } else if (s_prefs.putShort(K_VCAL, mv) != sizeof(int16_t)) {
+        return SetResult::STORE_FAILED;
+    }
+    portENTER_CRITICAL(&s_mux);
+    s_vcalMv = mv;
     portEXIT_CRITICAL(&s_mux);
     return SetResult::OK;
 }

@@ -47,6 +47,8 @@
 // #define BOARD_VBAT_R_TOP_K 470.0f         // divider resistors in kΩ
 // #define BOARD_VBAT_R_BOTTOM_K 100.0f
 // #define BOARD_HAS_VBAT_DIVIDER 1          // 0 = no divider on the board
+// #define BOARD_VBAT_AFTER_DIODE 1          // optional: 1 = divider behind the input diode (default), 0 = at the input
+//                                           // (wording in console / panel, Wi-Fi stay-awake threshold 11.0 / 11.8 V)
 // #define BOARD_PIN_STATUS_LED ?            // WS2812 RGB LED
 // #define BOARD_PIN_BUTTON ?                // to ground, internal pull-up
 // A strapping pin (0, 3, 45, 46) is accepted only with a justification, e.g.:
