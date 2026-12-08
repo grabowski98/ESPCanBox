@@ -25,7 +25,8 @@ void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus) {
             {
                 // A new "ignition on" needs ignition OFF (or a sleeping bus) before it. Cranking does not count:
                 // on engine start byte 1 goes 88 -> 90 -> 91 -> 92 -> 8A -> 8E (measured, centralka_can_20261119_150048.log
-                // 749.7..751.4 s), and those in-between values must not restart the 3.5 s settle time.
+                // 749.7..751.4 s; on another start 89 appears instead of 92, measured 20.11.2026), and those
+                // in-between values must not restart the 3.5 s settle time.
                 const bool onNow = b.ignition == vehicle::Ignition::ON || b.ignition == vehicle::Ignition::ENGINE;
                 const bool gap = !s_.f0F6.seen || (uint32_t)(nowMs - s_.f0F6.ms) > IGNITION_GAP_MS;
                 if (gap || b.ignition == vehicle::Ignition::OFF) ignitionWasOff_ = true;
@@ -51,6 +52,14 @@ void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus) {
         case psa::ID_PARKING_COMMAND: store(s_.f126, f, nowMs, fromBus); break;
         case psa::ID_STOP_START: store(s_.f3E1, f, nowMs, fromBus); break;
         case psa::ID_FRAME_217: store(s_.f217, f, nowMs, fromBus); break;
+        case psa::ID_TRIP_NOW: store(s_.f221, f, nowMs, fromBus); break;
+        case psa::ID_TRIP_1: store(s_.f2A1, f, nowMs, fromBus); break;
+        case psa::ID_TRIP_2: store(s_.f261, f, nowMs, fromBus); break;
+        case psa::ID_CLIMATE: store(s_.f350, f, nowMs, fromBus); break;
+        case psa::ID_REAR_DEFROST: store(s_.f2AD, f, nowMs, fromBus); break;
+        case psa::ID_SPEED_MEM_1E8: store(s_.f1E8, f, nowMs, fromBus); break;
+        case psa::ID_SPEED_LIST_2A7: store(s_.f2A7, f, nowMs, fromBus); break;
+        case psa::ID_SPEED_LIST_267: store(s_.f267, f, nowMs, fromBus); break;
         // Doors: the same conditions under which psa::decodeDoors returns true (psa_signals.cpp);
         // agreement on a capture from the car is checked by test_host/car_state.cpp.
         case psa::ID_CAR_MESSAGE:

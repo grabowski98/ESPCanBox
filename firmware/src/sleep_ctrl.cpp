@@ -57,6 +57,25 @@ void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs) {
     }
     if ((uint32_t)(nowMs - lastActiveMs) < SLEEP_AFTER_MS) return;
 
+    // No 12 V (powered from USB alone: bench, or a tablet as the USB host that sends no SOF): no sleep, the board
+    // must stay visible on USB (lib/core/loop_policy.h, sleepPowerAllows). One ADC reading, only when the timer ran
+    // out, then the timer starts again (next check after SLEEP_AFTER_MS). In the car with 12 V: as before.
+#if HAS_VBAT_DIVIDER
+    const float supplyV = batteryVolts();
+#else
+    const float supplyV = 0.0f;
+#endif
+    if (!sleepPowerAllows(HAS_VBAT_DIVIDER, supplyV, NET_VBAT_VALID_MIN_V)) {
+        static bool told = false;
+        if (!told) {
+            told = true;
+            conPrintf("[sleep] no 12 V (%.2fV, USB power only): staying awake\n", supplyV);
+        }
+        lastActiveMs = nowMs;
+        netStopAsked = false;
+        return;
+    }
+
     // --- network: switching off the Wi-Fi radio before sleep (without network netPrepareSleep() returns true at once) ---
     // netPrepareSleep() does not wait: it asks the net_wifi task to stop and says whether the radio has already stopped.
     // Until it has stopped, we return (the loop keeps running, the car may wake up in the meantime). After

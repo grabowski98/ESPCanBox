@@ -20,7 +20,7 @@
 // "ver", the panel and the names of the release files). Only characters 0-9, a-z, A-Z, '.', '-':
 // .github/workflows/release.yml reads the value with that pattern and requires the tag v<FW_VERSION>.
 // Nothing compares versions.
-#define FW_VERSION "2.0.0"             // at most 15 characters (field FwIdent::version)
+#define FW_VERSION "2.1.0"             // at most 15 characters (field FwIdent::version)
 // Version of the docs/PANEL_API.md description. Increases only on a backward incompatible change (removed field,
 // different meaning). The panel and the Python mock compare it with the "api" field of the /api/hello response.
 #define FW_API_VERSION 1

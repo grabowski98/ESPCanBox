@@ -49,6 +49,7 @@ enum RadioCmd : uint8_t {
     RADIO_SOURCE = 0xC0,
     RADIO_TUNER = 0xC2,
     RADIO_VOLUME = 0xC4,       // 0..36, 0x80 = mute
+    RADIO_C5 = 0xC5,           // meaning not measured; seen only malformed: LEN = 2 with 5 data bytes (see Parser)
     RADIO_VARIANT = 0xCA,
     RADIO_TEXT = 0xCB,
 };
@@ -67,11 +68,19 @@ size_t encode(const Frame& f, uint8_t* out, size_t capacity);
 Frame makeFrame(uint8_t cmd, const uint8_t* data, uint8_t len);
 
 // Parser counters: the neutral RadioRxStats of lib/core/radio_protocol.h (badLength = LEN greater than MAX_DATA).
+// lengthMismatch = malformed C5 frames of the radio, see Parser.
 typedef RadioRxStats ParserStats;
 
 // Byte-stream parser: state machine with checksum and frame timeout.
 // Robust to garbage on the line (e.g. the box start-up text, noise with the car switched off).
 // It is the RadioRxParser of the XP protocol (RadioProtocol::rxParser); Result (NONE, FRAME, ACK) comes from there.
+//
+// Malformed C5 (measured): the radio sends "2E C5 02 d0 d1 d2 d3 d4 CHK" with CHK = ~(C5 + 02 + d0..d4), i.e.
+// LEN = 2 but 5 data bytes. The state machine reads d2 as a bad checksum and the last three bytes as bytes
+// outside a frame. That handling is unchanged (nothing is handed over, nothing is acknowledged); the parser only
+// watches the three bytes after such a C5 and, when the checksum over all five data bytes matches, moves the
+// event from badChecksum / strayBytes to lengthMismatch. So those two counters show real line problems again.
+// Known limit, unchanged: a 2E among the three tail bytes still starts a frame in the state machine.
 class Parser : public RadioRxParser {
 public:
     // frameTimeoutMs: the longest gap between bytes of one frame.
@@ -84,12 +93,18 @@ public:
 
 private:
     enum State : uint8_t { WAIT_HEADER, WAIT_CMD, WAIT_LEN, WAIT_DATA, WAIT_CHECKSUM };
+    static const uint8_t C5_SENT_LEN = 2;     // the length byte of the malformed C5
+    static const uint8_t C5_TAIL = 3;         // bytes after the "checksum" position: d3, d4, CHK
+    Result step(uint8_t byte, Frame& out);    // the state machine, one byte
     State state_ = WAIT_HEADER;
     Frame cur_;
     uint8_t got_ = 0;
     uint32_t lastByteMs_ = 0;
     uint16_t timeoutMs_;
     ParserStats stats_;
+    uint8_t tailLeft_ = 0;      // malformed C5 watch: tail bytes still expected (0 = not watching)
+    uint8_t tailSum_ = 0;       // sum of CMD, LEN and the data bytes so far
+    uint8_t tailStray_ = 0;     // tail bytes the state machine counted as strayBytes
 };
 
 }  // namespace xp

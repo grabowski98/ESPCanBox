@@ -42,7 +42,8 @@ Defined in `firmware/platformio.ini`. A plain `uvx platformio run -d firmware -t
 > [!CAUTION]
 > **decoder_tx_wifi can transmit on the car bus**
 >
-> It is the only environment that compiles `firmware/src/can_tx/`. After `cantx on` and a restart
+> It is the only environment (with `decoder_tx_wifi_v2`, the same program for board v2) that compiles
+> `firmware/src/can_tx/`. After `cantx on` and a restart
 > it can send frame `15B` (checked by ID and length only). Read
 > [Transmitting on the CAN bus](../safety/transmit.md) before you build it.
 
@@ -61,7 +62,7 @@ tracked).
 
 | Flag | Values | Set by | Meaning |
 |---|---|---|---|
-| `-DBOARD=` | `PROTO_V1`, `TEMPLATE`, `CUSTOM` | all environments: `PROTO_V1` | which board header is used, see [Boards](#boards) |
+| `-DBOARD=` | `PROTO_V1`, `V2`, `TEMPLATE`, `CUSTOM` | `PROTO_V1`; the `*_v2` environments: `V2` | which board header is used, see [Boards](#boards) |
 | `-DBOARD_CUSTOM_HEADER=` | `'"board_<name>.h"'` | your own environment | header for `BOARD=CUSTOM` |
 | `-DCAR_PROFILE=` | `PSA_AEE2010` (default), `GENERIC`, `CUSTOM` | `listen_generic_wifi`: `GENERIC` | car profile: what the firmware knows about the car |
 | `-DCAR_PROFILE_CUSTOM_HEADER=`, `-DCAR_PROFILE_CUSTOM_OBJECT=` | `'"profile_<name>.h"'`, `kCar<Name>` | your own environment | your own profile without editing `src/`; also add `lib_deps = car_<name>` |
@@ -139,13 +140,13 @@ that explains the value.
 | `AUDIO_VOLUME_DEFAULT` | 40 % | volume when nothing is stored |
 | `AUDIO_VOLUME_MAX` | 80 % | upper limit, protects the 8 Ω / 0.5 W speaker |
 | `AUDIO_VOLUME_MIN_SAVED` | 15 % | lowest volume that is stored; a stored value is raised to it at start |
-| `SLEEP_ENABLED`, `SLEEP_AFTER_MS` | 1, 30000 ms | deep sleep after 30 s of bus silence (and no computer on USB) |
+| `SLEEP_ENABLED`, `SLEEP_AFTER_MS` | 1, 30000 ms | deep sleep after 30 s of bus silence (and no computer on USB); never without 12 V on a board with a supply divider (USB power only: bench, tablet as the USB host) |
 | `CAN_TX_HW_WINDOW_US` | 25000 µs | hardware timer that closes the CAN transmitter even if the main loop hangs (the gate closes it after 20 ms) |
 | `NET_AP_IP` | 10.50.8.1 | device address in its own network (/24) |
 | `NET_AP_CHANNEL` | 1 | Wi-Fi channel of the device network (moves to the router channel with a home network) |
 | `NET_AP_MAX_STATIONS` | 4 | phones or computers at once on the device network |
 | `NET_TX_POWER_QDBM` | 44 (11 dBm) | Wi-Fi transmit power, in units of 0.25 dBm |
-| `NET_MIN_RAIL_V` | 11.0 V | the device stays awake for a panel client only above this rail voltage (behind the input diode) |
+| `NET_MIN_RAIL_V` | 11.0 V (proto_v1, behind the input diode) / 11.8 V (v2, at the input) | the device stays awake for a panel client only above this voltage; set by `BOARD_VBAT_AFTER_DIODE` (`boards/board_common.h`) |
 | `NET_VBAT_VALID_MIN_V` | 6.0 V | below it the device assumes there is no 12 V (USB power only) |
 | `NET_AP_SSID_PREFIX`, `NET_HOSTNAME` | from `project.json` | name of the device network and the `.local` name |
 
@@ -188,6 +189,7 @@ The pins live only in a board header in `firmware/boards/`. `config.h` takes the
 | File | Use |
 |---|---|
 | `board_proto_v1.h` | the home-made prototype v1 (`hardware/prototype-v1/`) with a Waveshare ESP32-S3-DEV-KIT-N16R8 module |
+| `board_v2.h` | board v2 (`hardware/board-v2/`), the same module in two sockets; every GPIO used by the firmware is the same as on v1, the 12 V divider measures at the input (`BOARD_VBAT_AFTER_DIODE 0`). Environments `listen_wifi_v2`, `decoder_wifi_v2`, `decoder_tx_wifi_v2`. Checked against the netlist of the ordered board, not yet on a real board |
 | `board_template.h` | start for your own board; it stops the build until you fill it in |
 | `board_common.h` | the checks common to every board |
 | `board_proto_v1.snapshot.txt` | the resolved pin and board values of v1; `python -I tools/check_board_macros.py` (in `firmware/`) compares the current build with it, so a change of a header cannot move a pin unnoticed |
@@ -212,6 +214,7 @@ The pins live only in a board header in `firmware/boards/`. `config.h` takes the
 | I2C SDA / SCL | `BOARD_PIN_I2C_SDA`, `BOARD_PIN_I2C_SCL` | 8 / 9 | |
 | 12 V sense | `BOARD_PIN_VBAT_SENSE` | 7 | 470 kΩ / 100 kΩ divider, behind the input diode |
 | status LED | `BOARD_PIN_STATUS_LED` | 38 | RGB LED (WS2812) on the Waveshare module |
+| LED colour order | `BOARD_STATUS_LED_SWAP_RG` | 1 | the module LED takes red and green swapped compared to a WS2812B; 0 for a plain WS2812B |
 | button | `BOARD_PIN_BUTTON` | 3 | to ground, internal pull-up; strapping pin, see below |
 
 "Bottom 3", "top 7" and so on name the positions of the 2×8 connector of the aftermarket CAN box
@@ -240,10 +243,15 @@ console and the panel say "no 12 V".
 
 | Colour | Meaning |
 |---|---|
-| blue | start |
-| off | silence on the bus (with the ignition off the LED stays dark to save current) |
-| green | frames are coming |
+| blue | start; afterwards: frames are coming, no app connected |
+| off | silence on the bus and no app (with the ignition off the LED stays dark to save current) |
+| green | frames are coming and an app is connected |
+| dim green | an app is connected, no frames (car off, tablet on) |
 | yellow | sound is playing |
+
+"App connected" = a line from USB (the ESPCanBox app sends `car watch` every 2 s; `api` lines and console
+commands count too) or a panel request with the password over Wi-Fi in the last 5 s. Priority: red, yellow,
+then the rest (`statusLedState` in `lib/core/loop_policy.h`). Before 2.0.1 green meant frames alone.
 | red | a driver did not start (outputs stay off), or the CAN controller is not in the running state (a `[can] controller: ...` line appears on every change) |
 
 ### Pin rules for any board

@@ -57,8 +57,11 @@
 #include <stdint.h>
 
 #include <esp_http_server.h>
+#include <esp_partition.h>
 
 #include "fw_ident.h"
+#include "http_server.h"      // HttpStatus
+#include "ota_rollback.h"     // rollback::Decision (lib/core)
 
 // ---------- constants ----------
 
@@ -207,7 +210,7 @@ void otaNoteCarBusy(bool carBusy);
 
 // ---------- any task (volatile variables, no locks, no waiting) ----------
 
-bool otaBusy();                     // a file upload is in progress
+bool otaBusy();                     // a file upload is in progress (over Wi-Fi or over the USB console)
 bool otaPendingVerify();            // the running firmware awaits confirmation (and it has not been given up)
 OtaImgState otaRunningState();      // state remembered at start, changed on confirmation
 
@@ -231,6 +234,27 @@ bool otaScheduleRestart(RestartReason why, uint32_t delayMs);
 bool otaRestartPending();
 RestartReason otaRestartReason();
 
+// ---------- upload over the USB console (main loop only; src/net/ota_usb.cpp) ----------
+// The USB session takes the same claim (otaTryClaim) as the upload over Wi-Fi, so the two never run together,
+// and while it holds the claim otaBusy() is true: the CAN transmit gate is blocked (main.cpp setTxBlock), lost 0F6
+// frames are tolerated (netFlashBusy), the device stays awake and netLoop prints the start / end lines with the
+// CAN counters, exactly as for an upload over Wi-Fi. The restart after success goes through otaScheduleRestart
+// and netRestartDue (waits for ACC off and for the car not needing the device), like the upload over Wi-Fi.
+
+// Session holds the claim (true from "ota begin" to the end of the session; false again after success).
+void otaUsbSetBusy(bool busy);
+// The first write into the other slot: from now on rollback is unavailable until the restart (as step C).
+void otaUsbStarted();
+// Session state after every handled line / poll, for GET /api/ota/status "usb": state 0 idle, 1 receiving,
+// 2 done (usbota::State), next = the offset expected next, size = the announced image size.
+void otaUsbProgress(uint8_t state, uint32_t next, uint32_t size);
+// Result for GET /api/ota/status ("last"): err = reason word as in the "#ota err" line.
+void otaUsbResult(bool ok, const char* err, uint32_t bytes);
+// Step F for the USB path: clears the stored CAN transmit arming, esp_ota_set_boot_partition(part) and, on
+// success, otaScheduleRestart(RestartReason::OTA, OTA_RESTART_DELAY_MS). The claim stays until the restart.
+// The USB path refuses images with another mode, canTx or without the panel, so no mode-change marker is written.
+esp_err_t otaUsbSwitch(const esp_partition_t* part);
+
 // ---------- web task ----------
 
 // Registers (via httpRegister from http_server.h), in this order: POST /api/ota/rollback,
@@ -246,6 +270,34 @@ bool otaRegisterRoutes(httpd_handle_t server);
 // or aborted (other.scanned = false, next attempt at the next call) when the car needs the
 // device or httpStopRequested().
 void otaGetStatus(OtaStatus& out);
+
+// The same state without scanning the other slot and without httpBuf(), for the panel over the USB cable
+// (main loop, api_handlers.cpp). The other slot comes from the copy kept by the last otaGetStatus (web task);
+// before the first one, or after the slot was overwritten, other.scanned = false (as the web API does when a scan
+// is skipped). canRollback likewise from that copy. Any task; short critical section only.
+void otaGetStatusQuick(OtaStatus& out);
+
+// JSON of GET /api/ota/status (docs/en/reference/panel-api.md), the same for Wi-Fi and the USB "api" line.
+// Ends with "usb": the USB console session (otaUsbProgress). Any task.
+class JsonWriter;
+void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy);
+
+// Main loop, every pass of netLoop: one OTA_CHUNK step of the scan of the other slot, only after
+// otaGetStatusQuick found it unscanned (panel over USB). Paused while carBusy; cancelled by an upload.
+void otaScanPoll(bool carBusy);
+
+// ---------- POST /api/ota/rollback: shared by Wi-Fi and the USB "api" line ----------
+// Decision (lib/core/ota_rollback.h) from the state 'st' (otaGetStatus or otaGetStatusQuick). 'st' is read only
+// after the first three checks pass, so it may be left default when the snapshot is missing or the car is busy.
+rollback::Decision otaRollbackDecide(const OtaStatus& st, bool haveSnapshot, bool carBusy, bool force, bool modeOk,
+                                     bool peerAp);
+// HTTP status of a refusal code from the decision (403, 409, 503).
+HttpStatus otaHttpStatus(uint16_t code);
+// After an allowed decision: takes the claim and queues the rollback for the main loop (otaExecuteRollback).
+// nullptr = queued; otherwise the error word ("restart_pending" 409, "busy" 503). 'from' for the log line.
+const char* otaQueueRollback(bool modeMark, const char* from);
+// Answer to a queued rollback: {"queued":true,"restartInMs":...}.
+void otaRollbackQueuedJson(JsonWriter& j);
 
 // ---------- course of POST /api/ota (mandatory order; error codes in docs/PANEL_API.md) ----------
 //

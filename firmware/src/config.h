@@ -8,17 +8,21 @@
 
 // ---------- Board selection ----------
 // -DBOARD=PROTO_V1 -> boards/board_proto_v1.h (prototype v1, hardware/prototype-v1).
+// -DBOARD=V2       -> boards/board_v2.h (board v2, hardware/board-v2; environments *_v2).
 // -DBOARD=TEMPLATE -> boards/board_template.h (stops with #error: "fill in pins").
 // -DBOARD=CUSTOM -DBOARD_CUSTOM_HEADER='"board_x.h"' -> your own header without editing this file.
 #define BOARD_ID_PROTO_V1 1
 #define BOARD_ID_TEMPLATE 2
 #define BOARD_ID_CUSTOM 3
+#define BOARD_ID_V2 4
 #define BOARD_CAT_(a, b) a##b
 #define BOARD_CAT(a, b) BOARD_CAT_(a, b)
 #ifndef BOARD
 #error "BOARD is not set: build with -DBOARD=PROTO_V1 (platformio.ini) or another boards/board_*.h"
 #elif BOARD_CAT(BOARD_ID_, BOARD) == BOARD_ID_PROTO_V1
 #include "board_proto_v1.h"
+#elif BOARD_CAT(BOARD_ID_, BOARD) == BOARD_ID_V2
+#include "board_v2.h"
 #elif BOARD_CAT(BOARD_ID_, BOARD) == BOARD_ID_TEMPLATE
 #include "board_template.h"
 #elif BOARD_CAT(BOARD_ID_, BOARD) == BOARD_ID_CUSTOM
@@ -27,14 +31,14 @@
 #endif
 #include BOARD_CUSTOM_HEADER
 #else
-#error "Unknown BOARD value: use PROTO_V1, TEMPLATE or CUSTOM (see src/config.h)"
+#error "Unknown BOARD value: use PROTO_V1, V2, TEMPLATE or CUSTOM (see src/config.h)"
 #endif
 #include "board_common.h"         // pin rules (no 35-37, 19/20; strapping pins only with a reason)
 
 // ---------- CAN (transceiver pins: board header) ----------
 const gpio_num_t PIN_CAN_RX = BOARD_PIN_CAN_RX;
 const gpio_num_t PIN_CAN_TX = BOARD_PIN_CAN_TX;
-// Transceiver silent pin: HIGH = transmitter off. In the five environments without transmission, and in the
+// Transceiver silent pin: HIGH = transmitter off. In the environments without transmission, and in the
 // transmitting program as long as it is not armed, it is permanently high and TWAI is in listen-only mode.
 // The LOW level is set only by src/can_tx/can_tx_port.cpp (environment decoder_tx_wifi), for one frame.
 // Hardware details (internal pull-down of the TJA1051 S pin, external pull-up): boards/board_proto_v1.h.
@@ -227,8 +231,9 @@ const int PIN_I2C_SDA = BOARD_PIN_I2C_SDA;
 const int PIN_I2C_SCL = BOARD_PIN_I2C_SCL;
 const int PIN_VBAT_SENSE = BOARD_PIN_VBAT_SENSE;  // divider from the 12 V rail
 const float VBAT_DIVIDER = (BOARD_VBAT_R_TOP_K + BOARD_VBAT_R_BOTTOM_K) / BOARD_VBAT_R_BOTTOM_K;
-// 0 = no divider on the board. The measurement shows the voltage behind the input diode; without 12 V
-// (powered from USB) it shows noise; below NET_VBAT_VALID_MIN_V the console and the panel assume there is no 12 V.
+// 0 = no divider on the board. Where the divider sits is a board property (BOARD_VBAT_AFTER_DIODE): behind the
+// input diode on proto_v1 (approx. 0.8 V below the battery), at the input on v2. Without 12 V (powered from USB)
+// it shows noise; below NET_VBAT_VALID_MIN_V the console and the panel assume there is no 12 V.
 #define HAS_VBAT_DIVIDER BOARD_HAS_VBAT_DIVIDER
 const int PIN_STATUS_LED = BOARD_PIN_STATUS_LED;  // RGB LED (WS2812)
 // Emergency button: shorts to ground.
@@ -265,9 +270,10 @@ const uint8_t NET_AP_MAX_STATIONS = 4;
 // full power is 80-84). Low power is enough in the cabin; range to the home router: to be checked in the car.
 const int8_t NET_TX_POWER_QDBM = 44;
 // Staying awake for a panel client after the bus goes quiet is allowed only above this voltage.
-// The threshold applies to the rail BEHIND diode D1, because that is what batteryVolts() measures: 11.8 V at the
-// battery minus approx. 0.8 V across the diode. The diode drop is not measured exactly (0.7-0.9 V): to be confirmed with a meter.
-const float NET_MIN_RAIL_V = 11.0f;
+// The threshold applies to the point that batteryVolts() measures (board header, BOARD_VBAT_AFTER_DIODE):
+// behind diode D1 on proto_v1 = 11.8 V at the battery minus approx. 0.8 V across the diode = 11.0 V (the drop is
+// not measured exactly, 0.7-0.9 V); at the input on v2 = 11.8 V. Value: BOARD_NET_MIN_V_ in boards/board_common.h.
+const float NET_MIN_RAIL_V = BOARD_NET_MIN_V_;
 // Below this value we assume 12 V is not supplied (bench work on USB): the measurement is skipped.
 // Used in all environments (also "stat" in the program without network), hence outside #if.
 const float NET_VBAT_VALID_MIN_V = 6.0f;

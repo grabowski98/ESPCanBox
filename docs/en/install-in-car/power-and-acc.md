@@ -37,7 +37,7 @@ Full harness map: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
 - **Sleep:** after 30 s without CAN frames the device goes to deep sleep. It wakes up as soon as
   the car starts talking on the bus again. It stays awake while the radio still has ACC, while a
   computer is connected on USB, or while the web panel asks for it. The panel may keep it awake
-  only while the supply is above 11.0 V. These values are set in `src/config.h`
+  only while the supply is above 11.0 V (proto_v1, behind the input diode; 11.8 V at the input on board v2). These values are set in `src/config.h`
   ([Configuration and pins](../reference/config-and-pins.md)).
 
 > [!WARNING]

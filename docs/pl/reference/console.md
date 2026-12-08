@@ -33,9 +33,10 @@ ten program i spróbuj ponownie. Jeśli żaden port się nie pojawia, wypisz por
 `uvx platformio device list` i sprawdź kabel.
 
 Urządzenie przyjmuje na końcu linii `\r`, `\n` albo oba. Linia polecenia przez USB może mieć
-najwyżej 191 znaków (miejsce na `settings import` z najdłuższą kopią). Dłuższa linia jest w całości
-pomijana, nigdy nie wykonuje się obcięta: `[con] line longer than 191 characters: ignored`. Linia
-z panelu może mieć najwyżej 127 znaków.
+najwyżej 191 znaków (miejsce na `settings import` z najdłuższą kopią); w programach z panelem
+sieciowym 719 znaków (miejsce na linię [`ota data`](#firmware-update-over-usb-ota)). Dłuższa linia
+jest w całości pomijana, nigdy nie wykonuje się obcięta: `[con] line longer than 191 characters:
+ignored` (719 z panelem). Linia z panelu może mieć najwyżej 127 znaków.
 
 > [!NOTE]
 > **Bez komputera, bez czekania**
@@ -50,7 +51,7 @@ CAN):
 
 ```text
 # <project name>. CAN 125 kbit/s LISTEN ONLY. Mode: alongside the box (sends nothing).
-# profile: car=psa_aee2010 radio=xp
+# profile: car=psa_aee2010 radio=xp board=proto_v1
 # version: <product> 2.0.0, built Nov 18 2026 01:33:28, network=yes, volume=40%
 # can=ok audio=ok radio=ok
 # start: power on
@@ -71,6 +72,10 @@ CAN):
   `# stored key swap table is invalid: the fixed entries apply`,
   `# CAN transmit arming stored by another program: cleared`.
 
+Gdy host USB wraca po co najmniej 1 s nieobecności (laptop budzi się ze snu, kabel podłączony, gdy płytka
+pracuje z zasilania auta), urządzenie wypisuje na USB `# USB host back. version: ...` i
+`# profile: ...; commands: help`, bo linie startowe przepadły, gdy nikt nie czytał portu.
+
 Części `<project name>` i `<product>` pochodzą z `project.json` i zmienią się, gdy projekt dostanie
 ostateczną nazwę.
 
@@ -84,7 +89,7 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
 | Polecenie | Co robi |
 |---|---|
 | `stat` | Tryb, stan sterowników, liczniki CAN, zapłon, ACC, wsteczny, światła, ostatnia ramka czujników parkowania i brama nadawania CAN. Szczegóły niżej. |
-| `radio` | Co przyszło z radia przez UART: liczniki ramek, błędy, ostatnia głośność, czas i źródło. |
+| `radio` | Co przyszło z radia przez UART: liczniki ramek, błędy (na końcu pierwszej linii: `bad length` = bajt długości większy niż bufor ramki, `length mismatch` = wadliwa ramka `C5` wysyłana przez niektóre radia, liczona osobno, żeby `bad checksum` i `garbage` pokazywały tylko prawdziwe błędy linii), ostatnia głośność, czas i źródło. |
 | `ver` | Produkt, wersja, tryb i czas kompilacji, na przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`. |
 | `help` | Lista poleceń w czterech liniach (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Każde nieznane polecenie wypisuje `Unknown command: "..."` i tę samą listę. |
 
@@ -92,7 +97,7 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
 
 ```text
 [stat] mode=alongside the box can=ok audio=ok radio=ok
-[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode)
+[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode) min=10.12V
 [stat] ignition=1 (0x8E) acc=1 reverse=0 lights=1
 [park] rear=5 front=4 sound=1 front interval=0x18 zones rear 777 front 537
 [stat] can-tx=none sent=0 acked=0 failed=0 refused=0
@@ -104,19 +109,24 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
   przyszła ramka.
 - `supply` jest tylko na płytce z dzielnikiem napięcia. Mierzone jest **za** diodą wejściową, więc
   pokazuje ok. 0,8 V (0,7-0,9 V) mniej niż akumulator (spadku na diodzie nie zmierzono dokładnie). Poniżej 6 V
-  linia mówi `supply=no 12V (x.xxV)`: płytka jest zasilana tylko z USB.
+  linia mówi `supply=no 12V (x.xxV)`: płytka jest zasilana tylko z USB. `min` = najniższe zasilanie od
+  startu (średnia z 200 ms, próbka co 50 ms), np. spadek przy rozruchu silnika; brak, dopóki płytka
+  nie zobaczyła 12 V.
 - `ignition` pokazuje w nawiasie surowy bajt. W aucie wzorcowym `0x80` = wyłączony, `0x88` =
   włączony, `0x8E` = silnik pracuje (zmierzone (measured): nagrania CAN
   w `firmware/test_data/captures/`).
 - W programie bez nadawania linia `can-tx` to zawsze `can-tx=none` z zerami.
-- Ostatnia linia, `[diag] wakes=3 park-flips-asleep=0 1A9 press=0 release=0`, to mały zapis
+- Ostatnia linia, `[diag] wakes=3 park-flips-asleep=0 1A9 press=0 release=0 compared=1`, to mały zapis
   trzymany w pamięci RTC: przetrwa głęboki sen, więc pokazuje, co działo się
   w nocy, bez nikogo przy konsoli, a po zaniku zasilania zaczyna od zera. `wakes` = wybudzenia
   z głębokiego snu, `park-flips-asleep` = wybudzenia, po których stan czujników parkowania (ramka
   `126`) różnił się od stanu sprzed snu, `1A9 press` / `release` = ramki przycisków przekazane do
   kontrolera CAN (tylko w wersji zbudowanej z `-DCAN_TX_EXPERIMENTAL=1`). Gdy po wybudzeniu wyjdzie
   taka różnica, konsola wypisuje raz
-  `[park] sensors state changed while asleep: was ON, now OFF` (albo odwrotnie).
+  `[park] sensors state changed while asleep: was ON, now OFF` (albo odwrotnie). `compared` mówi, czy
+  to sprawdzenie po ostatnim wybudzeniu już się odbyło: `-` = ten start nie był wybudzeniem, `0` = jeszcze
+  nie (potrzeba 3,5 s zapłonu i dwóch jednakowych ramek `126`, więc `park-flips-asleep=0` nic jeszcze
+  nie znaczy), `1` = odbyło się.
 
 `radio` wypisuje między innymi `[radio] dropped without ACC=N no slot for a state frame=N too long to frame=N`.
 Pierwszy licznik rośnie przy normalnym używaniu (przyciski i czujniki, gdy radio jest wyłączone).
@@ -149,6 +159,10 @@ skrzynki urządzenie nic nie wysyła do radia, a odpowiedź kończy się na
 | `map FROM TO` | Dodaje zamianę, oba kody szesnastkowo, po jednym bajcie: `map 9B 1F`. `map 9B 9B` ją usuwa. Zapisywane we flash. Najwyżej 16 pozycji (`[key] swap table full`). Zły zapis (`map 9B 1FF`) jest odrzucany i nic nie zapisuje. Pusta tabela: `[key] swap table empty`. |
 | `map reset` | Powrót do domyślnych zamian profilu auta (w `generic` brak). Zapisywane we flash. |
 | `rxlog` | Włącza albo wyłącza wypisywanie ramek od radia (`[radio_rx] ...`). |
+| `restart` | Tylko USB. Restartuje urządzenie od razu: nadajnik zamknięty, wyjścia 12 V wyłączone (radio traci ACC), wzmacniacz uśpiony. Odrzucane, gdy auto potrzebuje urządzenia (wsteczny albo aktywne czujniki), gdy radio ma ACC (tylko to omija `restart force`), gdy czeka zapis ustawień i gdy nowy program czeka na potwierdzenie albo trwa wgrywanie lub wycofanie. Nie działa z konsoli panelu ani z linii `api` (`/api/cmd` odpowiada `usb_only`); z panelu: zakładka System, która czeka na zgaszony zapłon. |
+| `vcal` | Kalibracja napięcia zasilania: pokazuje przesunięcie, zmierzone napięcie szyny i pokazywaną wartość. Tylko na płytce z dzielnikiem zasilania. |
+| `vcal VOLTS` | Kalibruje: wpisz napięcie zmierzone miernikiem na zaciskach akumulatora **teraz**, na przykład `vcal 14.70`. Urządzenie zapisuje różnicę miernik minus własny pomiar (średnia z 16 odczytów), -500..2000 mV; potrzebne 12 V na płytce. Od tej chwili `stat`, `#car` i panel pokazują napięcie akumulatora (`supply=14.70V (calibrated, rail 13.90V)`). Spadek na diodzie zmienia się trochę z prądem, więc stałe przesunięcie to przybliżenie. Nie wchodzi do kopii ustawień (należy do diody tej płytki); polityka zasilania Wi-Fi dalej używa napięcia bez kalibracji. Odrzucane, gdy auto potrzebuje urządzenia (zapis do flash). |
+| `vcal reset` | Usuwa kalibrację. |
 | `doorswap` | Zamienia lewe i prawe drzwi w ramce dla radia, do następnego restartu. |
 
 Kody i to, co robią w radiu wzorcowym, są na stronach [Protokół XP](xp-protocol.md) i
@@ -267,12 +281,106 @@ nazwę sieci od jej hasła.
 W czasie wgrywania programu `wifi off`, `wifi pass`, `wifi sta` i `wifi newpass` zapisują
 ustawienie, ale Wi-Fi zostaje bez zmian do końca wgrywania.
 
+## Aktualizacja programu przez USB (`ota`) {#firmware-update-over-usb-ota}
+
+Tylko przez USB i tylko w programach z panelem sieciowym (środowiska `*_wifi`); bez niego każda
+linia `ota` dostaje odpowiedź `#ota err unsupported`. To ta sama aktualizacja co `POST /api/ota`
+w [API panelu](panel-api.md#6-firmware-update), przeniesiona w linie konsoli: dla narzędzia albo
+aplikacji, która ma dostęp do urządzenia tylko przez kabel USB (na przykład aplikacja na tablecie,
+która przekazuje zdalny panel). Konsola panelu (`/api/cmd`, także linia `api`) odrzuca linie `ota`
+(`usb_only`).
+
+Plik jest ten sam co przez Wi-Fi: `.pio/build/<environment>/firmware.bin`, nie obraz scalony.
+
+### Linie i odpowiedzi {#lines-and-replies}
+
+| Linia od komputera | Odpowiedź | Znaczenie |
+|---|---|---|
+| `ota begin SIZE SHA256` | `#ota ok begin 512` | sesja otwarta; liczba to największy kawałek w bajtach na jedną linię `ota data`. `SIZE` w bajtach (dziesiętnie), `SHA256` = 64 cyfry szesnastkowe skrótu całego pliku |
+| `ota data OFFSET BASE64` | `#ota ok NEXT` | kawałek przyjęty, `NEXT` = przesunięcie następnego kawałka. 1..512 bajtów, zwykły base64 z dopełnieniem `=` |
+| `ota end` | `#ota ok end SIZE VERSION` | plik kompletny i sprawdzony, przy następnym restarcie urządzenie startuje z nowego programu |
+| `ota abort` | `#ota ok abort` | sesja zamknięta, nic nie przełączono (także gdy sesji nie było) |
+| `ota status` | `#ota status STATE NEXT SIZE LAST` | `STATE` = `idle`, `receiving` albo `restart` (przyjęty, czeka restart); `LAST` = `none`, `ok` albo powód ostatniego błędu |
+
+Poza nimi są dwa rodzaje odpowiedzi:
+
+- `#ota retry offset NEXT` i `#ota retry data NEXT`: linia nie została przyjęta, **sesja trwa**.
+  Wyślij ponownie od `NEXT`. `offset`: linia nie zaczynała się od `NEXT` (zgubiona linia) albo
+  `ota end` przyszło przed wszystkimi bajtami. `data`: linii nie dało się odczytać (zły base64,
+  więcej niż 512 bajtów, brak danych, linia dłuższa niż bufor USB).
+- `#ota err REASON`: po `ota data` albo `ota end` **sesja się skończyła**, a częściowo zapisane
+  miejsce na program jest porzucone; zacznij od nowa od `ota begin`. Po `ota begin` znaczy, że sesja
+  nie powstała (sesja, która już trwa, zostaje bez zmian).
+
+| Powód | Kiedy |
+|---|---|
+| `usage` | linia w złej postaci |
+| `unsupported` | program bez panelu sieciowego: brak aktualizacji przez USB |
+| `busy` | inna aktualizacja (USB albo Wi-Fi), cofnięcie programu albo restart trzyma aktualizację; albo sesja USB już trwa (najpierw `ota abort`) |
+| `restart_pending` | restart jest już zaplanowany (także po udanym `ota end`) |
+| `ota_pending` | działający program właśnie wgrano i czeka na potwierdzenie (około 20 s od startu) |
+| `not_ready` | moduł sieci nie wystartował przy tym uruchomieniu (restart i potwierdzenie go potrzebują) |
+| `car_busy` | bieg wsteczny albo aktywne czujniki parkowania, na starcie albo w dowolnej chwili sesji |
+| `saves_pending` | czeka jeszcze zapis ustawień do pamięci flash (spróbuj za chwilę) |
+| `bad_image` | mniej niż 64 KB, nie jest to obraz aplikacji ESP32-S3 albo odrzuciło go końcowe sprawdzenie obrazu |
+| `too_large` | większy niż wolne miejsce na program |
+| `size` | więcej bajtów, niż zapowiedziano w `ota begin` |
+| `sha256` | skrót SHA-256 odebranych bajtów różni się od podanego w `ota begin` |
+| `wrong_product` | brak znacznika urządzenia w pliku albo znacznik innego produktu |
+| `no_net` | program bez panelu sieciowego (po nim aktualizacja bez kabla byłaby niemożliwa) |
+| `mode_change` | inny tryb pracy (`listen` / `decoder`) albo inna zdolność nadawania na CAN niż w działającym programie |
+| `flash` | błąd pamięci flash |
+| `timeout` | 30 s bez żadnej linii `ota` |
+| `idle` | `ota data` albo `ota end` bez sesji |
+
+Przez Wi-Fi zmianę trybu i program bez panelu można dopuścić osobną zgodą (`mode=1`, `force=1`).
+Przez USB nie: użyj panelu w sieci urządzenia albo wgraj kablem przez esptool.
+
+### Zasady dla programu wysyłającego {#rules-for-the-sending-program}
+
+1. Poczekaj, aż urządzenie odpowie na `ver` (linia zaczynająca się od `[ver]`). Pomijaj każdą
+   linię, która nie zaczyna się od `#ota`: urządzenie dalej wypisuje swoje zwykłe linie
+   (`[ota] firmware upload: start; ...`, `#car`, ramki po `dump`).
+2. Wyślij `ota begin SIZE SHA256` i poczekaj na `#ota ok begin N`. Kawałki najwyżej po `N` bajtów.
+3. Wysyłaj linie `ota data OFFSET BASE64` od przesunięcia 0, każdą po odpowiedzi na poprzednią.
+   Po `#ota ok NEXT` idź dalej od `NEXT`. Po `#ota retry ... NEXT` idź dalej od `NEXT`. Brak
+   odpowiedzi w ciągu 2 s: wyślij tę samą linię jeszcze raz (powtórzoną linię urządzenie potwierdza
+   `#ota ok NEXT` i nie zapisuje jej drugi raz). Po 5 powtórkach bez odpowiedzi: wyślij
+   `ota status`; gdy i na to nie ma odpowiedzi, przerwij.
+4. Po ostatnim kawałku wyślij `ota end`. Urządzenie sprawdza rozmiar, SHA-256 i znacznik, potem
+   cały obraz (czas niezmierzony: czekaj na odpowiedź do 10 s). Zgubiona odpowiedź: wyślij `ota end`
+   jeszcze raz, urządzenie powtórzy `#ota ok end ...`.
+5. Po `#ota err REASON` przerwij i pokaż powód. Całe wgrywanie powtarzaj tylko przy `timeout`,
+   `car_busy` (gdy auto znów stoi) oraz `busy` / `saves_pending` (po kilku sekundach).
+6. W czasie sesji nie zostawiaj linii bez ruchu dłużej niż 30 s (`ota status` podtrzymuje sesję).
+7. Po `#ota ok end` urządzenie samo się restartuje, gdy zapłon jest wyłączony i auto go nie
+   potrzebuje (ta sama zasada co po aktualizacji przez Wi-Fi; przy włączonym zapłonie czeka). Port
+   USB znika na kilka sekund. Po restarcie nowy program czeka na potwierdzenie: `ver` pokazuje nową
+   wersję, a po około 20 s normalnej pracy program sam się potwierdza. Jeśli nie (awaria, brak sieci
+   przez 60 s), urządzenie samo wraca do poprzedniego programu. Panel pokazuje to jako `otaState`
+   w `/api/status` i `GET /api/ota/status`; przez kabel czytaj `api <id> GET /api/ota/status`, aż
+   `state` = `valid`. Reset w czasie oczekiwania też cofa program: port otwieraj ponownie bez DTR/RTS
+   (pyserial: `dtr` i `rts` = `False` przed `open()`), inaczej samo otwarcie potrafi zresetować płytkę.
+
+Czas: każdy blok flash 4096 bajtów zapisuje się po co ósmej linii 512-bajtowej; plik 1,5 MB to
+około 3000 linii. Urządzenie obsługuje jedną linię `ota` na obieg pętli (około 1 ms); szybkość
+zależy od czasu odpowiedzi programu wysyłającego (niezmierzone).
+
+### Co urządzenie robi w tym czasie {#what-the-device-does-meanwhile}
+
+To samo co przy aktualizacji przez Wi-Fi: od `ota begin` do końca sesji bramka nadawania CAN jest
+zamknięta, zgubione ramki `0F6` nie wyłączają zapłonu, ACC ani wstecznego, a urządzenie nie zasypia.
+Zapis do flash zatrzymuje odbiór CAN na kilka milisekund; urządzenie wypisuje liczniki CAN na
+początku i na końcu (`[ota] firmware upload: start; ...` / `end; ...`). Aktualizacja przez Wi-Fi
+i przez USB nigdy nie idą jednocześnie. Przed przełączeniem zapisane uzbrojenie nadawania CAN jest
+kasowane, tak jak przez Wi-Fi.
+
 ## Skąd może przyjść polecenie {#where-a-command-may-come-from}
 
 | Źródło | Dozwolone |
 |---|---|
-| konsola USB | wszystko |
-| panel WWW, telefon w **sieci urządzenia** | wszystko oprócz `wifi ...`, `cantx reset` i `set NN VV` |
+| konsola USB | wszystko (`ota ...` tylko tutaj) |
+| panel WWW, telefon w **sieci urządzenia** | wszystko oprócz `wifi ...`, `ota ...`, `cantx reset` i `set NN VV` |
 | panel WWW przez **sieć domową** | nic: każde polecenie z konsoli panelu (także `stat`) dostaje odmowę `ap_only`, dopóki na USB nie wpiszesz `wifi lan on`; potem wszystko jak w sieci urządzenia oprócz `cantx on/off` i `vset on/off NN` |
 
 Gdy włączony jest bieg wsteczny albo działają czujniki parkowania:
@@ -308,6 +416,7 @@ Ta część jest dla osób, które piszą narzędzia czytające konsolę. Format
 |---|---|---|
 | ramka CAN | `(734.501) can0 0E1#B0F000FCFC1EC200` | surowa ramka, tylko po poleceniu `dump`. Czas w sekundach od startu urządzenia, ID w trzech cyfrach szesnastkowych, dane szesnastkowo |
 | komentarz | `# version: ...` | zaczyna się od `#`. Komunikaty startowe, uwagi, błędy bibliotek ESP-IDF (`# idf: ...`) |
+| odpowiedź dla programu | `#ota ok 4096` | zaczyna się od `#` i słowa bez spacji: `#ota` (zobacz [Aktualizacja programu przez USB](#firmware-update-over-usb-ota)), `#api`, `#car`, `#car2`, `#key` (aplikacja na tablet). Narzędzie, które czyta tylko komentarze, może traktować je jak komentarze |
 | linia ze znacznikiem | `[stat] rx=160131 lost=0 ...` | zaczyna się od znacznika w nawiasach kwadratowych, który mówi, która część programu się odzywa |
 
 Znaczniki, które możesz spotkać: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[car]`, `[key]`,
@@ -318,7 +427,8 @@ Format nagrania z polecenia `dump` (`(s.mmm) can0 ID#DATA`) jest taki sam jak w 
 w `firmware/test_data/captures/` i w pliku, który pobiera panel.
 
 Każde polecenie i każdą linię na tej stronie sprawdzono z `firmware/src/console_cmds.cpp`,
-`firmware/src/net/net.cpp` i `firmware/lib/core/can_tx_arm.cpp`. Jeśli ta strona i kod się różnią,
+`firmware/src/net/net.cpp`, `firmware/lib/core/can_tx_arm.cpp` i (dla `ota`) `firmware/lib/core/usb_ota.cpp`
+(test `firmware/test_host/usb_ota.cpp`). Jeśli ta strona i kod się różnią,
 rację ma kod: zgłoś to (issue).
 
 ## Zobacz też {#see-also}

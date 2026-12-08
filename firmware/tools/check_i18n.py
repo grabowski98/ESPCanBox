@@ -45,7 +45,7 @@ PLURAL_DEFAULT = ("one", "other")
 # fault codes of the API). Anything else that reads like a sentence must come from the dictionary.
 ALLOWED_LITERALS = {
     "use strict",
-    "cantx on", "cantx off",                                     # console commands sent by buttons
+    "cantx on", "cantx off", "vcal reset",                       # console commands sent by buttons
     "btn ghost small", "toast show", "zone off", ".tabbar button",   # CSS classes and selectors
     "3 failed sends", "transmit error counter", "transmitter window exceeded",   # API fault codes
     "controller event", "foreign bits of 260 changed", "external lock",

@@ -9,7 +9,8 @@
 //   - "cantx on" / "cantx off" and "vset on NN" / "vset off NN": from USB or from the web panel, but from the panel
 //     only from a client connected to the unit's OWN network (never through the home network);
 //   - "cantx reset" (clearing the latch) and "set NN VV" (test without the radio): USB only;
-//   - plain "cantx" (status read): from anywhere.
+//   - plain "cantx" (status read): from anywhere;
+//   - "restart" / "restart force" (immediate device restart): USB only, see restartAllowed().
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -55,5 +56,28 @@ bool allowed(Cmd cmd, Source from);
 
 // Whether the command changes state (everything except NONE, STATUS, BAD).
 bool changesState(Cmd cmd);
+
+// ---------- "restart" (immediate restart from the USB console) ----------
+enum class RestartCmd : uint8_t {
+    NONE,     // the line is not this command
+    RESTART,  // "restart"
+    FORCE,    // "restart force" (also while the radio has ACC)
+};
+
+// Recognizes the line: leading and trailing spaces skipped, lower case only (like the other console commands),
+// one or more spaces before "force". Anything else ("restartx", "restart now") is NONE.
+RestartCmd parseRestart(const char* line);
+
+enum class RestartRefuse : uint8_t {
+    OK,
+    NOT_USB,        // from the panel or the "api" line: the panel has its own restart that waits for the ignition off
+    CAR_BUSY,       // reverse or parking sensors active: the car needs the device ("force" does not help)
+    ACC_ON,         // the radio has ACC; only "restart force" passes
+    SAVE_PENDING,   // a settings write to flash is still waiting ("force" does not help)
+};
+
+// Whether the restart may run now. Order of the checks = order of the answers on the console. The firmware
+// update state (image awaiting confirmation, upload in progress) is checked by the caller afterwards (src/).
+RestartRefuse restartAllowed(Source from, bool force, bool carBusy, bool accOn, bool savePending);
 
 }  // namespace cantx

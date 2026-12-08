@@ -21,7 +21,7 @@
 //
 // Button items (frame 1A9) with -DCAN_TX_1A9_RELEASE=1: RELEASE_DELAY_MS after the press was acknowledged on
 // the bus, one release frame (1A9 20 7F FF 00 FF 00 50 00) goes through the same gate (all its conditions apply).
-// While the gate has its pause after the press (500 ms) the release is retried on every pass, at most
+// While the gate has its pause after the press (500 ms) the release waits (without asking the gate), at most
 // RELEASE_GIVEUP_MS from its due time, then given up (takeReleaseEvent: "not sent"). A press without an
 // acknowledgement gets no release. The press report (ACCEPTED / NOT ACCEPTED) does not wait for the release;
 // a next command waits until the release is finished.
@@ -81,7 +81,7 @@ struct ReleaseEvent {
 class SettingsChanger {
 public:
     static const uint32_t ACCEPT_TIMEOUT_MS = 1300;   // waiting for 260 after 15B is acknowledged
-    static const uint32_t BUTTON_TIMEOUT_MS = 2500;   // waiting for the state frame (227 / 3E1) after 1A9 is acknowledged
+    static const uint32_t BUTTON_TIMEOUT_MS = 2500;   // waiting for the state frame (126 / 227) after 1A9 is acknowledged
     static const uint32_t RETRY_CONTROLLER_MS = 300;  // retrying on a temporary controller refusal
     static const uint32_t RETRY_BUSY_MS = 600;        // retrying while the gate has its pause after a frame (500 ms)
     static const uint32_t TX_WAIT_MS = 200;           // safeguard: the gate gave no result
@@ -142,6 +142,10 @@ private:
     void endRelease(bool sent, bool acked, TxRefuse refuse, uint32_t nowMs);
     void dropPending(uint32_t nowMs);
     void start(uint8_t id, uint8_t value, const CarState& car, const TxConditions& c, uint32_t nowMs);
+    // The gate is sending or in its pause after a frame: do not ask it (each refused request counts in
+    // TxStats::refused, and a retry on every loop pass made ~135 "refusals" per button press).
+    bool gateBusy() const;
+    TxRefuse requestGate(const CanFrame& f, const TxConditions& c, uint32_t nowMs);
     void attempt(const CarState& car, const TxConditions& c, uint32_t nowMs);
     void attemptButton(const CarState& car, const TxConditions& c, uint32_t nowMs);
     void finish(ChangeResult result, Refuse refuse, TxRefuse txRefuse, bool haveFrame, uint32_t nowMs);

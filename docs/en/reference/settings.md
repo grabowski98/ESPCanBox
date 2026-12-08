@@ -15,6 +15,7 @@ covers the NVS area. Code: `firmware/src/settings.h`.
 | Key remap table | `map FROM TO`, `map reset` (USB or panel console); `POST /api/keymap`; import | NVS `keymap` | kept |
 | Beep volume, 15..100 % | `vol N`; import | NVS `vol` | kept |
 | Beep volume below 15 % | `vol N` | RAM only | back to the stored value (at least 15 %), on purpose: one `vol 0` must not mute the parking sensors for good |
+| Supply voltage calibration | `vcal VOLTS`, `vcal reset` (USB or panel console) | NVS `vcal` (offset in mV) | kept; **not** in the backup (it belongs to this board's input diode) |
 | Network on / off | USB `wifi on`, `wifi off` | NVS `net_on` | kept |
 | Changes from the home network | USB `wifi lan on`, `wifi lan off` | NVS `lan_admin` | kept |
 | Panel language | `lang CODE`, `lang default`; panel language menu (`POST /api/lang`); import | NVS `ui_lang`; the browser keeps a cache in `localStorage` | kept; the device value wins over the browser cache |

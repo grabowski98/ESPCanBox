@@ -36,14 +36,34 @@ void Parser::reset() {
 }
 
 Parser::Result Parser::feed(uint8_t byte, uint32_t nowMs, Frame& out) {
+    const uint32_t gap = (uint32_t)(nowMs - lastByteMs_);
     // Frame cut off halfway: start over, so that one lost byte
     // does not shift the reception of all following frames.
-    if (state_ != WAIT_HEADER && (uint32_t)(nowMs - lastByteMs_) > timeoutMs_) {
+    if (state_ != WAIT_HEADER && gap > timeoutMs_) {
         stats_.timeouts++;
         reset();
     }
+    if (tailLeft_ && gap > timeoutMs_) tailLeft_ = 0;      // the tail belongs to the same burst as its frame
     lastByteMs_ = nowMs;
 
+    const bool watching = tailLeft_ != 0;                  // this byte is a tail byte of a possible malformed C5
+    const uint32_t strayBefore = stats_.strayBytes;
+    const Result r = step(byte, out);
+    if (watching) {
+        if (stats_.strayBytes != strayBefore) tailStray_++;
+        if (--tailLeft_ > 0) {
+            tailSum_ = (uint8_t)(tailSum_ + byte);
+        } else if (byte == (uint8_t)~tailSum_) {
+            // The known malformed frame, not a line error: move it to its own counter. Counters only.
+            stats_.lengthMismatch++;
+            stats_.badChecksum--;
+            stats_.strayBytes -= tailStray_;
+        }
+    }
+    return r;
+}
+
+Parser::Result Parser::step(uint8_t byte, Frame& out) {
     switch (state_) {
         case WAIT_HEADER:
             if (byte == HEADER) {
@@ -81,6 +101,12 @@ Parser::Result Parser::feed(uint8_t byte, uint32_t nowMs, Frame& out) {
             reset();
             if (byte != checksum(cur_.cmd, cur_.len, cur_.data)) {
                 stats_.badChecksum++;
+                if (cur_.cmd == RADIO_C5 && cur_.len == C5_SENT_LEN) {
+                    // Maybe the malformed C5: 'byte' is then its third data byte. Watch the next three bytes.
+                    tailSum_ = (uint8_t)(~checksum(cur_.cmd, cur_.len, cur_.data) + byte);
+                    tailLeft_ = C5_TAIL;
+                    tailStray_ = 0;
+                }
                 return NONE;
             }
             stats_.frames++;

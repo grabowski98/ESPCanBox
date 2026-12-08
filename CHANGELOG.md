@@ -8,7 +8,94 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-08
+
+A minor release: new features (board v2, firmware update and rollback over USB, `vcal`, the USB `api` line)
+and fixes; the console line formats and the panel API stay backward compatible (`FW_API_VERSION` 1).
+
+**Status: tried on one board v2 on the bench and in one car; not every check was run.** Every environment
+compiles and the host tests pass. On the bench (board v2, ESP32-S3 module, USB power) a local build of this tree (before the version
+number was raised, so it reports 2.0.0) in `decoder_tx_wifi_v2` with transmit disarmed passed a self test over USB (version,
+transmit disarmed, CAN driver, audio, radio UART; no bus on the bench). In the car (Peugeot 508 SW 2015, Android
+head unit with the XP protocol) the same build on board v2 brought up the radio link, which played with ACC
+switched as expected; supply current while working 64-73 mA. **Not checked yet:** the
+head unit's backlight control, the sleep current of board v2, sound through a speaker on board v2, and the
+images built by the release workflow on real hardware (they are built from the same tree).
+
+### Added
+- Firmware update over the USB console (images with the network panel): `ota begin <size> <sha256>`,
+  `ota data <offset> <base64>` (up to 512 bytes per line), `ota end`, `ota abort`, `ota status`, answered with
+  `#ota ok ...`, `#ota retry offset|data <next>` (the session goes on) or `#ota err <reason>` (the session ends). For a
+  tool or the tablet app that reaches the device only through the USB cable; the `api` line still refuses the upload.
+  Same rules as `POST /api/ota`: shared claim (never together with an upload over Wi-Fi), CAN transmit gate blocked
+  and lost `0F6` tolerated during the session, refused while reversing / sensors active, image header, SHA-256 of
+  the whole file, device marker (same product, panel present, same mode and CAN transmit capability: no consent
+  parameters over USB), CAN transmit arming cleared before the switch, restart after the ignition is off, then the
+  usual confirmation or automatic rollback. 30 s without a line ends the session. USB lines in these images may be
+  up to 719 characters. `/api/cmd` refuses `ota` lines (`usb_only`). Logic in `lib/core/usb_ota` and
+  `lib/core/fw_sha256` (host test `usb_ota`), flash side in `src/net/ota_usb.cpp`; description in
+  `docs/en/reference/console.md`. Tested on the desk board (05.12.2026): full image, restart, `state=valid`.
+- `GET /api/ota/status` over the USB `api` line (read only): the same JSON as over Wi-Fi without the slot scan
+  (`other` from the last Wi-Fi scan), plus a new `usb` object at the end (`state`, `next`, `size` of the USB
+  session); `busy` now also covers the USB session. Host test `api_line`.
+- `POST /api/ota/rollback` over the USB `api` line (empty body allowed, consents `force=1` / `mode=1` in the
+  query): the same checks as over Wi-Fi, now in one pure function `rollback::decide` (`lib/core/ota_rollback.h`)
+  used by both. The other slot is scanned for the marker by the main loop, one 4 KB chunk per pass, after the
+  first `GET /api/ota/status` over USB (`SlotScan`, paused while the car needs the device). Host test
+  `ota_rollback`. Without it the remote panel through the tablet could not go back to the previous program.
+- Board v2: `firmware/boards/board_v2.h` (`-DBOARD=V2`) and the environments `listen_wifi_v2`, `decoder_wifi_v2`,
+  `decoder_tx_wifi_v2`. Every GPIO is the same as on prototype v1 (checked against the netlist of the ordered board);
+  the 12 V divider measures at the input, so the console says `supply=... (at the input)`, the panel label follows
+  the new `/api/status` field `car.batteryPoint`, and the Wi-Fi stay-awake threshold is 11.8 V instead of 11.0 V.
+  `tools/check_no_can_tx.sh` covers the new environments. Release images now include `listen_wifi_v2` and
+  `decoder_wifi_v2` (still no transmit image). Tested on one v2 board on the bench and in the car (see Status).
+- Console: `restart` (USB only; refused while the car needs the device, while the radio has ACC unless `restart force`,
+  while a settings write is waiting, and while new firmware awaits confirmation or an upload or rollback runs). The
+  rule is a pure function (`cantx::restartAllowed`, `cantx::parseRestart` in `lib/core/can_tx_arm`, host test
+  `can_tx_arm`), and `/api/cmd` (panel console and the USB `api` line) now refuses the line with `usb_only` instead
+  of queueing it for the main loop to refuse. The start banner names the board
+  (`# profile: ... board=proto_v1`).
+- USB lines for the ESPCanBox tablet app, ported from 1.0.0 with the same line format (the app parses it):
+  `car` prints one `#car ign= acc= rev= ill= doors= vbat= temp= park= s260=` line; `car watch` makes the device send
+  `#car` after every change and every 2 s, `#car2 t0= t1= t2= air= p126= l227= e3E1= h2AD= v1E8= v2A7= v267=`
+  (raw frames 221 2A1 261 350 126 227 3E1 2AD 1E8 2A7 267, `-` when older than 3 s) every 1 s and `#key KK S` for
+  every key event, until a restart. The car state keeps the frames 221 2A1 261 350 2AD 1E8 2A7 267 for this
+  (read only). Formatting in `lib/core/tablet_lines` (host test `tablet_lines`).
+- USB command `api <id> <GET|POST> <path> [body]`: the web panel over the cable, answered with
+  `#api <id> <code> <n>/<total> <base64|->` lines (120 B of content per line). Allowed: GET hello, status, log,
+  frames, table, keymap, settings, trace.log (last 350 frames) and POST cmd, keymap, lang, settings, the same
+  functions as the web panel; firmware upload and rollback, password, Wi-Fi, restart and page files: 403
+  `usb_forbidden` (Wi-Fi and password have their own USB console commands). An allowed POST without a body: 411.
+  USB counts as a client on the device's own network (`cantx::Source::PANEL_AP`) for `/api/cmd`. These panel
+  handlers now build their response through one interface for HTTP and USB, under a shared lock. Parsing and chunking in
+  `lib/core/api_line` (host test `api_line`).
+- Console `vcal`: supply voltage calibration. `vcal 14.70` (meter at the battery) stores the offset to the board's
+  own measurement (-500..2000 mV, NVS key `vcal`), `vcal reset` removes it. `stat`, `#car` and the panel then show
+  the battery voltage (`supply=14.70V (calibrated, rail 13.90V)`, panel label "12 V battery (calibrated)").
+  Panel API: `car.batteryV` is the calibrated value, new `car.batteryRailV` (always the measuring point) and
+  `car.vbatCal` (mV, 0 = none); additive. Not in the settings backup; the Wi-Fi power policy keeps the
+  uncalibrated rail. Logic in `lib/core/vbat_cal.h` (host test `vbat_cal`).
+- Panel, System tab: card "Supply voltage calibration" (meter voltage, **Calibrate** = `vcal X.XX`,
+  **Remove calibration** = `vcal reset`, sent through `POST /api/cmd`; state from `car.vbatCal`, `car.batteryRailV`,
+  `car.batteryV`). The form checks 6-20 V, 12 V present and the offset range before sending, and waits for the
+  stored offset in the state. Dictionary keys `vcal.*` in all languages (de, es, ru, uk machine-translated); the
+  tablet app uses the same keys. Form logic in `LOGIC` of `web/app.js` (test `panel_logic`); the panel mock
+  (`tools/mock_device.py`) answers `vcal`.
+- `hardware/board-v2/enclosure/`: two-part printed case for board v2 (black PETG, white logo inlay), generator,
+  STL and Bambu 3MF files, checks (collisions, overhangs, FEA load cases).
+
 ### Changed
+- Supply voltage shown by `#car`, `stat` and the panel (`car.batteryV`, `car.batteryRailV`) is the mean of the last
+  16 samples taken every 50 ms (800 ms) instead of one ADC reading, so the three show the same steady value (single
+  readings varied by about 0.16 V on board v2). While the mean is not full (12 V just appeared) or the samples are
+  older than 500 ms, one reading is used as before, so a supply change is not reported later. Line format
+  unchanged. Logic in `lib/core/supply_min.h` (host test `supply_usb`).
+- Web panel header: the tab bar (Dashboard, CAN, Radio, Console, System) now sits in the top row next to the
+  logo, the four status tiles in their own row under it (controls above, information below); the whole header
+  stays sticky. On a phone the tab bar stays at the bottom of the screen.
+- Web panel: colours follow the ESPCanBox app brand (accent #B2C246, graphite background #0E0F10 and cards #151617,
+  text #F4F3EE); the light theme uses a darker accent (#5F6D12) for contrast, the "far" sensor zone keeps its own green.
+  Layout and functions unchanged.
 - Web panel: a status bar with four tiles (CAN, Radio, Sensors, Transmit) on every tab replaces the fixed
   "CAN: listen only" badge; everything about CAN transmission moved from the CAN bus card into one
   "CAN transmission" card (state, last radio command, standing "Schedule restart" / "Undo arming" row, "Disarm"
@@ -21,11 +108,81 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
   waits for the ignition off.
 - Panel API: `/api/status` has a new field `car.busy` (the car needs the device: reverse or active sensors).
   The panel uses it to disable the test beep and to explain a refused arming. Additive; older panels ignore it.
+- CAN: the RX pin keeps its internal pull-up while the driver runs (an empty transceiver socket flooded the
+  controller with errors).
 - Console: `help` prints four short lines (the single line was longer than the console buffer and was cut);
   `key`, `kd`, `ku`, `vol` and `map` check their arguments (`key ZZ` sent code 00, `vol abc` muted the beeps until a
   restart, `map 9B 1FF` was stored); `ver` ends with `tx=built|none net=yes|no`; `stat` has a line with the console
   switches (`dump`, `rxlog`, `keys`, `doorswap`); refusals and deferred writes say what to do; the start banner names the safe state after a driver
   error and an arming that is stored but not active. The `can0 ID#DATA` line format is unchanged.
+
+- Status LED shows the app link: green = CAN frames and an app connected, blue = frames without an app (was
+  green), dim green = app connected without frames. "Connected" = a USB line (the ESPCanBox app sends `car watch`
+  every 2 s) or a panel request with the password over Wi-Fi in the last 5 s. Red and yellow keep priority.
+  Pure function `statusLedState` / `appLinkRecent` in `lib/core/loop_policy.h` (host test `loop_policy`).
+
+### Fixed
+- Status LED on the Waveshare ESP32-S3 module showed red instead of green (the module LED takes red and green
+  swapped compared to the WS2812B order of the Arduino core; bench test on proto v1). New board macro
+  `BOARD_STATUS_LED_SWAP_RG` (1 on proto_v1 and v2, default 0), pure function `ledWireColour` in
+  `lib/core/loop_policy.h` (host test `loop_policy`).
+- USB console: lines longer than about 256 characters (`ota data`, long `api` requests) lost bytes. The USB
+  receive buffer had the default 256 bytes, and the USB Serial/JTAG port drops what does not fit (no flow
+  control). The buffer is now 4096 bytes; hosts still wait for the answer before sending the next line.
+- CAN transmit: `cantx` `refused` counted every loop pass in which a setting change or the `1A9` release waited
+  for the gate pause after a frame (about 135 per button press). A busy gate is no longer asked, so `refused` counts
+  real refusals only (disarmed, no ignition, limit ...). A button press refused because the per-minute limit has
+  no room for the press and its release was not counted at all; it is counted now. Limits, pauses and the allow
+  list are unchanged, as is the behaviour on the bus; host tests `button_release`, `settings_change`.
+- Console, additive fields at the end of existing lines (older tools keep working): `stat` shows the lowest supply
+  since the start (`min=`, mean of 200 ms sampled every 50 ms; a cranking dip was not visible before);
+  `[diag] ... compared=-|0|1` says whether the parking sensors check after a wake-up already ran
+  (`park-flips-asleep=0` before it meant nothing); `radio` prints `bad length=` (was only in the panel API).
+- Radio link counters: the malformed `C5` frame some radios send (`2E C5 02` followed by five data bytes and a
+  checksum over all five) was counted as one bad checksum and three garbage bytes each time, so both counters rose
+  on a healthy line. It is now recognised and counted apart: `length mismatch=` at the end of the first `radio`
+  line, `rxLengthMismatch` in `GET /api/status` (both additive). Counters only: the frame is still dropped and not
+  acknowledged, and every byte is handled by the state machine as before. Host tests `xp_codec` (7 new checks) and
+  the capture replays (`conformance`, `golden_stream`: 8 and 5 such frames, bad checksum now 0).
+  When the USB host returns after 1 s or more (laptop waking up), the identification lines are printed again on USB
+  (`# USB host back. version: ...`), because the start banner was lost. Logic in `lib/core/supply_min.h`,
+  `lib/core/usb_host_watch.h` (host test `supply_usb`), `park_diag` test extended.
+- Console `restart`: a 20 ms pause after the flush, so the line end of `[sys] restart now` reaches the host
+  before the boot text.
+- Web panel: logging in with a password containing characters outside Latin-1 (Polish letters, Cyrillic) failed
+  with no message (`btoa` threw); the login header is now built from UTF-8 bytes, so the panel says "Wrong password".
+- Deep sleep: a board with a supply divider no longer sleeps without 12 V (powered from USB alone). On a bench
+  with a tablet as the USB host (which may send no USB start-of-frame packets until an app opens the port) the
+  board fell asleep after 30 s and vanished from USB, and nothing could wake it. The supply is read once when the
+  sleep timer runs out; in the car with 12 V nothing changes. The console says once
+  `[sleep] no 12 V (x.xxV, USB power only): staying awake`. Rule in `lib/core/loop_policy.h`
+  (`sleepPowerAllows`, host test `loop_policy`).
+- Documentation: the host tests page lists `button_release`, `park_diag`, `console_alias`, `radio_stub`, `settings_backup`,
+  `api_line` and `tablet_lines`. Comments: the 3.5 s settle time after ignition leaves only 0.5-0.8 s of margin
+  (measured), engine start may show `89` instead of `92` in `0F6` (host test `settings_change` covers both),
+  button state frames are `126` / `227`, the release follows the 500 ms gate pause.
+- Web panel, CAN tab: the live preview grew to the height of the frame table (about 2000 px with 60-70 IDs), so
+  the newest rows were far below the window; it is now limited to the window height. Auto-scroll of the preview
+  and of the console stopped for good after the view changed size (window resize, rotated tablet); the size
+  change no longer counts as scrolling away.
+- Web panel, CAN tab: the ID filter matched only a full three-digit ID (`E1` showed nothing); it now matches
+  every ID containing the typed text. Resume and the VIN switch dropped the rows collected for a filtered ID;
+  the preview keeps its own list of the last 300 matching frames.
+- Web panel, key swap editor: after a save while the car needed the device, after a settings import or a `map`
+  console command the editor kept the old table and the next Save overwrote the newer one. The editor now keeps
+  the typed rows after a save and is refilled whenever the device table changes and there are no unsaved rows.
+- Web panel, beep volume: the slider could stay detached from the device state (a gesture ending on its
+  starting value), the "below 15 %" note replaced a refusal, and a `vol` the device skipped (reverse or sensors
+  active) was not reported. The slider now says so before sending, and reports when the new volume does not
+  show up in the state within 3 s.
+- Web panel, firmware update: the panel kept polling during the upload; the requests waited behind it, timed out
+  and could show "No connection to the device" in the middle of flashing. Polling pauses while the image is
+  sent. A language change while the chosen file was being checked could show the file summary and the
+  acknowledgements twice. The state box showed raw API words (`ok` / `error`, `aborted`, restart reason
+  `user` / `ota` / `rollback`); they are translated now (new dictionary keys in all six languages).
+- Web panel, radio link counters: new row for `rxLengthMismatch` (frames whose length field does not match).
+- New test `tools/test_panel_logic.js` (Node, no packages; run by `tools/run_host_tests.sh` when Node is
+  installed) for the page-independent logic of `web/app.js` (object `LOGIC`).
 
 ## [2.0.0] - 2026-11-20
 

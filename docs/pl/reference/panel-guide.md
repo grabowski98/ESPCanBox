@@ -58,7 +58,7 @@ Urządzenie wyłącza Wi-Fi, gdy auto śpi. Wi-Fi działa, gdy:
 
 Gdy magistrala ucichnie, Wi-Fi zostaje włączone tylko dla zalogowanego klienta, który o coś pytał
 w ostatnich 60 s. Trwa to najwyżej 10 minut i tylko wtedy, gdy zasilanie za diodą wejściową ma
-co najmniej 11,0 V (ok. 11,8 V na akumulatorze), o ile płytka je mierzy. Po starcie przy cichej
+co najmniej 11,0 V za diodą wejściową w proto_v1 (ok. 11,8 V na akumulatorze; płytka v2 mierzy na wejściu i ma próg 11,8 V), o ile płytka je mierzy. Po starcie przy cichej
 magistrali pierwsze 60 s liczy się jak takie pytanie. Więcej zasad:
 [API panelu](panel-api.md#post-apirestart). Jeśli panel się nie otwiera, zobacz
 [Rozwiązywanie problemów](../troubleshooting/index.md#the-web-panel-does-not-open).
@@ -115,7 +115,7 @@ je tam tylko wtedy, gdy zmieniasz nazwę projektu.
   **wsteczny**, **światła**. Podświetlona etykieta oznacza „włączone”.
 - Widok auta z góry: trzy strefy czujników z przodu i trzy z tyłu, w kolorach od „bardzo blisko”
   do „daleko”, oraz pięcioro drzwi, które podświetlają się, gdy są otwarte.
-- Wiersze: **Zasilanie 12 V (za diodą)** (albo „brak 12 V (zasilanie z USB)”), **Temperatura
+- Wiersze: **Zasilanie 12 V (za diodą)** (płytka v2: **Zasilanie 12 V (na wejściu)**; albo „brak 12 V (zasilanie z USB)”), **Temperatura
   zewn.**, **Otwarte** (które drzwi są otwarte, albo „wszystko zamknięte”, albo „brak ramki”),
   **Zapłon (0F6)**, **Ustawienia pojazdu (260 → radio 38)**.
 
@@ -265,6 +265,11 @@ Wszystkie polecenia: [Konsola USB](console.md).
   nie łączy się z siecią domową.
 - **Hasło urządzenia**: obecne hasło, dwa razy nowe hasło (10 do 63 znaków ASCII, bez spacji). Po
   zmianie każdy telefon musi połączyć się ponownie z siecią urządzenia, z nowym hasłem.
+- **Kalibracja napięcia zasilania**: przy 12 V na płytce wpisz napięcie zmierzone miernikiem na
+  zaciskach zasilania (w aucie: na akumulatorze) i naciśnij **Kalibruj**; **Usuń kalibrację**
+  przywraca własny pomiar urządzenia. To samo co polecenie konsoli `vcal` (przesunięcie od −0,50
+  do +2,00 V, odmowa, gdy auto potrzebuje urządzenia), zobacz [Konsola](console.md). Kalibracja
+  należy do płytki i nie trafia do kopii ustawień.
 - **Kopia ustawień**: **Zapisz do pliku** pobiera plik `.json` z językiem panelu, głośnością
   piknięć i tabelą przycisków; **Wczytaj z pliku** wysyła taki plik z powrotem. Nie ma w nim
   nigdy haseł, sieci domowej, nadawania na CAN ani ustawień pojazdu. Szczegóły:
@@ -311,6 +316,11 @@ Wszystkie polecenia: [Konsola USB](console.md).
    poprzedniego, a panel mówi „Nastąpiło COFNIĘCIE”. Po błędzie panel podpowiada, co zrobić.
 
 [![Karta Program: wybrano plik trybu dekodera dla urządzenia w trybie obok skrzynki, więc krok 2 pokazuje ostrzeżenie z polem do zaznaczenia](../../assets/screenshots/pl/panel-system-firmware-wizard.png)](../../assets/screenshots/pl/panel-system-firmware-wizard.png)
+
+**Po każdej aktualizacji:** program z nadawaniem na CAN (`decoder_tx_wifi`) startuje rozbrojony, także po powrocie
+do poprzedniego programu: wpisz `cantx on` i jeszcze raz zrestartuj urządzenie
+([Uzbrajanie](../safety/transmit.md#arming)). W trybie dekodera każdy restart przy włączonym zapłonie sprawia, że
+radio zgłasza wyłączenie i włączenie (`81 00`, potem cztery razy `81 01`; zmierzone, zapis autora, 20.11.2026).
 
 **Powrót do poprzedniego programu:** urządzenie ma dwa miejsca na program, a po aktualizacji
 program, który działał wcześniej, zostaje w drugim miejscu (wiersz „Drugie miejsce” w stanie

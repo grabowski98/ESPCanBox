@@ -6,11 +6,11 @@
 //   - in MODE_DECODER sends this to the radio and supplies it with ACC and the reverse gear signal;
 //   - in the *_wifi environments additionally: web service panel and update over Wi-Fi (src/net/net.h).
 //
-// CAR SAFETY: in the five environments without transmission the program transmits nothing on the CAN
+// CAR SAFETY: in the environments without transmission the program transmits nothing on the CAN
 // bus: the controller works in listen-only mode, and the module's SLNT pin is high (transmitter
 // disabled). Since 17.11.2026 jumper JP1 is closed and SLNT is wired to GPIO6 (config.h):
 // there is no hardware transmitter lock any more, transmission is decided only by the program.
-// The sixth environment (decoder_tx_wifi, CAN_TX_MODE in config.h) can transmit only the frames of the car
+// decoder_tx_wifi and decoder_tx_wifi_v2 (the same program for board v2; CAN_TX_MODE in config.h) can transmit only the frames of the car
 // profile's transmit allow list (PSA AEE2010: 15B; 1A9 only with -DCAN_TX_EXPERIMENTAL=1), after arming with the "cantx on" command and a restart; without arming it behaves like the others.
 // The operating mode is selected in config.h (WORK_MODE); by default the device sends nothing to the radio either.
 //
@@ -32,11 +32,14 @@
 #include "console.h"
 #include "console_cmds.h"
 #include "decoder.h"
+#include "net/api_usb.h"
 #include "net/net.h"
+#include "net/ota_usb.h"
 #include "outputs.h"
 #include "radio_uart.h"
 #include "settings.h"
 #include "sleep_ctrl.h"
+#include "usb_host_watch.h"
 #include "version.h"
 #if CAN_TX_MODE == CAN_TX_SETTINGS
 #include "can_tx/can_tx_port.h"     // transmit hardware: only in environment decoder_tx_wifi
@@ -116,6 +119,7 @@ void setup() {
     gpio_set_level(PIN_CAN_SILENT, 1);
     pinMode(PIN_CAN_SILENT, OUTPUT);
     outputsBegin();                // first the 12 V outputs to the off state
+    Serial.setRxBufferSize(USB_RX_BUFFER);   // before begin(); the default 256 B lost long lines (console_cmds.h)
     Serial.begin(115200);
     Serial.setTxTimeoutMs(0);      // a missing computer must not block the program
     consoleBegin();                // from now on only this task (main loop) writes to USB
@@ -185,7 +189,7 @@ void setup() {
               (unsigned long)(CAR_PROFILE_SELECTED.canBitrate / 1000),
               DECODER_MODE ? "DECODER (sends to the radio, drives ACC)" : "alongside the box (sends nothing)");
 #endif
-    conPrintf("# profile: car=%s radio=%s\n", CAR_PROFILE_SELECTED.id, RADIO_PROTOCOL_SELECTED.id);
+    conPrintf("# profile: car=%s radio=%s board=%s\n", CAR_PROFILE_SELECTED.id, RADIO_PROTOCOL_SELECTED.id, BOARD_NAME);
     if (txTagDropped) conPrintln("# CAN transmit arming stored by another program: cleared");
     const FwIdent& id = fwIdent();
     conPrintf("# version: %s %s, built %s, network=%s, volume=%u%%\n", id.product, id.version, id.build,
@@ -210,8 +214,25 @@ void setup() {
 
     // Network (only *_wifi environments; without network both functions are empty). At the end of setup(): netBegin
     // enables the main loop time watchdog (5 s), and earlier delay() calls would bring it needlessly closer.
+    apiUsbBegin();                // lock shared by the panel and the USB "api" command, before the web server starts
     netBegin();
     netBootCheck(app.canOk && app.audioOk && app.radioOk);    // may not return: rollback of a faulty program
+}
+
+// The USB host came back (laptop woke up, cable plugged in): the start banner printed while nobody read the port
+// is lost, and the first line the host gets may be cut off without '#'. Repeat the identification (USB only, not
+// into the panel log). Host presence: HWCDC::isPlugged() (USB start-of-frame packets), debounced in
+// lib/core/usb_host_watch.h (test_host/supply_usb.cpp).
+static void usbBannerAgain(uint32_t now) {
+    static UsbHostWatch watch;
+    if (!watch.update(Serial.isPlugged(), now)) return;
+    const FwIdent& id = fwIdent();
+    conUsbPrintln();             // ends a line that was cut off while nobody read the port
+    conUsbPrintf("# USB host back. version: %s %s, built %s, network=%s, mode=%s, up %lu s\n", id.product, id.version,
+                 id.build, id.net ? "yes" : "no", DECODER_MODE ? "DECODER" : "alongside the box",
+                 (unsigned long)(now / 1000));
+    conUsbPrintf("# profile: car=%s radio=%s board=%s; commands: help\n", CAR_PROFILE_SELECTED.id,
+                 RADIO_PROTOCOL_SELECTED.id, BOARD_NAME);
 }
 
 // ---------- main loop ----------
@@ -221,8 +242,12 @@ void loop() {
     CanFrame f;
     while (canReceive(f)) handleFrame(f, now, true);
     if (!txWindowOpen()) cmdPollUsb(now);
+    if (!txWindowOpen()) otaUsbPoll(now, decoder.carBusy(now));   // USB firmware update: idle limit, car busy
+    if (!txWindowOpen()) apiUsbPoll(now);   // "#api" responses, a few lines per pass (tablet app)
     // Settings saves from USB deferred while reversing / sensors active (a flash write stops CAN reception).
     if (!txWindowOpen()) cmdPollDeferredSaves(now);
+    if (!txWindowOpen()) cmdPollSupply(now);      // lowest supply voltage for "stat" (one ADC reading every 50 ms)
+    if (!txWindowOpen()) usbBannerAgain(now);
     consolePoll();                // ESP-IDF error lines (only the program with network)
     if (!txWindowOpen()) cmdPollNetRequests(now);
 #if CAN_TX_MODE == CAN_TX_SETTINGS
@@ -246,6 +271,7 @@ void loop() {
     else outputsAllOff();
 
     radioUartPoll(now, decoder);
+    cmdPollCarWatch(now);         // "#car" / "#car2" / "#key" lines for the tablet app (only after "car watch")
     txWindowOpen();               // a radio command may have just opened the window: refresh the flag
 
     // --- sensor sound ---
@@ -271,17 +297,25 @@ void loop() {
         conPrintf("[can] controller: state=%s tec=%u rec=%u\n", canHealthStateName(), h.tec, h.rec);
     }
 
-    // --- LED: off = silence on the bus, green = frames, yellow = sound,
-    //     red = a driver failed in setup() or the CAN controller is not running (state from canHealthPoll) ---
-    // With the ignition off it does not light, so as not to draw current from the battery.
+    // --- LED (lib/core/loop_policy.h, statusLedState): red = a driver failed in setup() or the CAN controller is
+    //     not running (state from canHealthPoll), yellow = sound, green = frames + app, blue = frames without the
+    //     app, dim green = app without frames, off = neither. App = a USB line (cmdUsbLastLine) or a panel request
+    //     over Wi-Fi (netClientLast) in the last APP_LINK_MS. With the ignition off and no app it stays dark,
+    //     so as not to draw current from the battery. ---
     static uint8_t ledState = 255;
     bool busAlive = d.busAlive;
-    uint8_t want = statusLedState(drv, canHealth().running, out.active, busAlive);
+    uint32_t usbMs = 0, wifiMs = 0;
+    const bool usbSeen = cmdUsbLastLine(usbMs);
+    const bool wifiSeen = netClientLast(wifiMs);
+    const bool appLink = appLinkRecent(usbSeen, usbMs, now) || appLinkRecent(wifiSeen, wifiMs, now);
+    uint8_t want = statusLedState(drv, canHealth().running, out.active, busAlive, appLink);
     if (want != ledState) {
         ledState = want;
-        if (want == 3) statusLed(16, 0, 0);
-        else if (want == 2) statusLed(12, 8, 0);
-        else if (want == 1) statusLed(0, 8, 0);
+        if (want == LED_RED) statusLed(16, 0, 0);
+        else if (want == LED_YELLOW) statusLed(12, 8, 0);
+        else if (want == LED_GREEN) statusLed(0, 8, 0);
+        else if (want == LED_BLUE) statusLed(0, 0, 8);
+        else if (want == LED_DIM_GREEN) statusLed(0, 2, 0);
         else statusLed(0, 0, 0);
     }
 

@@ -151,7 +151,7 @@ Die Felder der Profil-Konstante, der Reihe nach:
 
 | Feld | Was hineingehört |
 |---|---|
-| `id` | kurzer ASCII-Name, angezeigt in der Konsole (`# profile: car=mine radio=xp`) und im Panel |
+| `id` | kurzer ASCII-Name, angezeigt in der Konsole (`# profile: car=mine radio=xp board=proto_v1`) und im Panel |
 | `canBitrate` | die gemessene Bitrate in bit/s |
 | `physicalLayer` | `vehicle::PhysicalLayer::UNKNOWN`, `HIGH_SPEED` oder `LOW_SPEED_FT`. Nur zur Information: Die Platine bestimmt den Transceiver. Lassen Sie `UNKNOWN`, bis Sie es gemessen haben |
 | `keys`, `keyCount` | die Tastentabelle (unten); `nullptr, 0` für keine |
@@ -375,7 +375,7 @@ Ihr Profil wird mit drei Build-Flags gewählt, ohne etwas in `src/` zu ändern. 
     uvx platformio device monitor
     ```
 
-    Erwartet: `# profile: car=mine radio=xp` beim Start. Port und Bootloader-Modus:
+    Erwartet: `# profile: car=mine radio=xp board=proto_v1` beim Start. Port und Bootloader-Modus:
     [Die Firmware flashen](../quick-start/flash.md).
 
 `listen_mycar` ist ein reiner Mithör-Build im Parallelmodus (neben der Box): Er dekodiert Ihr Auto,

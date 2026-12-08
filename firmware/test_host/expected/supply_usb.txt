@@ -1,0 +1,24 @@
+### supply_usb
+--- supply minimum ---
+OK    USB power only (divider noise below 6 V): no minimum
+OK    3 samples: the mean of 4 is not full yet
+OK    4 samples of 13.9 V: min 13.90
+OK    one 9.0 V reading among 13.9 V: only a quarter of it counts
+OK    cranking dip 9.6-10.2 V for 200 ms: min 9.88 V, kept after the engine runs
+OK    12 V gone for a moment: the mean starts again, no false minimum
+--- shown voltage (mean of 16 samples) ---
+OK    USB power only: no shown voltage
+OK    15 samples: the mean of 16 is not full yet
+OK    16 noisy samples +-0.16 V: shown 12.00 V
+OK    after 16 new samples only the new voltage counts
+OK    sliding window: one new sample is 1/16 of the mean
+OK    12 V gone: no shown voltage until 16 new samples
+OK    12 V back: the mean starts from the new samples only
+--- USB host return ---
+OK    host present from power-on: no repeat
+OK    short gaps of 20 ms (known flapping of the signal): no repeat
+OK    host away 30 s, then back: one repeat, 500 ms after it came back
+OK    away 1.5 s, back with a short drop: still one repeat
+OK    across the millis() wrap: one repeat
+supply_usb: 18 checks, 0 errors
+### code=0

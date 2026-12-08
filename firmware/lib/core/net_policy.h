@@ -52,8 +52,9 @@ struct NetInputs {
     bool clientSeen = false;      // at least one HTTP request with the correct password arrived since startup
     uint32_t lastClientMs = 0;    // time of the last such request; newer than nowMs = age 0
     bool batteryMeasured = false; // the voltage measurement is reliable (the board has a divider and 12 V is present)
-    // Voltage on the same scale as NetPolicyConfig::minBatteryV. The unit passes here the rail voltage
-    // after the input diode (this is what the board measures) and the matching threshold (NET_MIN_RAIL_V from config.h).
+    // Voltage on the same scale as NetPolicyConfig::minBatteryV. The unit passes here the voltage at the board's
+    // measuring point (behind the input diode on proto_v1, at the input on v2) and the matching threshold
+    // (NET_MIN_RAIL_V from config.h).
     float batteryV = 0.0f;
     uint8_t apStations = 0;       // devices connected to our network
     bool staConfigured = false;   // a home network is stored

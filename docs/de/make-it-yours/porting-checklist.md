@@ -31,7 +31,7 @@ Befehle mit `tools/` laufen in dem Ordner, den die Zeile nennt: im Repository-Or
 | Die Leitungsspannungen gegen Masse messen, Zündung an | Spannungen von CANH und CANL notiert | [Ihren CAN-Bus finden](find-your-bus.md) |
 | Entscheiden: High-Speed oder fehlertoleranter Low-Speed-CAN | Schlussfolgerung als Schlussfolgerung notiert; Prüfung mit Oszilloskop als erledigt oder noch offen vermerkt | [CAN-Anschluss](../../en/install-in-car/can-connection.md) |
 | Den Abschlusswiderstand der alten CAN-Box messen | Widerstand CANH-CANL, ohne Spannung, notiert | [Ihren CAN-Bus finden](find-your-bus.md#check-the-terminator-of-the-old-box) |
-| `listen_generic_wifi` mit Ihrer ersten Vermutung der Bitrate bauen und flashen | Konsole zeigt `# profile: car=generic radio=none` | [Die Firmware flashen](../quick-start/flash.md) |
+| `listen_generic_wifi` mit Ihrer ersten Vermutung der Bitrate bauen und flashen | Konsole zeigt `# profile: car=generic radio=none board=proto_v1` | [Die Firmware flashen](../quick-start/flash.md) |
 | Die Bitrate finden | Frames fehlerfrei empfangen bei einer von 50, 100, 125, 250, 500 oder 1000 kbit/s | [Ihren CAN-Bus finden](find-your-bus.md) |
 | Prüfen, ob der Bus bei abgezogenem Schlüssel still wird | Zeit vom Abziehen des Schlüssels bis zur Stille, aus einer Aufzeichnung | [Ihren CAN-Bus finden, Schritt 4](find-your-bus.md#step-4-when-is-the-bus-awake) |
 

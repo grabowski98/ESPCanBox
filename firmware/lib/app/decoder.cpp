@@ -438,6 +438,8 @@ const DecoderOutputs& Decoder::tick(uint32_t now, bool flashBusy) {
     while (keys_.pop(ke)) {
         haveLastKey_ = true;
         lastKey_ = ke;
+        keyHist_[keySeq_ % KEY_HIST] = ke;
+        keySeq_++;
         lastKeyMs_ = now;
         xp::KeyEvent tx;
         bool send = keyCustom_.onEvent(ke, tx);
@@ -570,8 +572,9 @@ void Decoder::formatCanTx(char* buf, size_t n) const {
 
 void Decoder::formatParkDiag(char* buf, size_t n) const {
     const psa::ParkDiagRecord& r = parkDiag_.record();
-    snprintf(buf, n, "[diag] wakes=%lu park-flips-asleep=%lu 1A9 press=%lu release=%lu\n", (unsigned long)r.wakes,
-             (unsigned long)r.flipsAsleep, (unsigned long)r.presses, (unsigned long)r.releases);
+    snprintf(buf, n, "[diag] wakes=%lu park-flips-asleep=%lu 1A9 press=%lu release=%lu compared=%c\n",
+             (unsigned long)r.wakes, (unsigned long)r.flipsAsleep, (unsigned long)r.presses, (unsigned long)r.releases,
+             parkDiag_.comparedMark());
 }
 
 void Decoder::formatSettingRow(uint8_t i, uint32_t nowMs, char* buf, size_t n) const {

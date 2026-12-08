@@ -168,7 +168,7 @@ numbers inside `lib/radio_*`. Keep them out by hand; review still matters.
 | Everything is chosen at build time, profiles are `const` | the program cannot be talked into another car or another transmit list at run time. The only run-time table is the radio key remap table |
 | No dynamic memory, no `String`, no `delay()` in the loop | the device runs for hours in a car; fixed buffers cannot fragment or run out |
 | Logic without hardware headers | the same code runs on a PC against real recordings, so a change is checked before it reaches the car |
-| One place that can transmit on CAN (`src/can_tx/can_tx_port.cpp`), compiled only in `decoder_tx_wifi` | the five other environments do not contain the transmit function at all (`tools/check_no_can_tx.sh` checks the built programs) |
+| One place that can transmit on CAN (`src/can_tx/can_tx_port.cpp`), compiled only in `decoder_tx_wifi` and `decoder_tx_wifi_v2` | the other seven environments do not contain the transmit function at all (`tools/check_no_can_tx.sh` checks the built programs) |
 | Disarmed = listen-only controller, armed = transmitter closed except for one frame | the device stays invisible to the car outside a few milliseconds of a send. See [Transmitting on the CAN bus](../safety/transmit.md) |
 | A driver that fails to start leaves the device in a safe state (12 V outputs off, red LED), with no restart loop | the radio and the car must not get ACC pulses |
 | The USB line format `can0 ID#DATA` and comment lines starting with `#` are fixed | tools read them; see [Versioning](versioning.md) |

@@ -91,6 +91,15 @@ Krótka mapa. Sam skrypt (`firmware/tools/run_host_tests.sh`) ma komentarz nad k
 | `settings_change`, `can_tx_arm`, `tx_path`, `tx_path_default` | cała ścieżka polecenie radia -> brama -> atrapa portu, uzbrajanie powiązane z wersją budowania | syntetyczne i jedno nagranie |
 | `key_tables`, `radio_none`, `profile_tables`, `example_car`, `radio_example` | profile aut i protokoły radia, w tym profil `generic`, profil wzorcowy i wzorcowy protokół radia (`radio_example`: tylko własne ramkowanie, żadnej ramki XP na linii do radia) | nagrania i syntetyczny zapis |
 | `net_policy`, `net_rings`, `net_util` | kiedy działa Wi-Fi, bufory panelu, hasło i znacznik programu | syntetyczne, jeden plik z danymi testowymi |
+| `button_release` | ramka puszczenia po naciśnięciu przycisku `1A9`, budowana z `CAN_TX_1A9_RELEASE=0` i `=1` | syntetyczne |
+| `park_diag` | nocny zapis czujników parkowania: stabilność, porównanie po wybudzeniu, liczniki | syntetyczne |
+| `console_alias` | stara nazwa polecenia `ust` jako alias `vset`; za długa linia z USB odrzucana w całości | syntetyczne |
+| `radio_stub` | obcy protokół radia dostaje dane auta w postaci niezależnej od auta | dwa nagrania |
+| `settings_backup` | kody języka panelu oraz tekst eksportu / importu ustawień | syntetyczne |
+| `api_line`, `tablet_lines` | linie USB dla aplikacji na tablet: żądania `api` i odpowiedzi `#api`, `#car`, `#car2`, `#key` | syntetyczne |
+| `usb_ota` | aktualizacja programu przez konsolę USB: linie `ota` i odpowiedzi `#ota`, wektory testowe SHA-256, pełne wgranie do atrapy flash, powtórzona linia, zły offset, zły skrót, limit czasu, przerwanie, sprawdzenie obrazu | syntetyczne |
+| `ota_rollback` | powrót do poprzedniego programu: sprawdzenia `POST /api/ota/rollback` po kolei (wspólne dla Wi-Fi i USB, zgody, znacznik trybu) i przegląd drugiego miejsca po 4 KB (znacznik na granicy kawałków, brak znacznika, błąd odczytu, przerwanie) | obrazy syntetyczne |
+| `panel_logic` | logika panelu www niezależna od strony (`web/app.js`, obiekt `LOGIC`): filtr ID CAN, przewijanie podglądu, tabela przycisków, polecenia w kolejce, formularz kalibracji napięcia, słowa API w każdym słowniku. Wymaga Node; bez niego test jest pomijany (kod 0) | syntetyczne |
 | `golden_stream` (trzy przebiegi) | cały strumień do radia, wyjścia i konsola, bajt po bajcie | pięć nagrań i cztery warianty, patrz [Pliki wzorcowe](golden-files.md) |
 
 > [!NOTE]

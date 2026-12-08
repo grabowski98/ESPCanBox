@@ -161,6 +161,10 @@ SetResult settingsClearSta();                                   // forget the ho
 SetResult settingsSetKeyMap(const char* text);
 SetResult settingsClearKeyMap();                                // back to the car profile defaults
 
+// Supply voltage calibration offset in mV (console "vcal", lib/core/vbat_cal.h): 0 = not calibrated. Not part of
+// the settings backup: it belongs to this board's input diode. Set: -500..2000 mV, 0 removes the key.
+int16_t settingsVcalMv();
+SetResult settingsSetVcalMv(int16_t mv);
 SetResult settingsSetVolume(uint8_t percent);                   // 0..100; the limit to AUDIO_VOLUME_MAX is applied by audio_out
 SetResult settingsClearVolume();                                // back to the build default (missing key = OK)
 SetResult settingsSetNetEnabled(bool on);

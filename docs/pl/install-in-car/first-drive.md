@@ -61,8 +61,8 @@ Wersja `listen` albo `listen_wifi`. Skrzynka CAN zostaje podłączona i robi wsz
 
     Jeśli widzisz coś innego, wyłącz zapłon i przejdź do części
     [Gdy coś pójdzie źle](#when-something-goes-wrong).
-4. Dioda modułu ESP32: zielona, gdy przychodzą ramki, żółta, gdy urządzenie gra dźwięk, zgaszona,
-   gdy magistrala milczy, czerwona po błędzie sterownika przy starcie.
+4. Dioda modułu ESP32: niebieska, gdy przychodzą ramki (zielona, gdy do tego połączona jest aplikacja),
+   żółta, gdy urządzenie gra dźwięk, zgaszona, gdy magistrala milczy, czerwona po błędzie sterownika przy starcie.
 5. Podjedź powoli do przeszkody. Urządzenie pika z własnego głośnika według ramki czujników
    parkowania, w obu trybach, obok fabrycznego brzęczyka auta. `stat` pokazuje strefy w linii
    `[park]`. Głośność ustawisz poleceniem `vol 0-100` (ograniczone do 80); `vol 0` wycisza je do
@@ -97,7 +97,7 @@ Tylko dla auta z profilem, który obsługuje radio (`psa_aee2010` w aucie wzorco
    ([Połączenie z radiem](radio-connection.md)).
 2. Zapłon włączony. Radio startuje. Linia startowa zawierała `LISTEN ONLY` i
    `Mode: DECODER (sends to the radio, drives ACC).`; `stat` pokazuje `mode=DECODER` i `acc=1`.
-3. `radio`: przychodzą ramki z radia (`received frames=` rośnie). Niektóre radia wysyłają wadliwą ramkę `C5`; każda liczy się jako jedna zła suma i trzy bajty śmieci, więc powoli rosnące `bad checksum=` przy `garbage=` dokładnie trzy razy większym jest normalne. Inna proporcja oznacza błąd w przewodach albo w prędkości.
+3. `radio`: przychodzą ramki z radia (`received frames=` rośnie). Niektóre radia wysyłają wadliwą ramkę `C5` (bajt długości 2, pięć bajtów danych); jest liczona osobno jako `length mismatch=` na końcu linii i to jest normalne. Rosnące `bad checksum=` albo `garbage=` oznacza błąd w przewodach albo w prędkości. (Program do wersji 2.0.0 liczył każdą taką `C5` jako jedną złą sumę i trzy bajty śmieci.)
 4. Sprawdzaj po jednej funkcji i zapisuj wynik:
 
     | Sprawdzenie | Co powinieneś zobaczyć |
@@ -121,6 +121,8 @@ Tylko dla auta z profilem, który obsługuje radio (`psa_aee2010` w aucie wzorco
 | tryb dekoder, skrzynka CAN wypięta: urządzenie nagrało około 10 s ramek CAN (140,5-148,3 s i 300,2-302,5 s sesji); około 26 600 ramek pomiędzy nimi zgubiło nagrywanie w panelu WWW, którego karta przeglądarki była ukryta, a nie urządzenie ([Nagrywanie magistrali](../make-it-yours/record.md)) | zmierzone: `firmware/test_data/captures/centralka_can_20261117_184411.log` |
 | w trybie dekoder radio wysyła swoje polecenia do urządzenia (np. ustawienia pojazdu), a konsola nazywa każde z nich | zmierzone: konsola urządzenia |
 | fabryczne pikanie przez moduł pod kierownicą było wyłączone w BSI (moduł nadwozia), więc głośnik urządzenia był jedynym źródłem piknięć czujników | zmierzone: obserwacja w aucie |
+| restart urządzenia przy włączonym zapłonie (także po wgraniu programu) sprawia, że radio zgłasza wyłączenie i włączenie: wysłało `81 00`, potem cztery razy `81 01`. Co wtedy pokazuje ekran radia, nie zapisano (niezweryfikowane). Wgrywaj i restartuj na postoju | zmierzone: zapis autora, 20.11.2026 |
+| przy wyłączonym silniku `0E1` bajt 1 nie mówi, czy czujniki parkowania są włączone (cały czas był `D8`); stan włączone / wyłączone sprawdzaj tylko w `126` bajt 1 | zmierzone: zapis autora, 20.11.2026 |
 | które funkcje radia działają w trybie dekoder w aucie, po kolei | jeszcze nie wszystkie sprawdzone; strona [Peugeot 508 SW](../reference/vehicles/peugeot-508.md) wymienia, co zmierzono |
 
 ## Po postoju: pilot {#after-parking-the-remote-key}

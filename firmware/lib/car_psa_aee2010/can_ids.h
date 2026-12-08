@@ -30,6 +30,11 @@ const uint32_t ID_PERSONALIZATION = 0x260;// 7 B: vehicle settings state (BSI pe
 const uint32_t ID_TRIP_2 = 0x261;         // 5 B: trip computer, trip 2
 const uint32_t ID_TRIP_1 = 0x2A1;         // 5 B: trip computer, trip 1
 const uint32_t ID_REAR_DEFROST = 0x2AD;   // 5 B: rear window heating
+// Stored speeds (speed limiter / cruise control): values match the box's UART frames 3B/3D
+// (capture of 11.11.2026). Lengths and byte layout unknown; raw read only (tablet line "#car2").
+const uint32_t ID_SPEED_MEM_1E8 = 0x1E8;  // five stored speeds (like UART 3B)
+const uint32_t ID_SPEED_LIST_2A7 = 0x2A7; // speed list (like UART 3D)
+const uint32_t ID_SPEED_LIST_267 = 0x267; // speed list (like UART 3D); this is NOT 0x10B (steering angle)
 const uint32_t ID_CLIMATE = 0x350;        // 7 B: climate control
 const uint32_t ID_OPTIONS = 0x361;        // 6 B: which settings the car has -> frame 3C
 const uint32_t ID_STOP_START = 0x3E1;     // 5 B: Stop/Start state -> frame 38, since E6

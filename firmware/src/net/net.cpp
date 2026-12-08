@@ -60,7 +60,8 @@ static uint32_t s_bootId = 0;
 // ---------- stay-awake rules ----------
 static NetPolicyConfig policyConfig() {
     NetPolicyConfig c;
-    // Threshold for the rail voltage AFTER diode D1, because that is what the board measures (config.h, NET_MIN_RAIL_V).
+    // Threshold for the voltage at the point the board measures (behind diode D1 on proto_v1, at the input on v2;
+    // config.h, NET_MIN_RAIL_V).
     c.minBatteryV = NET_MIN_RAIL_V;
     return c;
 }
@@ -314,6 +315,7 @@ bool netLoop(const NetLoopInputs& in, uint32_t nowMs) {
     // 2. Car state for requests, restart and confirmation; the latch that aborts an upload.
     s_carBusy = in.carBusy;
     otaNoteCarBusy(in.carBusy);
+    otaScanPoll(in.carBusy);           // other slot for the panel over USB: one chunk per pass, only when asked
     s_accOn = in.accOn;
 
     // 3. Inputs of the stay-awake rules.
@@ -397,6 +399,8 @@ void netConfirmHealthy(uint32_t nowMs) {
 
 bool netOtaBusy() { return s_ok && otaBusy(); }
 
+bool netStarted() { return s_ok; }
+
 bool netFlashBusy(uint32_t nowMs) {
     if (otaBusy()) {
         s_flashSeen = true;
@@ -409,6 +413,12 @@ bool netFlashBusy(uint32_t nowMs) {
     if ((uint32_t)(nowMs - s_lastFlashMs) < NET_FLASH_TAIL_MS) return true;
     s_flashSeen = false;
     return false;
+}
+
+const char* netRestartBlocker() {
+    if (otaRunningState() == OtaImgState::PENDING) return "new firmware awaits confirmation (a restart would roll it back)";
+    if (otaBusy() || !otaTryClaim()) return "upload, rollback or restart already in progress";
+    return nullptr;
 }
 
 bool netRestartDue(uint32_t nowMs) {
@@ -567,6 +577,8 @@ bool netConsoleCommand(const char* line, bool fromUsb, uint32_t nowMs) {
 }
 
 const char* netConsoleHelp() { return " | wifi [showpass|pass|sta|lan|on|off|newpass]"; }
+
+bool netClientLast(uint32_t& lastMs) { return diagClientActivity(lastMs); }
 
 const char* netUiLangs() { return WEB_UI_LANGS; }
 

@@ -44,7 +44,7 @@ nieudane. Kod wyjścia to 1, gdy którykolwiek krok się nie udał.
 |---|---|---|
 | `host_tests` | `bash tools/run_host_tests.sh` (w `firmware/`) | logika `lib/` względem wzorców testowych; kompilator z `CXX`, domyślnie zig przez `uvx` |
 | `can_diff_selftest` | `python -I tools/can_diff.py test_data/synthetic/marker_demo.log --selftest` (w `firmware/`) | wyszukiwarka bitów ze strony [Dekodowanie ramek](../make-it-yours/decode.md) nadal znajduje znane bity |
-| `build_envs` | `uvx platformio run -e …` dla wszystkich sześciu środowisk (w `firmware/`) | każde środowisko się kompiluje; nic nie jest wgrywane |
+| `build_envs` | `uvx platformio run -e …` dla wszystkich dziewięciu środowisk (w `firmware/`) | każde środowisko się kompiluje; nic nie jest wgrywane |
 | `check_no_can_tx` | `bash tools/check_no_can_tx.sh` (w `firmware/`, po budowaniu) | `twai_transmit` istnieje tylko w `decoder_tx_wifi` |
 | `check_tx_profile_lock` | `bash tools/check_tx_profile_lock.sh` (w `firmware/`) | `decoder_tx_wifi` nie może się zbudować z profilem auta `GENERIC`, `EXAMPLE` ani `CUSTOM` |
 | `check_layering` | `python -I tools/check_layering.py` (w `firmware/`) | `lib/core` pozostaje niezależne od auta |
@@ -86,11 +86,11 @@ komputerze), `MKDOCS` i `ACTIONLINT` (inne polecenia dla tych dwóch narzędzi).
 2. Ustawia `PLATFORMIO_BUILD_FLAGS` na opcje `-ffile-prefix-map`, żeby kod projektu w obrazach
    zawierał `.` i `~/.platformio` zamiast ścieżek maszyny GitHuba. Obrazy są budowane **tylko w
    CI**: lokalne budowanie zawiera ścieżki twojego komputera.
-3. `bash tools/release_check.sh`: każde sprawdzenie i budowanie wszystkich sześciu środowisk.
+3. `bash tools/release_check.sh`: każde sprawdzenie i budowanie wszystkich dziewięciu środowisk.
    Wersja z nadawaniem `decoder_tx_wifi` jest budowana tylko po to, by `check_no_can_tx.sh` mógł
    potwierdzić, że to jedyny program z `twai_transmit`.
-4. Pakuje pięć środowisk **bez nadawania na CAN** (`listen`, `decoder`, `listen_wifi`,
-   `decoder_wifi`, `listen_generic_wifi`) do `dist/`:
+4. Pakuje siedem środowisk **bez nadawania na CAN** (`listen`, `decoder`, `listen_wifi`,
+   `decoder_wifi`, `listen_generic_wifi`, a dla płytki v2 `listen_wifi_v2`, `decoder_wifi_v2`) do `dist/`:
     - `<env>-<version>.bin`: obraz aplikacji (aktualizacja przez Wi-Fi albo esptool pod `0x10000`);
     - `<env>-<version>-merged.bin`: bootloader, tablica partycji, `boot_app0` i aplikacja w jednym
       pliku zapisywanym pod adresem `0` (ESP Web Tools albo jedno polecenie esptool). Adresy

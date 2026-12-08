@@ -37,7 +37,7 @@ failed steps. The exit code is 1 when any step failed.
 |---|---|---|
 | `host_tests` | `bash tools/run_host_tests.sh` (in `firmware/`) | logic of `lib/` against the test patterns; compiler from `CXX`, default zig through `uvx` |
 | `can_diff_selftest` | `python -I tools/can_diff.py test_data/synthetic/marker_demo.log --selftest` (in `firmware/`) | the bit finder of [Decode a new frame](../make-it-yours/decode.md) still finds the known bits |
-| `build_envs` | `uvx platformio run -e …` for all six environments (in `firmware/`) | every environment compiles; nothing is uploaded |
+| `build_envs` | `uvx platformio run -e …` for all nine environments (in `firmware/`) | every environment compiles; nothing is uploaded |
 | `check_no_can_tx` | `bash tools/check_no_can_tx.sh` (in `firmware/`, after the build) | `twai_transmit` exists only in `decoder_tx_wifi` |
 | `check_tx_profile_lock` | `bash tools/check_tx_profile_lock.sh` (in `firmware/`) | `decoder_tx_wifi` must not build with the `GENERIC`, `EXAMPLE` or `CUSTOM` car profile |
 | `check_layering` | `python -I tools/check_layering.py` (in `firmware/`) | `lib/core` stays car-neutral |
@@ -78,11 +78,11 @@ Variables: `PIO` (default `uvx platformio`), `PYTHON` (default `python`), `CXX` 
 2. Sets `PLATFORMIO_BUILD_FLAGS` to `-ffile-prefix-map` options, so the project code in the images
    holds `.` and `~/.platformio` instead of the runner paths. Images are built **only in CI**: a
    local build carries paths of your PC.
-3. `bash tools/release_check.sh`: every check, and the build of all six environments. The transmit
+3. `bash tools/release_check.sh`: every check, and the build of all nine environments. The transmit
    build `decoder_tx_wifi` is built only so `check_no_can_tx.sh` can confirm that it is the one
    program with `twai_transmit`.
-4. Packs the five environments **without CAN transmit** (`listen`, `decoder`, `listen_wifi`,
-   `decoder_wifi`, `listen_generic_wifi`) into `dist/`:
+4. Packs the seven environments **without CAN transmit** (`listen`, `decoder`, `listen_wifi`,
+   `decoder_wifi`, `listen_generic_wifi`, and for board v2 `listen_wifi_v2`, `decoder_wifi_v2`) into `dist/`:
     - `<env>-<version>.bin`: the application image (update over Wi-Fi, or esptool at `0x10000`);
     - `<env>-<version>-merged.bin`: bootloader, partition table, `boot_app0` and application in one
       file written at address `0` (ESP Web Tools or one esptool command). The addresses come from

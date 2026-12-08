@@ -141,14 +141,33 @@ static void testDriverInit() {
         char what[96];
         std::snprintf(what, sizeof(what), "%s failed: outputs off, amplifier asleep, LED red", names[i]);
         // the LED stays red whatever the bus does (sound, frames, silence)
-        bool red = statusLedState(d, true, true, true) == 3 && statusLedState(d, true, false, true) == 3 &&
-                   statusLedState(d, true, false, false) == 3;
+        bool red = true;
+        for (int app = 0; app < 2; app++)
+            red = red && statusLedState(d, true, true, true, app) == LED_RED &&
+                  statusLedState(d, true, false, true, app) == LED_RED && statusLedState(d, true, false, false, app) == LED_RED;
         check(!outputsAllowed(true, d, true) && !ampAllowed(d) && red, what);
     }
-    check(statusLedState(ok, false, true, true) == 3, "drivers up, CAN controller not running: red");
-    check(statusLedState(ok, true, true, true) == 2 && statusLedState(ok, true, false, true) == 1 &&
-              statusLedState(ok, true, false, false) == 0,
-          "drivers up: yellow = sound, green = frames, off = silence (as before)");
+    check(statusLedState(ok, false, true, true, true) == LED_RED && statusLedState(ok, false, false, false, true) == LED_RED,
+          "drivers up, CAN controller not running: red, also with the app connected");
+    check(statusLedState(ok, true, true, true, true) == LED_YELLOW && statusLedState(ok, true, true, false, false) == LED_YELLOW,
+          "sound: yellow with or without the app and frames");
+    check(statusLedState(ok, true, false, true, true) == LED_GREEN, "frames + app: green");
+    check(statusLedState(ok, true, false, true, false) == LED_BLUE, "frames without the app: blue");
+    check(statusLedState(ok, true, false, false, true) == LED_DIM_GREEN, "app without frames: dim green");
+    check(statusLedState(ok, true, false, false, false) == LED_OFF, "neither: off");
+    {
+        const LedRgb plain = ledWireColour(0, 8, 0, false), swapped = ledWireColour(0, 8, 0, true);
+        const LedRgb red = ledWireColour(16, 0, 0, true), blue = ledWireColour(0, 0, 8, true);
+        check(plain.r == 0 && plain.g == 8 && plain.b == 0, "LED order WS2812B: colour sent as given");
+        check(swapped.r == 8 && swapped.g == 0 && red.r == 0 && red.g == 16 && blue.b == 8 && blue.r == 0 && blue.g == 0,
+              "LED with red and green swapped: green and red exchanged, blue unchanged");
+    }
+    check(!appLinkRecent(false, 0, 1000), "app link: never seen = no");
+    check(appLinkRecent(true, 1000, 1000) && appLinkRecent(true, 1000, 5999) && !appLinkRecent(true, 1000, 6000),
+          "app link: under 5000 ms since the last line = yes, from 5000 ms = no");
+    check(appLinkRecent(true, 2000, 1990), "app link: time newer than now (other task) = age 0 = yes");
+    check(appLinkRecent(true, 0xFFFFF000u, 0x00000200u) && !appLinkRecent(true, 0xFFFFF000u, 0x00002000u),
+          "app link: counter wrapping through zero counted correctly");
     DriverInit noCan = ok;
     noCan.can = false;
     DriverInit noAudio = ok;
@@ -180,6 +199,15 @@ static void testDriverInit() {
     std::snprintf(what, sizeof(what), "CAN driver failed: awake while the bus runs, asleep %lu ms after the last LOW sample",
                   (unsigned long)(sleptAt - lastActive));
     check(slept && lastActive > 119000 && lastActive <= 120000 && sleptAt - lastActive == SLEEP_AFTER, what);
+
+    // Sleep only with 12 V: USB power alone (bench, tablet as the USB host) keeps the device awake.
+    const float VALID = 6.0f;                                // NET_VBAT_VALID_MIN_V
+    check(!sleepPowerAllows(true, 0.0f, VALID) && !sleepPowerAllows(true, 1.5f, VALID) &&
+              !sleepPowerAllows(true, 5.99f, VALID),
+          "divider, no 12 V (USB power: 0..1.5 V noise): no deep sleep");
+    check(sleepPowerAllows(true, 6.0f, VALID) && sleepPowerAllows(true, 11.0f, VALID) && sleepPowerAllows(true, 12.6f, VALID),
+          "divider, 12 V present (parked car, 11..12.6 V): deep sleep allowed as before");
+    check(sleepPowerAllows(false, 0.0f, VALID), "board without a divider: cannot tell, sleeps as before");
 }
 
 int main() {

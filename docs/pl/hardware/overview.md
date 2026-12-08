@@ -8,8 +8,9 @@
 
 Urządzenie to płytka z ESP32-S3, która stoi między autem a radiem na Androidzie, w miejscu
 skrzynki CAN z zestawu radia. Ta część opisuje jedyny sprzęt, jaki na razie istnieje:
-**prototyp v1**, wytrawioną w domu płytkę bazową na gotowe moduły. Płytka do zamówienia w fabryce
-PCB jest planowana, ale jeszcze nie zaprojektowana (zobacz [Przyszłe płytki](future-boards.md)).
+**prototyp v1**, wytrawioną w domu płytkę bazową na gotowe moduły. Fabryczna **płytka v2** jest
+zaprojektowana i w produkcji, ale jeszcze niezmontowana i nieprzetestowana: zobacz `hardware/board-v2/`
+(README, obudowa) i [Przyszłe płytki](future-boards.md).
 
 > [!WARNING]
 > **Dowód koncepcji, nie produkt**

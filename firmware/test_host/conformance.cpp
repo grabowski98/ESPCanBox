@@ -291,9 +291,12 @@ int main(int argc, char** argv) {
     std::printf("Box line: frames %lu, bad checksum %lu, bad length %lu, truncated %lu, bytes outside frames %lu\n",
                 (unsigned long)bs.frames, (unsigned long)bs.badChecksum, (unsigned long)bs.badLength,
                 (unsigned long)bs.timeouts, (unsigned long)bs.strayBytes);
-    std::printf("Radio line:  frames %lu, bad checksum %lu, bad length %lu, truncated %lu, acks %lu\n",
+    // length mismatch = the malformed C5 frames of the radio (xp_protocol.h), counted apart from line errors.
+    std::printf("Radio line:  frames %lu, bad checksum %lu, bad length %lu, truncated %lu, acks %lu, "
+                "bytes outside frames %lu, length mismatch %lu\n",
                 (unsigned long)rs.frames, (unsigned long)rs.badChecksum, (unsigned long)rs.badLength,
-                (unsigned long)rs.timeouts, (unsigned long)rs.acks);
+                (unsigned long)rs.timeouts, (unsigned long)rs.acks, (unsigned long)rs.strayBytes,
+                (unsigned long)rs.lengthMismatch);
     const RadioInfo& ri = link.info();
     std::printf("From radio frames: volume %u%s, time 20%02u-%02u-%02u %02u:%02u, settings %lu, unknown commands %lu\n",
                 ri.volume, ri.muted ? " (muted)" : "", ri.year, ri.month, ri.day, ri.hour, ri.minute,

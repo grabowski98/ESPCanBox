@@ -20,11 +20,44 @@
 #include "ui_lang.h"
 #include "version.h"
 #include "console_args.h"
+#include "tablet_lines.h"
+#include "supply_min.h"
+#include "vbat_cal.h"
+#include "net/api_usb.h"
+#include "net/ota_usb.h"
+#include "usb_ota.h"
 #if CAN_TX_MODE == CAN_TX_SETTINGS
 #include "can_tx/can_tx_port.h"
 #endif
 
 static const bool DECODER_MODE = (WORK_MODE == MODE_DECODER);
+
+#if HAS_VBAT_DIVIDER
+// Lowest supply since the start for "stat" (lib/core/supply_min.h): a cranking dip lasts under a second, so
+// "stat" typed afterwards still shows it. One ADC reading every SupplyMin::SAMPLE_MS (tens of us).
+static SupplyMin s_supplyMin;
+static uint32_t s_supplyMs = 0;
+#endif
+
+void cmdPollSupply(uint32_t now) {
+#if HAS_VBAT_DIVIDER
+    if ((uint32_t)(now - s_supplyMs) < SupplyMin::SAMPLE_MS) return;
+    s_supplyMs = now;
+    s_supplyMin.sample(batteryVolts(), NET_VBAT_VALID_MIN_V);
+#else
+    (void)now;
+#endif
+}
+
+float cmdSupplyVolts(uint32_t now) {
+#if HAS_VBAT_DIVIDER
+    if (s_supplyMin.haveMean() && (uint32_t)(now - s_supplyMs) <= 500) return s_supplyMin.mean();
+    return batteryVolts();
+#else
+    (void)now;
+    return 0.0f;
+#endif
+}
 
 static void printStat(uint32_t now) {
     CanStats s = canStats();
@@ -34,11 +67,20 @@ static void printStat(uint32_t now) {
               (unsigned long)s.received, (unsigned long)s.missed, (unsigned long)s.busErrors,
               decoder.busAlive(now) ? "active" : "quiet", audioVolume());
 #if HAS_VBAT_DIVIDER
-    // Rail BEHIND diode D1 (approx. 0.8 V below the battery). Below NET_VBAT_VALID_MIN_V it is divider noise
-    // when powered from USB, not a voltage: the same threshold as in the panel (field batteryV = null).
-    float vbat = batteryVolts();
-    if (vbat >= NET_VBAT_VALID_MIN_V) conPrintf(" supply=%.2fV (after the diode)", vbat);
+    // Measurement point from the board header: behind diode D1 on proto_v1 (approx. 0.8 V below the battery),
+    // at the input on v2. Below NET_VBAT_VALID_MIN_V it is divider noise when powered from USB, not a voltage:
+    // the same threshold as in the panel (field batteryV = null).
+    // With a "vcal" calibration the shown value is the battery: "supply=14.70V (calibrated, rail 13.90V)".
+    float vbat = cmdSupplyVolts(now);
+    const int16_t cal = settingsVcalMv();
+    if (vbat >= NET_VBAT_VALID_MIN_V && cal != 0)
+        conPrintf(" supply=%.2fV (calibrated, rail %.2fV)", vbatcal::apply(vbat, cal, NET_VBAT_VALID_MIN_V), vbat);
+    else if (vbat >= NET_VBAT_VALID_MIN_V)
+        conPrintf(" supply=%.2fV (%s)", vbat, BOARD_VBAT_AFTER_DIODE ? "after the diode" : "at the input");
     else conPrintf(" supply=no 12V (%.2fV)", vbat);
+    // Lowest value since the start (mean of 200 ms, calibrated like supply), at the end of the line: older tools
+    // keep working.
+    if (s_supplyMin.have()) conPrintf(" min=%.2fV", vbatcal::apply(s_supplyMin.min(), cal, NET_VBAT_VALID_MIN_V));
 #endif
     conPrintln();
     const PowerOutputs& po = decoder.power();
@@ -59,13 +101,123 @@ static void printStat(uint32_t now) {
               decoder.keyLog(), decoder.doorSwap());
 }
 
+// ---------- lines for the tablet app over USB (lib/core/tablet_lines.h) ----------
+// USB only (conUsbPrintf): frequent polling must not flood the panel log. Read only: nothing is transmitted.
+
+// One "#car" line (the app polls "car" about twice a second, or turns on "car watch").
+static int formatCarLine(char* out, size_t cap, uint32_t now) {
+    const PowerOutputs& po = decoder.power();
+    tablet::CarLine c;
+    c.ign = po.ignition;
+    c.acc = po.acc;
+    c.rev = po.reverse;
+    c.ill = po.illumination;
+    c.doorsKnown = decoder.doorsKnown();
+    c.doors = decoder.doorState().open;           // vehicle::DOOR_* bits, the same mask as in the panel
+#if HAS_VBAT_DIVIDER
+    // Below NET_VBAT_VALID_MIN_V it is divider noise when powered from USB: "-" (the panel shows null).
+    const float v = cmdSupplyVolts(now);
+    c.haveVbat = v >= NET_VBAT_VALID_MIN_V;
+    c.vbat = vbatcal::apply(v, settingsVcalMv(), NET_VBAT_VALID_MIN_V);   // battery voltage when "vcal" was done
+#endif
+    if (decoder.frame0F6Fresh(now) && decoder.haveTempByte()) {
+        c.haveTemp = true;
+        c.tempC = decoder.tempRaw() / 2.0f - 40.0f;
+    }
+    if (decoder.beeper().frameFresh(now)) {
+        const vehicle::ParkingState& p = decoder.beeper().last();
+        c.havePark = true;
+        c.park[0] = p.rearLeft;
+        c.park[1] = p.rearCenter;
+        c.park[2] = p.rearRight;
+        c.park[3] = p.frontLeft;
+        c.park[4] = p.frontCenter;
+        c.park[5] = p.frontRight;
+    }
+    // s260 = the last vehicle settings frame 260 from the BSI (not checked for age, as in 1.0.0).
+    const RawFrame& f260 = decoder.car().f260;
+    if (f260.seen) {
+        c.s260 = f260.d;
+        c.s260Len = f260.len;
+    }
+    return tablet::formatCarLine(c, out, cap);
+}
+
+// "#car2": raw frames for the tablet app (trip computer, climate control, sensors state from the BSI, button
+// LEDs, Stop and Start, rear window heating, stored speeds). A field is "-" when the frame never came or is
+// older than 3 s. The "#car" format is unchanged.
+static const uint32_t CAR2_FRESH_MS = 3000;
+static void car2Field(const RawFrame& r, uint32_t now, char* out, size_t cap) {
+    tablet::hexField(r.d, r.len, fresh(r, now, CAR2_FRESH_MS), out, cap);
+}
+
+static int formatCar2Line(char* out, size_t cap, uint32_t now) {
+    const CarState& c = decoder.car();
+    // In the order of tablet::CAR2_NAMES: t0 t1 t2 air p126 l227 e3E1 h2AD v1E8 v2A7 v267.
+    const RawFrame* frames[tablet::CAR2_FIELDS] = {&c.f221, &c.f2A1, &c.f261, &c.f350, &c.f126, &c.f227,
+                                                   &c.f3E1, &c.f2AD, &c.f1E8, &c.f2A7, &c.f267};
+    char vals[tablet::CAR2_FIELDS][20];
+    const char* v[tablet::CAR2_FIELDS];
+    for (size_t i = 0; i < tablet::CAR2_FIELDS; i++) {
+        car2Field(*frames[i], now, vals[i], sizeof(vals[i]));
+        v[i] = vals[i];
+    }
+    return tablet::formatCar2Line(v, out, cap);
+}
+
+static void printCarLine(uint32_t now) {
+    char line[200];
+    if (formatCarLine(line, sizeof(line), now) > 0) conUsbPrintf("%s", line);
+}
+
+// "car watch": the device itself sends a "#car" line after every change (checked every 50 ms) and every 2 s
+// as a sign of life, "#car2" every 1 s and "#key" for every key event. Turned on by the tablet app after
+// connecting; turned off by a restart. USB only, not in the panel log.
+static bool s_carWatch = false;
+static char s_carLast[200];
+static uint32_t s_carCheckMs = 0, s_carSentMs = 0;
+
+void cmdPollCarWatch(uint32_t now) {
+    if (!s_carWatch) return;
+    // Car keys: every event as its own line "#key code state" (XP key code before the swap for the radio,
+    // state 1 pressed, 2 held, 0 released). Events lost when the history overflows are skipped.
+    static uint32_t keyNext = decoder.keySeq();
+    while (keyNext < decoder.keySeq()) {
+        xp::KeyEvent e;
+        char k[16];
+        if (decoder.keyAt(keyNext, e) && tablet::formatKeyLine(e.code, e.state, k, sizeof(k)) > 0)
+            conUsbPrintf("%s", k);
+        keyNext++;
+    }
+    if (now - s_carCheckMs < 50) return;
+    s_carCheckMs = now;
+    // "#car2" every 1 s (slowly changing data: trip computer, climate control).
+    static uint32_t car2Ms = 0;
+    if (now - car2Ms >= 1000) {
+        car2Ms = now;
+        char l2[256];   // "#car2" line up to 241 characters
+        if (formatCar2Line(l2, sizeof(l2), now) > 0) conUsbPrintf("%s", l2);
+    }
+    char line[200];
+    if (formatCarLine(line, sizeof(line), now) <= 0) return;
+    if (strcmp(line, s_carLast) == 0 && now - s_carSentMs < 2000) return;
+    strcpy(s_carLast, line);
+    s_carSentMs = now;
+    conUsbPrintf("%s", line);
+}
+
 static void printRadio() {
     const RadioInfo& r = decoder.link().info();
     const xp::ParserStats& p = radioUartParserStats();
     RadioUartStats u = radioUartStats();
-    conPrintf("[radio] transmit=%s received frames=%lu acks=%lu bad checksum=%lu truncated=%lu garbage=%lu\n",
+    // "bad length" (LEN byte above the frame buffer) and "length mismatch" (the malformed C5 frame of the radio, which
+    // no longer counts as a bad checksum plus three garbage bytes) at the end of the line: tools reading the older
+    // fields keep working.
+    conPrintf("[radio] transmit=%s received frames=%lu acks=%lu bad checksum=%lu truncated=%lu garbage=%lu bad length=%lu "
+              "length mismatch=%lu\n",
               radioUartTxEnabled() ? "YES" : "no", (unsigned long)p.frames, (unsigned long)p.acks,
-              (unsigned long)p.badChecksum, (unsigned long)p.timeouts, (unsigned long)p.strayBytes);
+              (unsigned long)p.badChecksum, (unsigned long)p.timeouts, (unsigned long)p.strayBytes,
+              (unsigned long)p.badLength, (unsigned long)p.lengthMismatch);
     conPrintf("[radio] sent frames=%lu held back=%lu lost in queue=%lu lost keys=%lu\n",
               (unsigned long)u.framesSent, (unsigned long)u.framesSuppressed,
               (unsigned long)decoder.link().txDropped(), (unsigned long)decoder.keys().dropped());
@@ -188,6 +340,52 @@ static void printLang() {
 }
 
 // "lang" = show, "lang CODE" = store, "lang default" = forget (English).
+// "vcal": show; "vcal <volts>": the meter reading at the battery terminals, now; "vcal reset": forget.
+// The offset is the meter minus the mean of 16 readings of the rail (one reading is noisy). Measure with the
+// engine running or stopped and the same load as later; the diode drop changes a little with current.
+static void cmdVcal(const char* arg, bool carBusy) {
+#if HAS_VBAT_DIVIDER
+    const float rail = batteryVolts();
+    if (*arg == 0) {
+        const int16_t cal = settingsVcalMv();
+        if (cal == 0) conPrintf("[vcal] not calibrated; rail %.2fV. Set: vcal <meter volts at the battery>\n", rail);
+        else conPrintf("[vcal] offset %+dmV; rail %.2fV, shown %.2fV\n", cal, rail,
+                       vbatcal::apply(rail, cal, NET_VBAT_VALID_MIN_V));
+        return;
+    }
+    if (carBusy) {       // a flash write stops CAN reception for a moment
+        conPrintln("[vcal] skipped: the car needs the device (reverse / sensors), try again shortly");
+        return;
+    }
+    int16_t mv = 0;
+    if (strcmp(arg, "reset") != 0) {
+        float meter = 0;
+        if (!vbatcal::parseVolts(arg, meter)) {
+            conPrintln("[vcal] usage: vcal 14.70 (meter at the battery, 6-20 V) | vcal reset");
+            return;
+        }
+        float sum = 0;
+        for (int i = 0; i < 16; i++) sum += batteryVolts();
+        const float mean = sum / 16;
+        if (!vbatcal::offsetFrom(mean, meter, NET_VBAT_VALID_MIN_V, mv)) {
+            conPrintf("[vcal] refused: rail %.2fV, meter %.2fV; needs 12 V on the board and an offset of %d..%d mV\n",
+                      mean, meter, vbatcal::OFS_MIN_MV, vbatcal::OFS_MAX_MV);
+            return;
+        }
+    }
+    if (settingsSetVcalMv(mv) != SetResult::OK) {
+        conPrintln("[vcal] settings write failed, nothing changed");
+        return;
+    }
+    if (mv == 0) conPrintln("[vcal] calibration removed");
+    else conPrintf("[vcal] stored offset %+dmV\n", mv);
+#else
+    (void)arg;
+    (void)carBusy;
+    conPrintln("[vcal] this board has no supply divider");
+#endif
+}
+
 static void cmdLang(const char* arg, bool carBusy) {
     const char* list = netUiLangs();
     if (*arg == 0 || list[0] == 0) {
@@ -406,6 +604,13 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
     const bool fromUsb = src == cantx::Source::USB;
     // "wifi ..." commands first: "wifi sta AB#..." must not be taken for a frame.
     if (netConsoleCommand(line, fromUsb, now)) return;
+    // Firmware update over USB ("ota begin|data|end|abort|status", net/ota_usb.h): USB console only. The panel has
+    // its own update over Wi-Fi (System tab); /api/cmd refuses these lines before they reach the queue.
+    if (usbota::isOtaLine(line)) {
+        if (!fromUsb) conPrintln("[ota] USB console only; the panel updates over Wi-Fi in the System tab");
+        else otaUsbLine(line, now, decoder.carBusy(now), cmdSavesPending());
+        return;
+    }
     // Transmitting on CAN: cantx, cantx on|off|reset, vset on|off NN, set NN VV. A bare "vset" goes below.
     const cantx::Parsed txc = cantx::parse(line);
     if (txc.cmd != cantx::Cmd::NONE) {
@@ -436,6 +641,12 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
     const bool deferSave = fromUsb && decoder.carBusy(now);
     if (strcmp(line, "stat") == 0) {
         printStat(now);
+    } else if (strcmp(line, "car") == 0) {
+        printCarLine(now);
+    } else if (strcmp(line, "car watch") == 0) {
+        s_carWatch = true;
+        s_carLast[0] = 0;          // the first line right away
+        printCarLine(now);
     } else if (strcmp(line, "radio") == 0) {
         printRadio();
     } else if (strcmp(line, "ver") == 0) {
@@ -509,6 +720,44 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         printSettings();
     } else if (strncmp(line, "settings import ", 16) == 0) {
         cmdImport(line + 16, decoder.carBusy(now));
+    } else if (cantx::parseRestart(line) != cantx::RestartCmd::NONE) {
+        // Restart from the USB console (bench work; earlier only "esptool flash-id" did it). From the panel the
+        // System tab is used: it waits for the ignition off (/api/cmd refuses this line with "usb_only" before it
+        // gets here). Rule: cantx::restartAllowed (lib/core/can_tx_arm.h, host test can_tx_arm). The same safe state
+        // as the scheduled restart in main.cpp: transmitter closed, 12 V outputs off (the radio loses ACC),
+        // amplifier asleep, LED off.
+        const bool force = cantx::parseRestart(line) == cantx::RestartCmd::FORCE;
+        const cantx::RestartRefuse rr =
+            cantx::restartAllowed(src, force, decoder.carBusy(now), decoder.power().acc, cmdSavesPending());
+        if (rr == cantx::RestartRefuse::NOT_USB) {
+            conPrintln("[sys] restart: USB only; in the panel use the System tab (it waits for the ignition off)");
+        } else if (rr == cantx::RestartRefuse::CAR_BUSY) {
+            conPrintln("[sys] restart skipped: the car needs the device (reverse or sensors active)");
+        } else if (rr == cantx::RestartRefuse::ACC_ON) {
+            // Like the restart from the panel, which waits for ACC off: in decoder mode a restart takes ACC from the
+            // radio for a moment (screen dark, countdown to shutdown) and an arming saved with "cantx on" would
+            // become active while driving. "restart force" = on purpose.
+            conPrintln("[sys] restart refused: the radio has ACC (ignition on); switch the ignition off or type 'restart force'");
+        } else if (rr == cantx::RestartRefuse::SAVE_PENDING) {
+            conPrintln("[sys] restart skipped: a settings write to flash is still waiting, try again in a moment");
+        } else if (const char* why = netRestartBlocker()) {
+            conPrintf("[sys] restart refused: %s\n", why);
+        } else {
+            // Safe state first, then the message and the flush of the USB buffer, then the restart.
+            decoder.canTxForceClose();
+            outputsAllOff();
+            audioSetAmp(false);
+            statusLed(0, 0, 0);
+            conPrintln("[sys] restart now (12 V outputs off, the radio loses ACC)");
+            Serial.flush();
+            // flush() empties the driver buffer, but the last USB packet (the line end) may still wait in the
+            // controller FIFO for the host to poll it; without this pause the ROM boot text followed on the same
+            // line (bench 05.12.2026). The device restarts right after, so the pause blocks nothing.
+            delay(20);
+            ESP.restart();
+        }
+    } else if (strcmp(line, "vcal") == 0 || strncmp(line, "vcal ", 5) == 0) {
+        cmdVcal(line[4] == ' ' ? line + 5 : line + 4, decoder.carBusy(now));
     } else if (strcmp(line, "doorswap") == 0) {
         decoder.toggleDoorSwap(now);
         conPrintf("[car] door side swap=%u; until restart\n", decoder.doorSwap());
@@ -538,10 +787,10 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         // One line per group: a single line was longer than the console buffer (CON_PRINTF_MAX 256) and the
         // panel log line (200), so its end was cut. No line may start with "can0 " or "#" (format for tools).
         // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out.
-        conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map");
+        conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map | car | car watch");
         conPrintln("Commands, sound and keys: vol 0-100 | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset");
-        conPrintln("Commands, other: lang [CODE|default] | settings import JSON | cantx on|off | vset on|off NN"
-                   " | USB only: cantx reset, set NN VV");
+        conPrintln("Commands, other: lang [CODE|default] | settings import JSON | vcal [VOLTS|reset] | cantx on|off | vset on|off NN"
+                   " | USB only: cantx reset, set NN VV, restart [force], ota");
         conPrintf("Commands, debug: keys | rxlog | dump | doorswap | frame e.g. 0E1#B0F000FCFC1EC200%s\n",
                   fromUsb ? netConsoleHelp() : "");
     }
@@ -549,28 +798,68 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
 
 // USB lines may be longer than panel lines: "settings import " (16) + the longest export (backup::TEXT_MAX - 1)
 // must fit, so that the text printed by "settings" can be pasted back (review: it was cut at 127 characters).
-static const size_t USB_LINE_MAX = 16 + backup::TEXT_MAX;
+// With networking also the longest "ota data" line (usbota::LINE_CAP: 512 bytes of image as base64).
+static const size_t USB_LINE_SETTINGS = 16 + backup::TEXT_MAX;
+#if NET_ENABLED
+static const size_t USB_LINE_MAX = USB_LINE_SETTINGS > usbota::LINE_CAP ? USB_LINE_SETTINGS : usbota::LINE_CAP;
+#else
+static const size_t USB_LINE_MAX = USB_LINE_SETTINGS;
+#endif
 static_assert(USB_LINE_MAX >= CON_LINE_MAX, "a USB line must hold every panel line");
+static_assert(USB_RX_BUFFER >= 4 * USB_LINE_MAX, "the USB receive buffer must hold several longest lines");
 
 // Work per call (per main loop pass), like RX_BUDGET in src/radio_uart.cpp: a capture pasted or streamed into the
 // USB console must not hold the loop (CAN receive, radio UART, watchdog) until the whole burst is read. The rest
-// stays in the USB receive buffer for the next passes (the host is held back by USB flow control).
+// stays in the USB receive buffer for the next passes. There is no USB flow control (USB_RX_BUFFER in
+// console_cmds.h): what does not fit in the buffer is lost, so the hosts wait for an answer per line.
 static const int USB_RX_BUDGET = 256;     // bytes per call
 static const int USB_LINES_MAX = 2;       // complete lines handled per call
+
+// Start of the current USB line, kept apart from the assembler: an overlong "api <id> ..." request still gets
+// its "#api <id> 413" answer (the assembler drops an overlong line whole).
+static const size_t USB_LINE_HEAD = 16;     // "api " + up to 6 digits + space fit
+
+static bool s_usbLineSeen = false;
+static uint32_t s_usbLineMs = 0;
+
+bool cmdUsbLastLine(uint32_t& lastMs) {
+    lastMs = s_usbLineMs;
+    return s_usbLineSeen;
+}
 
 void cmdPollUsb(uint32_t now) {
     static char buf[USB_LINE_MAX];
     static LineAssembler line(buf, sizeof(buf));    // lib/core/line_assembler.h: an overlong line is dropped whole
+    static char head[USB_LINE_HEAD];
+    static size_t headLen = 0;
     int budget = USB_RX_BUDGET;
     int lines = 0;
     while (budget-- > 0 && Serial.available() > 0) {
         const int c = Serial.read();
         if (c < 0) break;
+        const bool eol = c == '\r' || c == '\n';
+        if (!eol && headLen + 1 < sizeof(head)) head[headLen++] = (char)c;
+        head[headLen] = 0;
+        if (eol) headLen = 0;
         const LineAssembler::Result r = line.feed((char)c);
+        if (r == LineAssembler::LINE || r == LineAssembler::TOO_LONG) {
+            s_usbLineSeen = true;          // the app (or a terminal) talks to the device: status LED
+            s_usbLineMs = now;
+        }
         if (r == LineAssembler::TOO_LONG) {
-            conPrintf("[con] line longer than %u characters: ignored\n", (unsigned)(USB_LINE_MAX - 1));
+            // "api ..." = a panel request over the cable (tablet, api_usb.h): answered with 413 and its number.
+            if (strncmp(head, "api ", 4) == 0) apiUsbRequest(head, true);
+            else if (usbota::isOtaLine(head)) otaUsbTooLong();      // "#ota retry data <next>" or "#ota err ..."
+            else conPrintf("[con] line longer than %u characters: ignored\n", (unsigned)(USB_LINE_MAX - 1));
+        } else if (r == LineAssembler::LINE && strncmp(line.buffer(), "api ", 4) == 0) {
+            // Same limit as a panel console line (CON_LINE_MAX, as in 1.0.0): longer = 413 too_large.
+            apiUsbRequest(line.buffer(), strlen(line.buffer()) > CON_LINE_MAX - 1);
+            if (++lines >= USB_LINES_MAX) return;
         } else if (r == LineAssembler::LINE) {
+            const bool ota = usbota::isOtaLine(line.buffer());
             cmdHandleLine(line.buffer(), now, cantx::Source::USB);
+            // An "ota data" line may have written a 4096-byte flash block: the next line on a later pass.
+            if (ota) return;
             // A line (e.g. "set NN VV") may have opened the transmitter window. The next lines of the same
             // burst could write flash (lang, vol, map, settings import): a flash write stops both cores and
             // the window timer. Leave them in the USB buffer for a later loop pass, when the window is closed.

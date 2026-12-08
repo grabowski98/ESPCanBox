@@ -84,12 +84,46 @@ inline bool sleepBusActivity(const DriverInit& d, bool busAlive, bool rxPinLow) 
     return busAlive || (!d.can && rxPinLow);
 }
 
+// Deep sleep only with 12 V present. Powered from USB alone (bench, or a tablet as the USB host) sleeping makes no
+// sense: the board vanishes from USB, and with no car bus nothing (ext0 on CAN RX) would wake it again. A PC keeps
+// the device awake through HWCDC::isPlugged() (USB start-of-frame packets), but an Android tablet as the host may
+// send no SOF until an app opens the port, or suspend an unused device (bench 05.12.2026: the board was not seen
+// by the tablet; cause not verified). So the supply measurement decides: below validMinV (no 12 V, divider noise
+// 0..1.5 V on USB power) = no sleep. In the car (+12 V permanent, 11-14.8 V) nothing changes. A board without
+// the divider cannot tell, so it sleeps as before (haveDivider = false).
+// Read once, only when the sleep timer has run out (src/sleep_ctrl.cpp), not on every pass.
+inline bool sleepPowerAllows(bool haveDivider, float supplyV, float validMinV) {
+    return !haveDivider || supplyV >= validMinV;
+}
+
 // Amplifier (pin SD): may be woken only when every driver is up.
 inline bool ampAllowed(const DriverInit& d) { return d.allOk(); }
 
-// Status LED: 0 off (silence on the bus), 1 green (frames), 2 yellow (sound), 3 red (a driver failed at
-// startup, or the CAN controller is not running). Red has priority over everything else.
-inline uint8_t statusLedState(const DriverInit& d, bool canRunning, bool sound, bool busAlive) {
-    if (!d.allOk() || !canRunning) return 3;
-    return sound ? 2 : (busAlive ? 1 : 0);
+// Status LED. Priority from the top: red (a driver failed at startup, or the CAN controller is not running),
+// yellow (sound), then bus frames and the app link:
+//   frames + app = green, frames without the app = blue, app without frames = dim green, neither = off.
+// (Variant "C" chosen 05.12.2026; before 2.0.1 green meant frames alone.) src/main.cpp maps the values to colours.
+enum : uint8_t { LED_OFF = 0, LED_GREEN = 1, LED_YELLOW = 2, LED_RED = 3, LED_BLUE = 4, LED_DIM_GREEN = 5 };
+inline uint8_t statusLedState(const DriverInit& d, bool canRunning, bool sound, bool busAlive, bool appLink) {
+    if (!d.allOk() || !canRunning) return LED_RED;
+    if (sound) return LED_YELLOW;
+    if (busAlive) return appLink ? LED_GREEN : LED_BLUE;
+    return appLink ? LED_DIM_GREEN : LED_OFF;
+}
+
+// Colour actually sent to the LED: 'swapRG' = the LED takes red and green swapped compared to the WS2812B
+// (GRB) order of the Arduino core (board header BOARD_STATUS_LED_SWAP_RG). src/outputs.cpp statusLed().
+struct LedRgb { uint8_t r, g, b; };
+inline LedRgb ledWireColour(uint8_t r, uint8_t g, uint8_t b, bool swapRG) {
+    return swapRG ? LedRgb{g, r, b} : LedRgb{r, g, b};
+}
+
+// App link for the LED: a line from the app over USB (it sends "car watch" every 2 s, also "api ...") or a panel
+// request with the password over Wi-Fi within the last 'windowMs'. 'lastMs' may be newer than 'nowMs' (written by
+// another task or later in the same pass): a negative age counts as 0.
+const uint32_t APP_LINK_MS = 5000;
+inline bool appLinkRecent(bool seen, uint32_t lastMs, uint32_t nowMs, uint32_t windowMs = APP_LINK_MS) {
+    if (!seen) return false;
+    const int32_t age = (int32_t)(nowMs - lastMs);
+    return age < 0 || (uint32_t)age < windowMs;
 }

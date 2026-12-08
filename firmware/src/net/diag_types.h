@@ -99,8 +99,9 @@ struct StatusSnapshot {
     bool lights = false;             // PowerOutputs::illumination: lights on (frame 036) with ignition on
     uint8_t doors = 0;               // decoder.doorState().open, vehicle::DOOR_*: 0x40 driver, 0x80 passenger, 0x10 rear left,
                                      // 0x20 rear right, 0x08 boot (layout of byte 4 of frame 1A1)
-    float batteryV = 0.0f;           // batteryVolts(): voltage of the rail AFTER diode D1 (approx. 0.8 V below the battery);
+    float batteryV = 0.0f;           // batteryVolts(): voltage at the board's measuring point (proto_v1: behind diode D1, approx. 0.8 V below the battery; v2: at the input);
                                      // 0 when the board has no divider or there is no 12 V. Measure once per snapshot.
+    int16_t vbatCalMv = 0;           // supply calibration "vcal" in mV (settingsVcalMv), 0 = none; JSON: vbatCal
     bool haveOutsideTemp = false;    // true when frame 0F6 (at least 7 bytes) arrived no more than 1 s ago
     float outsideTempC = 0.0f;       // byte 7 of frame 0F6 (data[6]) / 2 - 40, step 0.5 degree
 

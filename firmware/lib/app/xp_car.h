@@ -41,7 +41,8 @@ bool buildTrip(const CanFrame& f, Frame& out);
 bool buildOutsideTemp(const CanFrame& f, Frame& out);
 
 // Car economy mode: frame 44. Source: byte 3 of frame 036, bit 7
-// (measurement: 80 with ignition only -> the box sends 44 01; after engine start 44 00).
+// (measurement: 80 -> the box sends 44 01; after engine start 44 00). The bit is the economy mode of the BSI, not
+// "ignition on, engine off": on 20.11.2026 it stayed 0 for 104 s of ignition on with the engine off after a stop.
 // After "01" the radio counts down 6 s and enters power-saving mode.
 bool buildEcoMode(const CanFrame& f, Frame& out);
 

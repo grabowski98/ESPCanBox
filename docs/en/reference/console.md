@@ -27,9 +27,10 @@ that program and try again. If no port is found at all, list the ports with
 `uvx platformio device list` and check the cable.
 
 The device accepts `\r`, `\n` or both at the end of a line. A command line on USB can be at most
-191 characters long (room for `settings import` with the longest backup). A longer line is ignored
-whole, never run cut off: `[con] line longer than 191 characters: ignored`. A line from the panel
-can be at most 127 characters.
+191 characters long (room for `settings import` with the longest backup); in the images with the
+network panel 719 characters (room for an [`ota data`](#firmware-update-over-usb-ota) line). A longer
+line is ignored whole, never run cut off: `[con] line longer than 191 characters: ignored` (719 with
+the panel). A line from the panel can be at most 127 characters.
 
 > [!NOTE]
 > **No computer, no waiting**
@@ -44,7 +45,7 @@ transmission):
 
 ```text
 # <project name>. CAN 125 kbit/s LISTEN ONLY. Mode: alongside the box (sends nothing).
-# profile: car=psa_aee2010 radio=xp
+# profile: car=psa_aee2010 radio=xp board=proto_v1
 # version: <product> 2.0.0, built Nov 18 2026 01:33:28, network=yes, volume=40%
 # can=ok audio=ok radio=ok
 # start: power on
@@ -65,6 +66,10 @@ transmission):
   `# stored key swap table is invalid: the fixed entries apply`,
   `# CAN transmit arming stored by another program: cleared`.
 
+When the USB host comes back after being away for at least 1 s (a laptop waking up, a cable plugged in
+while the board runs from the car), the device prints `# USB host back. version: ...` and
+`# profile: ...; commands: help` on USB, because the start lines were lost while nobody read the port.
+
 The `<project name>` and `<product>` parts come from `project.json` and change when the project
 gets its final name.
 
@@ -78,7 +83,7 @@ The command names are English. Some old command names still work as aliases, see
 | Command | What it does |
 |---|---|
 | `stat` | Mode, driver state, CAN counters, ignition, ACC, reverse, lights, the last parking sensor frame and the CAN transmit gate. Details below. |
-| `radio` | What came from the radio over UART: frame counters, errors, the last volume, time and source. |
+| `radio` | What came from the radio over UART: frame counters, errors (at the end of the first line: `bad length` = a length byte above the frame buffer, `length mismatch` = the malformed `C5` frame some radios send, counted apart so that `bad checksum` and `garbage` show only real line problems), the last volume, time and source. |
 | `ver` | Product, version, mode and build time, for example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`. |
 | `help` | The list of commands in four lines (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Any unknown command prints `Unknown command: "..."` and the same list. |
 
@@ -86,7 +91,7 @@ The command names are English. Some old command names still work as aliases, see
 
 ```text
 [stat] mode=alongside the box can=ok audio=ok radio=ok
-[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode)
+[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode) min=10.12V
 [stat] ignition=1 (0x8E) acc=1 reverse=0 lights=1
 [park] rear=5 front=4 sound=1 front interval=0x18 zones rear 777 front 537
 [stat] can-tx=none sent=0 acked=0 failed=0 refused=0
@@ -98,17 +103,22 @@ The command names are English. Some old command names still work as aliases, see
 - `supply` exists only on a board with a voltage divider. It is measured **behind** the input
   diode, so it reads about 0.8 V (0.7-0.9 V) less than the battery (the diode drop is not measured exactly).
   Below 6 V the line says `supply=no 12V (x.xxV)`: you are powering the board from USB only.
+  `min` = the lowest supply since the start (mean of 200 ms, sampled every 50 ms), e.g. the dip while
+  cranking the engine; missing until the board has seen 12 V.
 - `ignition` shows the raw byte in brackets. On the reference car `0x80` = off, `0x88` = on,
   `0x8E` = engine running (measured: CAN recordings in `firmware/test_data/captures/`).
 - In a program without transmission the `can-tx` line is always `can-tx=none` with zeros.
-- The last line, `[diag] wakes=3 park-flips-asleep=0 1A9 press=0 release=0`, is a small record kept
+- The last line, `[diag] wakes=3 park-flips-asleep=0 1A9 press=0 release=0 compared=1`, is a small record kept
   in RTC memory: it survives deep sleep, so it shows what happened
   overnight without anyone at the console, and it starts from zero after a power loss. `wakes` =
   wake-ups from deep sleep, `park-flips-asleep` = wake-ups after which the parking sensors state
   (frame `126`) differed from the state before sleep, `1A9 press` / `release` = button frames handed
   to the CAN controller (only in a build with `-DCAN_TX_EXPERIMENTAL=1`). When such a difference is
   found after a wake-up, the console prints once
-  `[park] sensors state changed while asleep: was ON, now OFF` (or the reverse).
+  `[park] sensors state changed while asleep: was ON, now OFF` (or the reverse). `compared` says whether
+  that check after the last wake-up already ran: `-` = this start was not a wake-up, `0` = not yet
+  (it needs the ignition on for 3.5 s and two equal `126` frames, so `park-flips-asleep=0` means
+  nothing yet), `1` = done.
 
 `radio` prints, among others, `[radio] dropped without ACC=N no slot for a state frame=N too long to frame=N`.
 The first counter grows in normal use (buttons and sensors while the radio is off). The second and
@@ -141,6 +151,10 @@ beside-the-box mode the device sends nothing to the radio, and the reply ends wi
 | `map FROM TO` | Adds a remapping, both codes in hex: `map 9B 1F`. `map 9B 9B` removes it. Stored in flash. At most 16 entries (`[key] swap table full`). A malformed entry (`map 9B 1FF`) is refused and stores nothing. Empty table: `[key] swap table empty`. |
 | `map reset` | Back to the default remappings of the car profile (none in `generic`). Stored in flash. |
 | `rxlog` | Switches the printing of frames from the radio on or off (`[radio_rx] ...`). |
+| `restart` | USB only. Restarts the device at once: transmitter closed, 12 V outputs off (the radio loses ACC), amplifier asleep. Refused while the car needs the device (reverse or active sensors), while the radio has ACC (`restart force` overrides only this one), while a settings write is waiting, and while new firmware awaits confirmation or an upload or rollback runs. Not from the panel console or the `api` line (`/api/cmd` answers `usb_only`): from the panel use the System tab, which waits for the ignition off. |
+| `vcal` | Supply voltage calibration: shows the offset, the measured rail and the shown value. Only on a board with a supply divider. |
+| `vcal VOLTS` | Calibrates: type the voltage measured with a meter at the battery terminals **now**, for example `vcal 14.70`. The device stores meter minus its own measurement (mean of 16 readings), -500..2000 mV; needs 12 V on the board. From then on `stat`, `#car` and the panel show the battery voltage (`supply=14.70V (calibrated, rail 13.90V)`). The diode drop changes a little with current, so a fixed offset is an approximation. Not part of the settings backup (it belongs to this board's diode); the Wi-Fi power policy keeps using the uncalibrated rail. Refused while the car needs the device (flash write). |
+| `vcal reset` | Removes the calibration. |
 | `doorswap` | Swaps left and right doors in the frame for the radio, until the next restart. |
 
 The codes and what they do on the reference radio are listed in
@@ -259,12 +273,107 @@ separates the network name from its password.
 During a firmware upload, `wifi off`, `wifi pass`, `wifi sta` and `wifi newpass` save the setting,
 but Wi-Fi stays as it is until the upload ends.
 
+## Firmware update over USB (`ota`)
+
+USB only, and only in the images with the network panel (`*_wifi` environments); without it every
+`ota` line is answered `#ota err unsupported`. This is the same update as `POST /api/ota` in the
+[Panel API](panel-api.md#6-firmware-update), carried in console lines: for a tool or app that reaches
+the device only through the USB cable (for example the tablet app that forwards the remote panel).
+The panel console (`/api/cmd`, also the `api` line) refuses `ota` lines (`usb_only`).
+
+The file is the same as over Wi-Fi: `.pio/build/<environment>/firmware.bin`, not the merged image.
+
+### Lines and replies
+
+| Line from the host | Reply | Meaning |
+|---|---|---|
+| `ota begin SIZE SHA256` | `#ota ok begin 512` | session open; the number is the largest chunk in bytes per `ota data` line. `SIZE` in bytes (decimal), `SHA256` = 64 hex digits of the whole file |
+| `ota data OFFSET BASE64` | `#ota ok NEXT` | chunk accepted, `NEXT` = offset of the next chunk. 1..512 bytes, standard base64 with `=` padding |
+| `ota end` | `#ota ok end SIZE VERSION` | file complete and checked, the device starts from the new program at the next restart |
+| `ota abort` | `#ota ok abort` | session closed, nothing switched (also when no session runs) |
+| `ota status` | `#ota status STATE NEXT SIZE LAST` | `STATE` = `idle`, `receiving` or `restart` (accepted, restart pending); `LAST` = `none`, `ok` or the reason of the last failure |
+
+Besides these, two kinds of reply:
+
+- `#ota retry offset NEXT` and `#ota retry data NEXT`: the line was not accepted, **the session
+  goes on**. Send again from `NEXT`. `offset`: the line did not start at `NEXT` (a lost line), or
+  `ota end` came before all bytes. `data`: the line could not be read (bad base64, more than 512
+  bytes, no data, line longer than the USB buffer).
+- `#ota err REASON`: after `ota data` or `ota end` **the session has ended** and the partly written
+  slot is dropped; start again with `ota begin`. After `ota begin` it means no session was started
+  (a session that already runs stays as it was).
+
+| Reason | When |
+|---|---|
+| `usage` | malformed line |
+| `unsupported` | image without the network panel: no update over USB |
+| `busy` | another upload (USB or Wi-Fi), a rollback or a restart holds the update; or a USB session already runs (send `ota abort` first) |
+| `restart_pending` | a restart is already scheduled (also after a successful `ota end`) |
+| `ota_pending` | the running program was just updated and awaits confirmation (about 20 s after its start) |
+| `not_ready` | the network module did not start at this boot (the restart and confirmation need it) |
+| `car_busy` | reverse gear or active parking sensors, at the start or at any moment of the session |
+| `saves_pending` | a settings write to flash is still waiting (try again in a moment) |
+| `bad_image` | smaller than 64 KB, not an ESP32-S3 application image, or refused by the final image check |
+| `too_large` | larger than the free firmware slot |
+| `size` | more bytes than announced in `ota begin` |
+| `sha256` | the SHA-256 of the received bytes differs from `ota begin` |
+| `wrong_product` | no device marker in the file, or the marker of another product |
+| `no_net` | the image has no network panel (after it no update without a cable would be possible) |
+| `mode_change` | other operating mode (`listen` / `decoder`) or other CAN transmit capability than the running program |
+| `flash` | flash error |
+| `timeout` | 30 s without any `ota` line |
+| `idle` | `ota data` or `ota end` without a session |
+
+Over Wi-Fi a mode change and an image without the panel can be allowed with a separate consent
+(`mode=1`, `force=1`). Over USB they cannot: use the panel on the device network, or flash with a
+cable and esptool.
+
+### Rules for the sending program
+
+1. Wait for the device to answer `ver` (a line starting with `[ver]`). Ignore every line that does
+   not start with `#ota`: the device keeps printing its normal lines (`[ota] firmware upload:
+   start; ...`, `#car`, frames after `dump`).
+2. Send `ota begin SIZE SHA256` and wait for `#ota ok begin N`. Use chunks of at most `N` bytes.
+3. Send `ota data OFFSET BASE64` lines from offset 0, each one after the reply to the previous one.
+   On `#ota ok NEXT` go on from `NEXT`. On `#ota retry ... NEXT` go on from `NEXT`. No reply within
+   2 s: send the same line again (the device answers a repeated line with `#ota ok NEXT` without
+   writing it twice). After 5 repeats without a reply: send `ota status`; when it does not answer
+   either, stop.
+4. After the last chunk send `ota end`. The device checks the size, the SHA-256 and the marker,
+   then the whole image (duration not measured: wait up to 10 s for the reply). A lost
+   reply: send `ota end` again, the device repeats `#ota ok end ...`.
+5. On `#ota err REASON` stop and show the reason. Repeat the whole upload only for `timeout`,
+   `car_busy` (when the car is parked again) and `busy` / `saves_pending` (after a few seconds).
+6. Leave the line idle for no more than 30 s during a session (`ota status` keeps it alive).
+7. After `#ota ok end` the device restarts by itself when the ignition is off and the car does not
+   need it (the same rule as after an update over Wi-Fi; with the ignition on it waits). The USB
+   port disappears for a few seconds. After the restart the new program awaits confirmation:
+   `ver` shows the new version, and after about 20 s of normal running the program confirms
+   itself. If it does not (crash, no network for 60 s), the device goes back to the previous program
+   by itself. The panel shows this as `otaState` in `/api/status` and `GET /api/ota/status`; over
+   the cable read `api <id> GET /api/ota/status` until `state` is `valid`. A reset during the wait
+   also sends it back: open the port again without DTR/RTS (pyserial: set `dtr` and `rts` to
+   `False` before `open()`), otherwise opening it can reset the board.
+
+Time: each flash block of 4096 bytes is written after every eighth 512-byte line; a 1.5 MB file
+needs about 3000 lines. The device handles one `ota` line per loop pass (about 1 ms); the speed
+depends on the round trip of the sending program (not measured).
+
+### What the device does meanwhile
+
+The same as during an update over Wi-Fi: from `ota begin` until the session ends the CAN transmit
+gate is closed, lost `0F6` frames do not switch off ignition, ACC or reverse, and the device does not
+fall asleep. A flash write stops CAN reception for a few milliseconds; the device prints the CAN
+counters at the start and the end (`[ota] firmware upload: start; ...` / `end; ...`). An update over
+Wi-Fi and one over USB never run at the same time. Before the switch the stored CAN transmit arming
+is cleared, as over Wi-Fi.
+
 ## Where a command may come from
 
 | Source | Allowed |
 |---|---|
-| USB console | everything |
-| web panel, phone on the **device network** | everything except `wifi ...`, `cantx reset` and `set NN VV` |
+| USB console | everything (`ota ...` only here) |
+| web panel, phone on the **device network** | everything except `wifi ...`, `ota ...`, `cantx reset` and `set NN VV` |
 | web panel through the **home network** | nothing: every command from the panel console (also `stat`) is refused with `ap_only` until you type `wifi lan on` on USB; then everything as on the device network except `cantx on/off` and `vset on/off NN` |
 
 While reverse gear is engaged or the parking sensors are active:
@@ -300,6 +409,7 @@ This part is for people who write tools that read the console. The format is fix
 |---|---|---|
 | CAN frame | `(734.501) can0 0E1#B0F000FCFC1EC200` | a raw frame, only after the `dump` command. Time in seconds since the device started, ID in three hex digits, data in hex |
 | comment | `# version: ...` | starts with `#`. Start messages, notes, errors of the ESP-IDF libraries (`# idf: ...`) |
+| reply for a program | `#ota ok 4096` | starts with `#` and a word without a space: `#ota` (see [Firmware update over USB](#firmware-update-over-usb-ota)), `#api`, `#car`, `#car2`, `#key` (tablet app). A tool that only wants comments can treat them as comments |
 | tagged line | `[stat] rx=160131 lost=0 ...` | starts with a tag in square brackets that says which part of the program speaks |
 
 The tags you can meet: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[car]`, `[key]`, `[audio]`,
@@ -310,7 +420,8 @@ The recording format of the `dump` command (`(s.mmm) can0 ID#DATA`) is the same 
 recordings in `firmware/test_data/captures/` and in the file the panel downloads.
 
 Every command and every line on this page is checked against `firmware/src/console_cmds.cpp`,
-`firmware/src/net/net.cpp` and `firmware/lib/core/can_tx_arm.cpp`. If this page and the code
+`firmware/src/net/net.cpp`, `firmware/lib/core/can_tx_arm.cpp` and (for `ota`) `firmware/lib/core/usb_ota.cpp`
+(test `firmware/test_host/usb_ota.cpp`). If this page and the code
 disagree, the code is right: please open an issue.
 
 ## See also

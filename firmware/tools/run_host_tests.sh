@@ -209,6 +209,17 @@ run_file net_util "$FIXTURES/fw_ident_060.bin"
 finish net_util
 # settings_backup: panel language codes stored in the device and the settings export / import text.
 test_one settings_backup "ui_lang.cpp settings_backup.cpp json_writer.cpp"
+# Tablet app over USB: the "api" command line and "#api" responses, the "#car" / "#car2" / "#key" lines.
+test_one api_line "api_line.cpp"
+test_one tablet_lines "tablet_lines.cpp"
+# "stat" lowest supply voltage and the USB host return (repeat of the start banner): header-only classes.
+test_one supply_usb ""
+# Supply voltage calibration "vcal": offset, shown voltage, console argument (header only).
+test_one vbat_cal ""
+# Firmware update over the USB console ("ota" lines, SHA-256, session state machine) with a fake flash.
+test_one usb_ota "usb_ota.cpp fw_sha256.cpp fw_ident.cpp web_auth.cpp api_line.cpp"
+# Going back to the previous program: decision rules (Wi-Fi and USB) and the slot scan in steps.
+test_one ota_rollback "ota_rollback.cpp fw_ident.cpp"
 
 # Basic tests: car state from CAN frames and XP protocol frames.
 # car_state compares CarModel with the existing encoders (0F6, doors) on two captures, frame by frame.
@@ -494,6 +505,13 @@ if [ $REC -eq 1 ]; then
     echo "References recorded in $EXP/"
     exit 0
 fi
+# --- web panel: page-independent logic of web/app.js (needs Node; skipped with a note when it is missing) ---
+if command -v node >/dev/null 2>&1; then
+    node tools/test_panel_logic.js || exit 1
+else
+    echo "SKIP   panel_logic (node is not installed)"
+fi
+
 if [ -e "$OUT/.warned" ]; then
     echo "FAIL   compiler warnings (listed above as WARN)"
     exit 1

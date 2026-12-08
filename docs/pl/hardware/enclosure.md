@@ -1,5 +1,7 @@
 # Obudowa
 
+> **Płytka v2:** obudowa nowej płytki 4-warstwowej jest w `hardware/board-v2/enclosure/` (opis w README, po angielsku). Ta strona opisuje obudowę prototypu.
+
 > [!NOTE]
 > **Tłumaczenie maszynowe, wymaga sprawdzenia**
 >

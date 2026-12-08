@@ -45,6 +45,9 @@ public:
     void notePress() { r_->presses++; }
     void noteRelease() { r_->releases++; }
     const ParkDiagRecord& record() const { return *r_; }
+    // For "[diag] ... compared=": '-' this start is not a wake-up (nothing to compare), '0' wake-up, comparison
+    // still waiting (no settled ignition or no two equal 126 yet: park-flips-asleep=0 means nothing yet), '1' done.
+    char comparedMark() const { return !woke_ ? '-' : (compared_ ? '1' : '0'); }
 
 private:
     ParkDiagRecord own_ = {};

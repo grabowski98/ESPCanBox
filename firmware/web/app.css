@@ -1,33 +1,35 @@
 /* Device panel. Dark by default (in the car at night), light according to the system setting.
    No external fonts: the system font stack. Numbers with fixed-width digits, so that
    refreshing the data does not shift the layout. */
+/* Brand colours as in the ESPCanBox Android app (Ui.kt, object Brand): the display-backlight green
+   #B2C246 as the accent, graphite background and cards, warm white text. */
 :root {
-  --bg: #0f1216;
-  --card: #171b21;
-  --card2: #1e232b;
-  --line: #2a313b;
-  --hair: #232931;
-  --text: #e6e9ee;
-  --muted: #8d96a3;
-  --accent: #3d9bff;
-  --accent-text: #06121f;
-  --ok: #34c77b;
-  --warn: #f0b429;
-  --bad: #ff5d5d;
-  --z0: #ff4d4d;
+  --bg: #0e0f10;
+  --card: #151617;
+  --card2: #1c1e20;
+  --line: #2c2f33;
+  --hair: #222427;
+  --text: #f4f3ee;
+  --muted: #9a9c96;
+  --accent: #b2c246;
+  --accent-text: #283020;
+  --ok: #b2c246;
+  --warn: #fdd835;
+  --bad: #e53935;
+  --z0: #e53935;
   --z1: #ff8a3d;
-  --z3: #f0c330;
-  --z5: #46c97c;
-  --z7: #2c333d;
-  --car: #262c35;
-  --glass: #3a4654;
+  --z3: #fdd835;
+  --z5: #46c97c;   /* "far" zone: a different green from the accent */
+  --z7: #2c2f33;
+  --car: #26282b;
+  --glass: #45494e;
   --radius: 12px;
   --page: 1320px;
-  --g-car: #3d9bff;
-  --g-park: #f0b429;
+  --g-car: #b2c246;
+  --g-park: #fdd835;
   --g-radio: #b48cff;
-  --g-can: #34c77b;
-  --g-sys: #9aa5b4;
+  --g-can: #46c97c;
+  --g-sys: #9a9c96;
   --g-net: #3fc8c0;
   --g-fw: #ff8a3d;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Roboto Mono", monospace;
@@ -35,26 +37,26 @@
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #f2f4f7;
+    --bg: #f3f2ed;
     --card: #ffffff;
-    --card2: #f5f7fa;
-    --line: #d3d9e0;
-    --hair: #e4e8ed;
-    --text: #17202b;
-    --muted: #5d6875;
-    --accent: #0b6fd8;
+    --card2: #f7f6f2;
+    --line: #dddcd5;
+    --hair: #e8e7e1;
+    --text: #1b1c1a;
+    --muted: #5f615b;
+    --accent: #5f6d12;   /* darker accent: contrast on a light background */
     --accent-text: #ffffff;
-    --ok: #138a4c;
+    --ok: #5f6d12;
     --warn: #a86b00;
-    --bad: #d42a2a;
-    --z7: #e3e7ec;
-    --car: #d7dce3;
-    --glass: #aab6c4;
-    --g-car: #0b6fd8;
+    --bad: #c62828;
+    --z7: #e4e3dd;
+    --car: #d9d8d1;
+    --glass: #a9aba4;
+    --g-car: #5f6d12;
     --g-park: #a86b00;
     --g-radio: #7446d6;
     --g-can: #138a4c;
-    --g-sys: #5d6875;
+    --g-sys: #5f615b;
     --g-net: #0c8a84;
     --g-fw: #c25a0c;
     color-scheme: light;
@@ -110,11 +112,12 @@ h2 > span:not(.tag):not(.dot) { color: var(--text); }
 .dot.idle { background: var(--warn); }
 .dot.bad { background: var(--bad); }
 /* Status bar: four tiles (label above, state word below) filled from /api/status. On a narrow screen
-   they take a row of their own under the brand; from 900 px they sit in the header row. Colours:
+   they take a row of their own under the brand; from 900 px they sit under the tab bar. Colours:
    ok green, idle amber, bad red (filled), on blue (filled: transmission armed), no class = neutral.
    .stale: no state snapshot for 3 s, every tile is grey (app.js markStale). */
-.sbar { display: flex; gap: 6px; flex: 1 1 100%; order: 3; min-width: 0; }
-body:has(#app[hidden]) .sbar { display: none; }
+.sbar-row { max-width: var(--page); margin: 0 auto; padding: 0 12px 8px; }
+.sbar { display: flex; gap: 6px; min-width: 0; }
+body:has(#app[hidden]) .sbar-row { display: none; }
 .tile {
   flex: 1 1 0; min-width: 0; min-height: 44px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--card2); color: var(--text); font: inherit; cursor: pointer; text-align: center;
@@ -160,7 +163,7 @@ main, .login { max-width: var(--page); margin: 0 auto; padding: 12px; }
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
   margin-bottom: 12px; min-width: 0; display: flex; flex-direction: column;
   /* a tile of the status bar scrolls its card to just under the sticky header and tab bar */
-  scroll-margin-top: calc(var(--top-h, 49px) + 58px);
+  scroll-margin-top: calc(var(--top-h, 49px) + 8px);
 }
 .card > :last-child { margin-bottom: 0; }
 .card > .toolbar:last-child, .card > .toolbar.push { margin-top: auto; padding-top: 12px; }
@@ -280,8 +283,10 @@ table.can .data { font-family: var(--mono); }
 .mono-view.tall { height: calc(100vh - 430px); min-height: 260px; }
 .constat { margin: 0 0 10px; color: var(--muted); overflow-wrap: anywhere; }
 .toolbar + .mono-view { margin-top: 12px; }
-/* beside the frame table the live view takes the height of its card */
-.g2 .mono-view { flex: 1 1 360px; height: auto; min-height: 360px; }
+/* beside the frame table the live view takes the height of its card, but never more than the window
+   under the header and the toolbar card: with 70 IDs in the table the newest rows would otherwise sit
+   far below the screen */
+.g2 .mono-view { flex: 1 1 360px; height: auto; min-height: 360px; max-height: calc(100vh - 320px); }
 .trow, .logline { white-space: pre-wrap; overflow-wrap: anywhere; }
 .trow span, .logline span { margin-right: 10px; }
 .trow .id { font-weight: 600; }
@@ -342,20 +347,26 @@ table.can .data { font-family: var(--mono); }
 body:has(#app[hidden]) .tabbar { display: none; }
 @media (min-width: 900px) {
   body { padding-bottom: 24px; }
-  /* the header is exactly 49 px high (48 + border): the tab bar sticks right under it without a gap */
-  .top-in { min-height: 48px; }
-  /* header row: brand, tiles, badges; app.js keeps --top-h equal to the real header height */
-  .top-in { padding: 6px 12px; flex-wrap: nowrap; }
-  .sbar { flex: 1 1 auto; order: 0; max-width: 640px; }
+  /* the sticky header holds two rows: brand, tab bar (controls) and badges; under them the status tiles
+     (information); app.js keeps --top-h equal to the real header height */
+  .top-in { min-height: 48px; padding: 0 12px; flex-wrap: nowrap; }
+  .sbar-row { padding: 6px 12px; }
+  .sbar { max-width: 640px; margin: 0 auto; }
   .tile { min-height: 36px; padding: 0 8px; }
-  .tabbar { position: sticky; top: var(--top-h, 49px); bottom: auto; border-top: 0; border-bottom: 1px solid var(--line); }
+  .tabbar { position: static; flex: 1 1 auto; min-width: 0; border: 0; padding-bottom: 0; background: none; }
+  .sbar-row { border-top: 1px solid var(--line); }
+  .badges { flex: none; }
   .tabs-in { justify-content: center; }
   .tabbar button { flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 0 22px; min-height: 46px; font-size: 14px; border-top: 0; border-bottom: 3px solid transparent; }
   .tabbar button.on { border-bottom-color: var(--accent); }
   body { display: flex; flex-direction: column; }
-  .tabbar { order: 1; }
   #banner { order: 2; }
   .login, main { order: 3; width: 100%; }
+}
+
+/* 900-1199 px: brand, five tabs and badges share one row; narrower tab padding keeps the badges on screen */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .tabbar button { padding: 0 10px; gap: 6px; }
 }
 
 /* question dialog and message */

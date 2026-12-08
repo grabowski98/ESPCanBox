@@ -44,12 +44,12 @@ The car side of the device is a CAN receiver. In every normal build it **only li
 > [Transmitting on the CAN bus](../safety/transmit.md) and accept the risk. Never send frames you
 > have not recorded from the car itself.
 
-Only one environment, `decoder_tx_wifi`, can transmit on the car bus. It does so only after you
-arm it on purpose and restart the device:
+Only `decoder_tx_wifi` (and the same program for board v2, `decoder_tx_wifi_v2`) can transmit on the car
+bus. It does so only after you arm it on purpose and restart the device:
 
 | Build | Frames it may send on the car bus |
 |---|---|
-| all environments except `decoder_tx_wifi` | none |
+| all environments except `decoder_tx_wifi` and `decoder_tx_wifi_v2` | none |
 | `decoder_tx_wifi` (default) | only frame `15B`, checked by ID and length only, after `cantx on` and a restart |
 | `decoder_tx_wifi` with `-DCAN_TX_EXPERIMENTAL=1` in your own `platformio_override.ini` | `15B`, plus the trial frame `1A9` (parking sensors and blind spot buttons only) |
 

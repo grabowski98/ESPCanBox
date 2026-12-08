@@ -181,6 +181,14 @@ public:
     bool haveLastKey() const { return haveLastKey_; }
     const xp::KeyEvent& lastKey() const { return lastKey_; }
     uint32_t lastKeyMs() const { return lastKeyMs_; }
+    // History of key events (car codes before the swap for the radio) for the tablet app ("#key" lines, USB).
+    // keySeq() grows with every event; keyAt(seq) returns the event if it is still in the history.
+    uint32_t keySeq() const { return keySeq_; }
+    bool keyAt(uint32_t seq, xp::KeyEvent& out) const {
+        if (seq >= keySeq_ || keySeq_ - seq > KEY_HIST) return false;
+        out = keyHist_[seq % KEY_HIST];
+        return true;
+    }
     uint32_t radioTxSent() const { return framesSent_; }             // frames handed over for sending to the radio
     uint32_t radioTxSuppressed() const { return framesSuppressed_; } // frames dropped (transmission disabled)
     // Frames the protocol's encodeFrame could not write into the transmit buffer (returned 0): dropped.
@@ -206,7 +214,7 @@ public:
     const TxStats& canTxStats() const { return gate_.stats(); }
     // Line "[stat] can-tx=none|disarmed|ready|FAIL sent=N ..." for the stat command, with '\n'.
     void formatCanTx(char* buf, size_t n) const;
-    // Line "[diag] wakes=N park-flips-asleep=N 1A9 press=N release=N" for the stat command, with '\n'.
+    // Line "[diag] wakes=N park-flips-asleep=N 1A9 press=N release=N compared=-|0|1" for the stat command, with '\n'.
     void formatParkDiag(char* buf, size_t n) const;
     // Mask of enabled settings items (bit = item number), default vset::ENABLED_DEFAULT.
     // Only the program with transmission changes it (command "vset on|off NN", stored in NVS).
@@ -285,6 +293,9 @@ private:
     bool haveLastKey_ = false;
     xp::KeyEvent lastKey_;
     uint32_t lastKeyMs_ = 0;
+    static const uint32_t KEY_HIST = 16;   // key events kept for keyAt() (a reader polls every loop pass)
+    xp::KeyEvent keyHist_[KEY_HIST];
+    uint32_t keySeq_ = 0;
 
     uint32_t framesSent_ = 0, framesSuppressed_ = 0, framesTooLong_ = 0;
     uint32_t lastTxMs_ = 0;

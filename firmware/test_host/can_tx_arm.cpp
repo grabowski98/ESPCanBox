@@ -107,6 +107,43 @@ static void testAllowed() {
           "commands that change the state: 6 (on, off, reset, vset on, vset off, set)");
 }
 
+static void testRestart() {
+    std::printf("--- restart from the console ---\n");
+    using cantx::RestartCmd;
+    using cantx::RestartRefuse;
+    using cantx::Source;
+    check(cantx::parseRestart("restart") == RestartCmd::RESTART && cantx::parseRestart("  restart  ") == RestartCmd::RESTART,
+          "\"restart\" (also with spaces around): RESTART");
+    check(cantx::parseRestart("restart force") == RestartCmd::FORCE && cantx::parseRestart(" restart   force ") == RestartCmd::FORCE,
+          "\"restart force\": FORCE");
+    const char* no[] = {"", "rest", "restartx", "restart now", "restart forced", "restart force 1", "restartforce",
+                        "RESTART", "Restart force", "stat", "cantx reset", "wifi restart"};
+    bool none = cantx::parseRestart(nullptr) == RestartCmd::NONE;
+    for (const char* l : no) none = none && cantx::parseRestart(l) == RestartCmd::NONE;
+    check(none, "not the command: null, empty, prefix, longer word, other argument, upper case, other commands");
+
+    check(cantx::restartAllowed(Source::USB, false, false, false, false) == RestartRefuse::OK,
+          "USB, ignition off, car idle, nothing to save: OK");
+    bool notUsb = true;
+    for (int m = 0; m < 16; m++) {             // every combination of force / carBusy / accOn / savePending
+        const bool f = m & 1, busy = m & 2, acc = m & 4, save = m & 8;
+        notUsb = notUsb && cantx::restartAllowed(Source::PANEL_AP, f, busy, acc, save) == RestartRefuse::NOT_USB &&
+                 cantx::restartAllowed(Source::PANEL_OTHER, f, busy, acc, save) == RestartRefuse::NOT_USB;
+    }
+    check(notUsb, "panel (own network or home network), any state, also with force: NOT_USB");
+    check(cantx::restartAllowed(Source::USB, false, true, false, false) == RestartRefuse::CAR_BUSY &&
+              cantx::restartAllowed(Source::USB, true, true, true, true) == RestartRefuse::CAR_BUSY,
+          "reverse or sensors active: CAR_BUSY, force does not help");
+    check(cantx::restartAllowed(Source::USB, false, false, true, false) == RestartRefuse::ACC_ON &&
+              cantx::restartAllowed(Source::USB, true, false, true, false) == RestartRefuse::OK,
+          "radio has ACC: ACC_ON; with force: OK");
+    check(cantx::restartAllowed(Source::USB, false, false, false, true) == RestartRefuse::SAVE_PENDING &&
+              cantx::restartAllowed(Source::USB, true, false, true, true) == RestartRefuse::SAVE_PENDING,
+          "settings write waiting: SAVE_PENDING, force does not help");
+    check(cantx::restartAllowed(Source::USB, false, false, true, true) == RestartRefuse::ACC_ON,
+          "ACC and a waiting write together: the ACC answer comes first");
+}
+
 static void testMask() {
     std::printf("--- item mask ---\n");
     const uint32_t sendable = vset::sendableMask();
@@ -155,6 +192,7 @@ int main() {
     testTag();
     testParse();
     testAllowed();
+    testRestart();
     testMask();
     std::printf("can_tx_arm: %d checks, %d errors\n", checks, failures);
     return failures == 0 ? 0 : 1;

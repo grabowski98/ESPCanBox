@@ -284,7 +284,7 @@ arranque. Se ven así (la primera línea empieza por el nombre del proyecto; `li
 
 ```text
 # <project name>. CAN 125 kbit/s LISTEN ONLY. Mode: alongside the box (sends nothing).
-# profile: car=psa_aee2010 radio=xp
+# profile: car=psa_aee2010 radio=xp board=proto_v1
 # version: <product> 2.0.0, built <date and time>, network=yes, volume=40%
 # can=ok audio=ok radio=ok
 # start: <reset reason>

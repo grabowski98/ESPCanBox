@@ -172,7 +172,7 @@ musi mieć `Content-Length`.
 
 | HTTP | `error` | Znaczenie |
 |---|---|---|
-| 400 | `bad_request` | brak wymaganego pola, zła forma, niedozwolone znaki, za długie; `detail` = nazwa pola. `detail` = `usb_only` dla poleceń `wifi ...` oraz dla `cantx reset` i `set NN VV` wysłanych przez `/api/cmd` |
+| 400 | `bad_request` | brak wymaganego pola, zła forma, niedozwolone znaki, za długie; `detail` = nazwa pola. `detail` = `usb_only` dla poleceń `wifi ...`, `ota ...` i `restart` oraz dla `cantx reset` i `set NN VV` wysłanych przez `/api/cmd` |
 | 400 | `weak_password` | nowe hasło łamie zasady (10..63 drukowalne znaki ASCII, bez spacji) |
 | 400 | `bad_image` | plik nie jest programem dla tego układu albo jest uszkodzony; `detail`: `short`, `header`, `verify` |
 | 400 | `wrong_product` | plik nie ma znacznika tego urządzenia albo to inny produkt |
@@ -276,7 +276,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
  "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
-         "batteryV":13.21,"outsideTempC":6.5,
+         "batteryPoint":"after_diode","batteryV":13.21,"batteryRailV":13.21,"vbatCal":0,"outsideTempC":6.5,
          "settings":{"raw260":"A41C8FBBC55000","ageMs":212,"state38":"0290A9B840",
                      "last":{"id":1,"value":1,"result":"refused","tookMs":0,"ageMs":5300,"frame":null},
                      "accepted":0,"notAccepted":0,"refused":1,"mask":2}},
@@ -284,7 +284,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
           "rear":[7,7,7],"front":[5,3,7],"beeping":true,"continuous":false},
  "radio": {"ok":true,"txEnabled":false,"heard":true,"ageMs":310,"on":true,"volume":12,"muted":false,
            "source":[1,0,0,0,0,0,0,0],"time":"2026-11-16 21:14",
-           "rxFrames":812,"rxAcks":0,"rxBadChecksum":0,"rxBadLength":0,"rxTimeouts":0,"rxStray":3,
+           "rxFrames":812,"rxAcks":0,"rxBadChecksum":0,"rxBadLength":0,"rxTimeouts":0,"rxStray":3,"rxLengthMismatch":0,
            "txFrames":0,"txAcks":0,"txSuppressed":455,"txQueue":0,"txQueueCap":24,"txDropped":0,
            "keysDropped":0,"txGated":37,"slotsFull":0,
            "settingCount":0,"lastSetting":[0,0],"airCount":0,"lastAir":[0,0],"unknownCount":0},
@@ -364,7 +364,10 @@ a uzbrojenie najpierw pyta, z ostrzeżeniem.
 | `busy` | wartość logiczna | auto potrzebuje urządzenia: wsteczny albo aktywne czujniki parkowania (`carNeedsDevice()` w `diag_types.h`, ten sam warunek co `carBusy` w `/api/ota/status`). W tym stanie zapisy flash, próbne pikanie i restart są odrzucane albo czekają. Dodane po 2.0.0; starszy program go nie wysyła |
 | `lights` | wartość logiczna | światła włączone (ramka `036`, przy włączonym zapłonie) |
 | `doors` | liczba (bity) albo `null` | `null`, dopóki od startu nie przyszła ramka drzwi (`128` ze zgaszoną lampką ostrzegawczą albo `1A1`). Otwarte drzwi: 64 (`40`) kierowcy, 128 (`80`) pasażera, 16 (`10`) tył lewe, 32 (`20`) tył prawe, 8 (`08`) bagażnik (zmierzone: próba drzwi w aucie wzorcowym). Znane ograniczenie: gdy zamkną się jedne z kilku otwartych drzwi, wskazanie może zostać, aż zamkną się wszystkie |
-| `batteryV` | liczba z 2 miejscami po przecinku albo `null` | napięcie zasilania mierzone na płytce ZA diodą wejściową, ok. 0,8 V (0,7-0,9 V) poniżej akumulatora (spadku nie zmierzono dokładnie); `null`, gdy płytka nie ma dzielnika albo nie ma 12 V (poniżej 6 V; przy zasilaniu z USB dzielnik daje 0..1,5 V szumu). Panel pokazuje wtedy „brak 12 V (zasilanie z USB)”, a `stat` wypisuje `supply=no 12V (x.xxV)` |
+| `batteryPoint` | `"after_diode"` albo `"input"` | gdzie płytka mierzy 12 V (nagłówek płytki `BOARD_VBAT_AFTER_DIODE`): proto_v1 za diodą wejściową, płytka v2 na wejściu. Panel wybiera po nim podpis. Dodane po 2.0.0; starszy program go nie wysyła (= za diodą) |
+| `batteryV` | liczba z 2 miejscami po przecinku albo `null` | napięcie zasilania: akumulator, gdy płytkę skalibrowano poleceniem `vcal` (`batteryRailV` + `vbatCal`), inaczej mierzone na płytce w punkcie z `batteryPoint`; w proto_v1 ZA diodą wejściową, ok. 0,8 V (0,7-0,9 V) poniżej akumulatora (spadku nie zmierzono dokładnie); `null`, gdy płytka nie ma dzielnika albo nie ma 12 V (poniżej 6 V; przy zasilaniu z USB dzielnik daje 0..1,5 V szumu). Panel pokazuje wtedy „brak 12 V (zasilanie z USB)”, a `stat` wypisuje `supply=no 12V (x.xxV)` |
+| `batteryRailV` | liczba z 2 miejscami po przecinku albo `null` | zawsze napięcie w punkcie pomiaru (`batteryPoint`), bez kalibracji; `null` jak `batteryV`. Z tej wartości korzysta polityka zasilania Wi-Fi. Dodane po 2.0.0 |
+| `vbatCal` | liczba całkowita | przesunięcie kalibracji zasilania w mV z polecenia konsoli `vcal` (-500..2000), `0` = brak kalibracji. Dodane po 2.0.0 |
 | `outsideTempC` | liczba z 1 miejscem po przecinku albo `null` | temperatura zewnętrzna z ramki `0F6`, krok 0,5 °C; `null` bez świeżej ramki |
 | `settings` | obiekt | ustawienia pojazdu (personalizacja), tylko odczyt; tabela niżej. Programy starsze niż 0.8.0 go nie wysyłają |
 
@@ -418,6 +421,7 @@ Znaczenie pól `0E1` w aucie wzorcowym, z ich statusem, opisuje [Peugeot 508 SW]
 | `source` | tablica 8 liczb 0..255 | surowe dane ramki źródła dźwięku (`C0`) |
 | `time` | napis `YYYY-MM-DD hh:mm` albo `null` | czas podany przez radio |
 | `rxFrames`, `rxAcks`, `rxBadChecksum`, `rxBadLength`, `rxTimeouts`, `rxStray` | liczba | odbiór: dobre ramki, potwierdzenia, zła suma kontrolna, zła długość, urwane ramki, bajty poza ramkami |
+| `rxLengthMismatch` | liczba | wadliwe ramki `C5` radia (bajt długości 2, pięć bajtów danych, suma po wszystkich pięciu): rozpoznane i odrzucone, nie liczą się do `rxBadChecksum` / `rxStray` |
 | `txFrames`, `txAcks`, `txSuppressed` | liczba | wysłane ramki, wysłane potwierdzenia, ramki przygotowane, ale niewysłane (tryb `listen`) |
 | `txQueue`, `txQueueCap` | liczba | ramki czekające na wysłanie i rozmiar kolejki |
 | `txDropped`, `keysDropped` | liczba | ramki i zdarzenia przycisków zgubione, bo kolejka była pełna |
@@ -564,7 +568,9 @@ Jedna linia konsoli, tak jak wpisana na USB. Polecenia opisuje strona [Konsola U
 
 Treść: `line=<command>`. Po zdekodowaniu 1..127 znaków, tylko drukowalne ASCII (kody 32..126).
 Linia, której pierwsze słowo to `wifi`, jest odrzucana od razu i nie trafia ani do kolejki, ani do
-logu (`400 bad_request`, `detail` `usb_only`): polecenia Wi-Fi zawierają hasła.
+logu (`400 bad_request`, `detail` `usb_only`): polecenia Wi-Fi zawierają hasła. Tak samo linia,
+której pierwsze słowo to `ota` (aktualizacja programu przez konsolę USB; przez Wi-Fi służy `POST /api/ota`),
+oraz `restart` / `restart force` (natychmiastowy restart, tylko konsola USB; tutaj służy `POST /api/restart`).
 Tu sprawdzane są też polecenia nadawania na CAN: `cantx reset` i `set NN VV` dają
 `400 bad_request`, `detail` `usb_only`; `cantx on`, `cantx off`, `vset on NN`, `vset off NN` od
 klienta spoza sieci urządzenia dają `403 ap_only` (także po `wifi lan on`). Klient w sieci
@@ -729,6 +735,9 @@ Panel po 20 s czekania podpowiada ponowne połączenie z siecią urządzenia.
 Plik do wgrania: `.pio/build/<environment>/firmware.bin`. Scalony obraz, który zaczyna się od
 adresu 0, jest odrzucany.
 
+Gdy dostęp jest tylko przez kabel USB (na przykład aplikacja na tablecie, która przekazuje panel),
+ta sama aktualizacja idzie liniami konsoli, nie przez to API: [Konsola USB, aktualizacja programu przez USB](console.md#firmware-update-over-usb-ota).
+
 > [!WARNING]
 > **Aktualizuj tylko na postoju**
 >
@@ -857,6 +866,16 @@ a po ok. 20 s `valid`.
 Błędy: `401`, `429`, `503 not_ready`. Pierwsze wywołanie po starcie urządzenia (i pierwsze po
 każdym wgraniu) może trwać do ok. 2 s: urządzenie przegląda wtedy drugie miejsce na program.
 
+Także przez kabel USB (`api <id> GET /api/ota/status`, tylko odczyt, od 2.0.1): ten sam JSON, ale urządzenie
+nie przegląda drugiego miejsca w trakcie zapytania (pętla główna nie może na to stanąć). Pierwsze zapytanie
+uruchamia przegląd w pętli głównej, po 4 KB na obieg (zwykle do 2 s); do jego końca `other.scanned` = `false`
+(wypełnione są tylko `slot`, `image` i `bootable`), a `canRollback` = `false`, chyba że działający program jest
+`pending`: zapytaj ponownie. Przegląd przez Wi-Fi daje ten sam wynik. Po przeglądzie `canRollback` przez USB
+znaczy: program tego projektu, który bootloader może uruchomić; pełne sprawdzenie obrazu (SHA-256) następuje
+przy przełączeniu i uszkodzony obraz jest wtedy odrzucany. Po wgraniu przez USB klient czyta tu `state`, aż będzie
+`valid`: nie resetuj płytki w stanie `pending` (otwarcie portu z DTR/RTS potrafi ją zresetować), bo bootloader
+oznaczy nowy program jako przerwany i uruchomi poprzedni.
+
 ```json
 {"state":"valid","slotSize":3342336,"confirmInMs":0,"busy":false,"carBusy":false,
  "restartPending":false,"restartReason":"none","canRollback":true,
@@ -873,7 +892,7 @@ każdym wgraniu) może trwać do ok. 2 s: urządzenie przegląda wtedy drugie mi
 | `state` | napis | stan działającego programu: `none`, `valid`, `pending` (jak `sys.otaState`) |
 | `slotSize` | liczba, bajty | największy plik, który można wgrać |
 | `confirmInMs` | liczba | przy `pending`: czas do najwcześniejszego potwierdzenia; w przeciwnym razie 0 |
-| `busy` | wartość logiczna | trwa wgrywanie (klient HTTP w praktyce widzi `false`) |
+| `busy` | wartość logiczna | trwa wgrywanie, przez Wi-Fi albo przez konsolę USB (od 2.0.1 także USB) |
 | `carBusy` | wartość logiczna | bieg wsteczny albo aktywne czujniki: wgrywanie, cofnięcie i restart byłyby teraz odrzucone |
 | `restartPending` | wartość logiczna | restart jest zaplanowany |
 | `restartReason` | napis | `none`, `user`, `ota`, `rollback` |
@@ -892,11 +911,18 @@ każdym wgraniu) może trwać do ok. 2 s: urządzenie przegląda wtedy drugie mi
 | `last.result` | napis | ostatnie wgrywanie od startu urządzenia: `none`, `ok`, `error` |
 | `last.error` | napis | słowo błędu ostatniego nieudanego wgrywania; puste, gdy nie było |
 | `last.bytes` | liczba | bajty ostatniego odebranego pliku |
+| `usb.state` | tekst | sesja wgrywania przez konsolę USB (od 2.0.1): `idle`, `receiving`, `done` (przyjęte, czeka na restart) |
+| `usb.next`, `usb.size` | liczba | przesunięcie oczekiwane w następnej linii `ota data`; zapowiedziany rozmiar pliku (jak `ota status`) |
 
 ### POST /api/ota/rollback {#post-apiotarollback}
 
 Powrót do poprzedniego programu. Bez treści. Parametry adresu: `force=1`, `mode=1` w tym samym
 znaczeniu co przy wgrywaniu, sprawdzane względem programu w drugim miejscu (`other`).
+
+Także przez kabel USB od 2.0.1 (`api <id> POST /api/ota/rollback[?force=1&mode=1]`, treść może być pusta):
+te same sprawdzenia w tej samej kolejności (`lib/core/ota_rollback.h`, wspólne z Wi-Fi), USB liczy się jako
+własna sieć urządzenia. Dopóki pętla główna nie przejrzy drugiego miejsca, odpowiedź to `503 busy`: odczytaj
+`GET /api/ota/status` i spróbuj ponownie.
 
 - Stan `pending`: działający (nowy) program jest odrzucany i wraca poprzedni. `force` nie jest
   potrzebne; `mode=1` jest potrzebne, gdy program w drugim miejscu ma inny tryb pracy albo inne

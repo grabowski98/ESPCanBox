@@ -3,8 +3,10 @@
 //
 // All functions of this file run in the web server task. They take car data ONLY from the copies
 // in diag_hub (state snapshot, rings), and order commands from the main loop via diagPostRequest.
-// No function touches CAN, the UART, sound, outputs or logic objects, and none writes to USB.
-// The working buffers are static: there is a single web task, so requests do not overlap.
+// No function touches CAN, the UART, sound, outputs or logic objects. Exception: the USB "api" part at the
+// end of the file runs in the main loop and writes to USB through console.h (api_usb.h).
+// The working buffers are static: there is a single web task, and the read handlers shared with USB
+// (ApiIo below) run under s_apiLock, so requests do not overlap.
 #include "config.h"
 
 #if NET_ENABLED
@@ -22,10 +24,14 @@
 #include "ota.h"
 #include "settings.h"
 #include "settings_backup.h"
+#include "vbat_cal.h"
 #include "ui_lang.h"
 #include "version.h"
 #include "web_auth.h"
 #include "xp_keys_custom.h"
+#include "api_usb.h"
+#include "usb_ota.h"           // usbota::isOtaLine (refused here: USB console only)
+#include "api_line.h"         // parsing of the "api" line and the "#api" lines (lib/core, test_host/api_line)
 
 extern TaskHandle_t loopTaskHandle;   // main loop task (Arduino core, main.cpp)
 
@@ -37,6 +43,7 @@ static LineLog::Entry s_logEntries[HTTP_LOG_ENTRIES];   // portion of lines
 static char s_logText[HTTP_LOG_TEXT];
 static TableEntry s_table[FrameTable::MAX_IDS];
 static NetRequest s_req;                                // request for the queue (approx. 200 B, not on the stack)
+static NetRequest s_cmdReq;                             // the same for /api/cmd, keymap, lang, settings (HTTP and USB, under s_apiLock)
 static xp::KeyCustomizer s_keyCheck;                    // trial parseMap: checking the table notation
 
 // Device boot number (bootId from the state snapshot). It does not change until a restart, so it is enough to
@@ -44,22 +51,69 @@ static xp::KeyCustomizer s_keyCheck;                    // trial parseMap: check
 static uint32_t s_bootId = 0;
 static bool s_haveBoot = false;
 
+// ---------- request input / output: HTTP or the USB console (command "api") ----------
+// The same functions build the response for the panel over Wi-Fi and for the tablet over the USB cable.
+// The HTTP version runs in the web task, the USB version in the main loop; the working buffers above are
+// shared, so every request holds s_apiLock (mutex) while it builds the response.
+class ApiIo {
+public:
+    virtual bool queryValue(const char* key, char* out, size_t cap) = 0;
+    virtual bool queryU32(const char* key, uint32_t& out, bool& present) = 0;
+    virtual bool peerIsAp() = 0;
+    virtual char* buf() = 0;
+    virtual size_t cap() = 0;
+    virtual esp_err_t json(const JsonWriter& j, HttpStatus st = HttpStatus::OK) = 0;
+    virtual esp_err_t error(HttpStatus st, const char* code, const char* detail = nullptr) = 0;
+    const char* body = nullptr;     // form body (POST)
+    size_t bodyLen = 0;
+};
+
+class HttpIo : public ApiIo {
+public:
+    explicit HttpIo(httpd_req_t* r) : req(r) {}
+    bool queryValue(const char* k, char* o, size_t c) override { return httpQueryValue(req, k, o, c); }
+    bool queryU32(const char* k, uint32_t& o, bool& p) override { return httpQueryU32(req, k, o, p); }
+    bool peerIsAp() override { return httpPeerIsAp(req); }
+    char* buf() override { return httpBuf(); }
+    size_t cap() override { return HTTP_BUF_SIZE; }
+    esp_err_t json(const JsonWriter& j, HttpStatus st) override { return httpSendJson(req, j, st); }
+    esp_err_t error(HttpStatus st, const char* c, const char* d) override { return httpSendError(req, st, c, d); }
+    httpd_req_t* req;
+};
+
+static SemaphoreHandle_t s_apiLock = nullptr;
+static StaticSemaphore_t s_apiLockMem;
+// Created in the main loop task (apiRegisterRoutes or the first "api" from USB), before anyone uses it.
+static void apiLockInit() {
+    if (s_apiLock == nullptr) s_apiLock = xSemaphoreCreateMutexStatic(&s_apiLockMem);
+}
+// The panel waits up to 2 s (USB holds the mutex only while building, approx. ms), USB does not wait at all.
+static esp_err_t runLocked(ApiIo& io, TickType_t wait, esp_err_t (*fn)(ApiIo&)) {
+    if (s_apiLock == nullptr || xSemaphoreTake(s_apiLock, wait) != pdTRUE) {
+        return io.error(HttpStatus::UNAVAILABLE, "busy");
+    }
+    esp_err_t e = fn(io);
+    xSemaphoreGive(s_apiLock);
+    return e;
+}
+static const TickType_t HTTP_API_LOCK_WAIT = pdMS_TO_TICKS(2000);
+
 // Copy of the state snapshot into s_snap. false: an error response has been sent ('ret' to return).
 // Never published = 503 not_ready; lock taken = 503 busy.
-static bool loadSnapshot(httpd_req_t* req, esp_err_t& ret) {
+static bool loadSnapshot(ApiIo& io, esp_err_t& ret) {
     if (diagGetStatus(s_snap)) {
         s_bootId = s_snap.bootId;
         s_haveBoot = true;
         return true;
     }
-    ret = httpSendError(req, HttpStatus::UNAVAILABLE, s_haveBoot ? "busy" : "not_ready");
+    ret = io.error(HttpStatus::UNAVAILABLE, s_haveBoot ? "busy" : "not_ready");
     return false;
 }
 
 // Boot number for the response. When still unknown, an attempt to read the state snapshot.
-static bool loadBoot(httpd_req_t* req, esp_err_t& ret) {
+static bool loadBoot(ApiIo& io, esp_err_t& ret) {
     if (s_haveBoot) return true;
-    return loadSnapshot(req, ret);
+    return loadSnapshot(io, ret);
 }
 
 // Age of a timestamp: 'nowMs' taken AFTER copying the data, a negative result = 0 (net.h, "Time").
@@ -112,9 +166,9 @@ static const size_t JSON_TAIL_RESERVE = 64;
 
 // ---------- GET /api/hello (no login) ----------
 
-static esp_err_t handleHello(httpd_req_t* req) {
+static esp_err_t apiHello(ApiIo& io) {
     esp_err_t ret = ESP_OK;
-    if (!loadBoot(req, ret)) return ret;     // without the boot number the panel would misdetect a restart
+    if (!loadBoot(io, ret)) return ret;     // without the boot number the panel would misdetect a restart
     char b[160];
     JsonWriter j(b, sizeof(b));
     j.beginObject();
@@ -123,30 +177,29 @@ static esp_err_t handleHello(httpd_req_t* req) {
     j.key("boot"); j.unum(s_bootId);
     // The lockout applies only to clients outside the device's own network (httpRequireAuth): a client from the
     // device's network gets 0, otherwise the panel would not let it log in, although the device would accept it.
-    j.key("locked"); j.unum(httpPeerIsAp(req) ? 0u : httpLoginLockedS());
+    j.key("locked"); j.unum(io.peerIsAp() ? 0u : httpLoginLockedS());
     // Panel language stored in the device (no login: the login screen opens in it). null = English.
     char lang[SET_UI_LANG_CAP];
     j.key("lang");
     if (storedLang(lang, sizeof(lang))) j.str(lang); else j.null();
     j.endObject();
-    return httpSendJson(req, j);
+    return io.json(j);
 }
 
 // ---------- GET /api/status ----------
 
-static esp_err_t handleStatus(httpd_req_t* req) {
+static esp_err_t apiStatus(ApiIo& io) {
     esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
-    if (!loadSnapshot(req, ret)) return ret;
+    if (!loadSnapshot(io, ret)) return ret;
     uint32_t logHead = 0, logOldest = 0, trHead = 0, trOldest = 0;
     if (!diagHeads(logHead, logOldest, trHead, trOldest)) {
-        return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
+        return io.error(HttpStatus::UNAVAILABLE, "busy");
     }
     const StatusSnapshot& s = s_snap;
     const uint32_t now = millis();          // AFTER copying the data
     const FwIdent& id = fwIdent();
 
-    JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
+    JsonWriter j(io.buf(), io.cap());
     j.beginObject();
 
     j.key("sys");
@@ -177,7 +230,7 @@ static esp_err_t handleStatus(httpd_req_t* req) {
     j.key("hubDrops"); j.unum(diagDrops());
     // Whether THIS client is in the device's own network (by the connection addresses): only such a client may
     // arm CAN transmission and change the item mask from the panel.
-    j.key("clientAp"); j.boolean(httpPeerIsAp(req));
+    j.key("clientAp"); j.boolean(io.peerIsAp());
     j.endObject();
 
     j.key("can");
@@ -227,8 +280,17 @@ static esp_err_t handleStatus(httpd_req_t* req) {
     j.key("lights"); j.boolean(s.lights);
     j.key("doors");
     if (s.doorsKnown) j.unum(s.doors); else j.null();               // no door frame: unknown
+    // Where the 12 V divider measures (board header): "after_diode" (proto_v1, approx. 0.8 V below the battery) or
+    // "input" (board v2). Added after 2.0.0.
+    j.key("batteryPoint"); j.str(BOARD_VBAT_AFTER_DIODE ? "after_diode" : "input");
+    // batteryV = the battery when "vcal" was done (as in "stat"), else the measuring point. batteryRailV = always the
+    // measuring point, vbatCal = the offset in mV (0 = not calibrated). Both added after 2.0.0.
+    const bool vOk = s.batteryV >= NET_VBAT_VALID_MIN_V;
     j.key("batteryV");
-    if (s.batteryV >= NET_VBAT_VALID_MIN_V) j.fixed(s.batteryV, 2); else j.null();
+    if (vOk) j.fixed(vbatcal::apply(s.batteryV, s.vbatCalMv, NET_VBAT_VALID_MIN_V), 2); else j.null();
+    j.key("batteryRailV");
+    if (vOk) j.fixed(s.batteryV, 2); else j.null();
+    j.key("vbatCal"); j.num(s.vbatCalMv);
     j.key("outsideTempC");
     if (s.haveOutsideTemp) j.fixed(s.outsideTempC, 1); else j.null();
     // Vehicle settings (since 0.8.0, read only): last frame 260, state sent to the radio in frame 38,
@@ -306,6 +368,7 @@ static esp_err_t handleStatus(httpd_req_t* req) {
     j.key("rxBadLength"); j.unum(s.radioRx.badLength);
     j.key("rxTimeouts"); j.unum(s.radioRx.timeouts);
     j.key("rxStray"); j.unum(s.radioRx.strayBytes);
+    j.key("rxLengthMismatch"); j.unum(s.radioRx.lengthMismatch);
     j.key("txFrames"); j.unum(s.radioTx.framesSent);
     j.key("txAcks"); j.unum(s.radioTx.acksSent);
     j.key("txSuppressed"); j.unum(s.radioTx.framesSuppressed);
@@ -362,35 +425,34 @@ static esp_err_t handleStatus(httpd_req_t* req) {
     j.beginObject(); j.key("head"); j.unum(trHead); j.key("oldest"); j.unum(trOldest); j.endObject();
 
     j.endObject();
-    return httpSendJson(req, j);
+    return io.json(j);
 }
 
 // ---------- GET /api/log ----------
 
-static esp_err_t handleLog(httpd_req_t* req) {
+static esp_err_t apiLog(ApiIo& io) {
     esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
     uint32_t cursor = 0;
     bool present = false;
-    if (!httpQueryU32(req, "c", cursor, present) && present) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "c");
+    if (!io.queryU32("c", cursor, present) && present) {
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "c");
     }
     if (!present) cursor = 0;               // from the oldest line in memory
-    if (!loadBoot(req, ret)) return ret;
+    if (!loadBoot(io, ret)) return ret;
 
     uint32_t dropped = 0;
     bool ok = false;
     size_t n = diagReadLog(cursor, s_logEntries, HTTP_LOG_ENTRIES, s_logText, sizeof(s_logText), dropped, ok);
-    if (!ok) return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
+    if (!ok) return io.error(HttpStatus::UNAVAILABLE, "busy");
     if (!present) dropped = 0;              // without a cursor nothing was "lost" (PANEL_API 1.5)
     uint32_t logHead = 0, logOldest = 0, trHead = 0, trOldest = 0;
     if (!diagHeads(logHead, logOldest, trHead, trOldest)) {
-        return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
+        return io.error(HttpStatus::UNAVAILABLE, "busy");
     }
     // Lines are consecutive: the first copied one has the number (cursor after the read) - n.
     const uint32_t firstSeq = cursor - (uint32_t)n;
 
-    JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
+    JsonWriter j(io.buf(), io.cap());
     j.beginObject();
     j.key("boot"); j.unum(s_bootId);
     // Fields next / head / dropped are appended at the end: 'next' depends on how many lines fit.
@@ -401,7 +463,7 @@ static esp_err_t handleLog(httpd_req_t* req) {
         const LineLog::Entry& e = s_logEntries[i];
         // Worst case of text encoding: 6 characters per byte (\u00XX). A line that might not
         // fit waits for the next request (next < head), instead of spoiling the whole response.
-        if (HTTP_BUF_SIZE - j.length() < (size_t)e.len * 6 + 32 + JSON_TAIL_RESERVE) break;
+        if (io.cap() - j.length() < (size_t)e.len * 6 + 32 + JSON_TAIL_RESERVE) break;
         if ((size_t)e.offset + e.len > sizeof(s_logText)) break;   // should not happen
         j.beginArray();
         j.unum(e.ms);
@@ -414,7 +476,7 @@ static esp_err_t handleLog(httpd_req_t* req) {
     j.key("head"); j.unum(logHead);
     j.key("dropped"); j.unum(dropped);
     j.endObject();
-    return httpSendJson(req, j);
+    return io.json(j);
 }
 
 // ---------- GET /api/frames ----------
@@ -447,43 +509,42 @@ static void jsonFrame(JsonWriter& j, const TraceRecord& r) {
     j.endArray();
 }
 
-static esp_err_t handleFrames(httpd_req_t* req) {
+static esp_err_t apiFrames(ApiIo& io) {
     esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
 
     uint32_t cursor = 0;
     bool cPresent = false;
-    if (!httpQueryU32(req, "c", cursor, cPresent) && cPresent) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "c");
+    if (!io.queryU32("c", cursor, cPresent) && cPresent) {
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "c");
     }
     if (!cPresent) cursor = 0;
 
     uint16_t idFilter = FrameTrace::NO_FILTER;
     {
         char v[8];
-        bool got = httpQueryValue(req, "id", v, sizeof(v));
+        bool got = io.queryValue("id", v, sizeof(v));
         // httpQueryValue does not distinguish a missing parameter from an invalid notation. The mere presence is reported by
         // httpQueryU32 ('present'); its numeric result does not matter here (the ID is hexadecimal).
         uint32_t unused = 0;
         bool idPresent = false;
-        (void)httpQueryU32(req, "id", unused, idPresent);
+        (void)io.queryU32("id", unused, idPresent);
         if (idPresent && (!got || !parseIdFilter(v, idFilter))) {
-            return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "id");
+            return io.error(HttpStatus::BAD_REQUEST, "bad_request", "id");
         }
     }
 
     uint32_t maxFrames = HTTP_FRAMES_DEFAULT;
     bool mPresent = false;
     uint32_t m = 0;
-    if (httpQueryU32(req, "max", m, mPresent)) {
-        if (m == 0) return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "max");
+    if (io.queryU32("max", m, mPresent)) {
+        if (m == 0) return io.error(HttpStatus::BAD_REQUEST, "bad_request", "max");
         maxFrames = m > HTTP_FRAMES_MAX ? HTTP_FRAMES_MAX : m;
     } else if (mPresent) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "max");
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "max");
     }
-    if (!loadBoot(req, ret)) return ret;
+    if (!loadBoot(io, ret)) return ret;
 
-    JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
+    JsonWriter j(io.buf(), io.cap());
     j.beginObject();
     j.key("boot"); j.unum(s_bootId);
     j.key("frames");
@@ -501,7 +562,7 @@ static esp_err_t handleFrames(httpd_req_t* req) {
         bool ok = false;
         size_t n = diagReadFrames(cursor, s_frames, want, dropped, idFilter, ok);
         if (!ok) {
-            if (first) return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
+            if (first) return io.error(HttpStatus::UNAVAILABLE, "busy");
             break;                              // what we already have is a valid response anyway
         }
         if (first && !cPresent) dropped = 0;   // no cursor: from the oldest, no losses
@@ -519,21 +580,19 @@ static esp_err_t handleFrames(httpd_req_t* req) {
     j.key("head"); j.unum(trHead);
     j.key("dropped"); j.unum(droppedSum);
     j.endObject();
-    return httpSendJson(req, j);
+    return io.json(j);
 }
 
 // ---------- GET /api/table ----------
 
-static esp_err_t handleTable(httpd_req_t* req) {
-    esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
+static esp_err_t apiTable(ApiIo& io) {
     uint32_t overflow = 0;
     bool ok = false;
     uint8_t n = diagReadTable(s_table, FrameTable::MAX_IDS, overflow, ok);
-    if (!ok) return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
+    if (!ok) return io.error(HttpStatus::UNAVAILABLE, "busy");
     const uint32_t now = millis();          // AFTER copying the table: age never negative
 
-    JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
+    JsonWriter j(io.buf(), io.cap());
     j.beginObject();
     j.key("nowMs"); j.unum(now);
     j.key("overflow"); j.unum(overflow);
@@ -551,19 +610,18 @@ static esp_err_t handleTable(httpd_req_t* req) {
     }
     j.endArray();
     j.endObject();
-    return httpSendJson(req, j);
+    return io.json(j);
 }
 
 // ---------- GET /api/keymap ----------
 
-static esp_err_t handleKeymapGet(httpd_req_t* req) {
+static esp_err_t apiKeymapGet(ApiIo& io) {
     esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
-    if (!loadSnapshot(req, ret)) return ret;
+    if (!loadSnapshot(io, ret)) return ret;
     const StatusSnapshot& s = s_snap;
     const uint32_t now = millis();
 
-    JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
+    JsonWriter j(io.buf(), io.cap());
     j.beginObject();
     j.key("max"); j.unum(xp::KeyCustomizer::MAP_SIZE);
     j.key("map");
@@ -593,7 +651,7 @@ static esp_err_t handleKeymapGet(httpd_req_t* req) {
         j.null();
     }
     j.endObject();
-    return httpSendJson(req, j);
+    return io.json(j);
 }
 
 // ---------- GET /api/trace.log ----------
@@ -607,9 +665,7 @@ static bool flushChunk(httpd_req_t* req, size_t& fill) {
     return e == ESP_OK;
 }
 
-static esp_err_t handleTraceLog(httpd_req_t* req) {
-    esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
+static esp_err_t traceLogLocked(httpd_req_t* req) {
     bool mask = true;                       // VIN masking enabled by default
     {
         char v[4];
@@ -677,6 +733,18 @@ static esp_err_t handleTraceLog(httpd_req_t* req) {
     return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
+// Mutex for the whole sending (s_frames is shared with USB); USB gets 503 busy in the meantime.
+static esp_err_t handleTraceLog(httpd_req_t* req) {
+    esp_err_t ret = ESP_OK;
+    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
+    if (s_apiLock == nullptr || xSemaphoreTake(s_apiLock, HTTP_API_LOCK_WAIT) != pdTRUE) {
+        return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
+    }
+    esp_err_t e = traceLogLocked(req);
+    xSemaphoreGive(s_apiLock);
+    return e;
+}
+
 // ---------- POST /api/cmd ----------
 
 // Whether the first word of the line is "wifi" (case-insensitive, after leading whitespace).
@@ -704,155 +772,187 @@ static esp_err_t sendQueued(httpd_req_t* req, const char* extraKey = nullptr, ui
     return httpSendJson(req, j);
 }
 
-static esp_err_t handleCmd(httpd_req_t* req) {
-    esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::WRITE)) return ret;
-    const char* body = nullptr;
-    size_t len = 0;
-    if (!httpReadForm(req, body, len, ret)) return ret;
+// ApiIo version (HTTP and USB).
+static esp_err_t sendQueuedIo(ApiIo& io) {
+    char b[64];
+    JsonWriter j(b, sizeof(b));
+    j.beginObject();
+    j.key("queued"); j.boolean(true);
+    j.endObject();
+    return io.json(j);
+}
 
-    memset(&s_req, 0, sizeof(s_req));
-    char* line = s_req.text;
+// Form body in io.body / io.bodyLen (HTTP: httpReadForm, USB: the rest of the "api" line).
+static esp_err_t apiCmd(ApiIo& io) {
+    const char* body = io.body;
+    size_t len = io.bodyLen;
+
+    memset(&s_cmdReq, 0, sizeof(s_cmdReq));
+    char* line = s_cmdReq.text;
     if (!webauth::formValue(body, len, "line", line, CON_LINE_MAX)) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "line");
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "line");
     }
     size_t n = strlen(line);
     if (n == 0 || n > CON_LINE_MAX - 1) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "line");
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "line");
     }
     for (size_t i = 0; i < n; i++) {
         unsigned char c = (unsigned char)line[i];
-        if (c < 32 || c > 126) return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "line");
+        if (c < 32 || c > 126) return io.error(HttpStatus::BAD_REQUEST, "bad_request", "line");
     }
     // Wi-Fi commands contain passwords: USB only. The line reaches neither the queue nor the log.
-    if (startsWithWifi(line)) {
-        memset(&s_req, 0, sizeof(s_req));
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "usb_only");
+    // "ota ..." (firmware update over the USB console, ota_usb.h): USB only as well; the panel has POST /api/ota.
+    const char* first = line;
+    while (*first == ' ') first++;
+    // "restart" / "restart force": USB only too (console_cmds.cpp); the panel has POST /api/restart, which waits
+    // for the ignition off.
+    if (startsWithWifi(line) || usbota::isOtaLine(first) || cantx::parseRestart(line) != cantx::RestartCmd::NONE) {
+        memset(&s_cmdReq, 0, sizeof(s_cmdReq));
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "usb_only");
     }
     // CAN transmission: arming ("cantx on|off") and the item mask ("vset on|off NN") from the panel only from
     // a client in the device's OWN network (address of the other side of the connection, not headers), never via
     // the home network, even with "wifi lan on" enabled. "cantx reset" and "set NN VV": USB only.
     // The main loop (console_cmds.cpp) checks the same again by the fromAp marker.
-    const bool fromAp = httpPeerIsAp(req);
+    const bool fromAp = io.peerIsAp();
     const cantx::Parsed txc = cantx::parse(line);
     if (cantx::changesState(txc.cmd)) {
         if (!cantx::allowed(txc.cmd, cantx::Source::PANEL_AP)) {
-            memset(&s_req, 0, sizeof(s_req));
-            return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "usb_only");
+            memset(&s_cmdReq, 0, sizeof(s_cmdReq));
+            return io.error(HttpStatus::BAD_REQUEST, "bad_request", "usb_only");
         }
         if (!fromAp) {
-            memset(&s_req, 0, sizeof(s_req));
+            memset(&s_cmdReq, 0, sizeof(s_cmdReq));
             conLogf("[www] refused: CAN transmit command from outside the device's own network");
-            return httpSendError(req, HttpStatus::FORBIDDEN, "ap_only");
+            return io.error(HttpStatus::FORBIDDEN, "ap_only");
         }
     }
-    s_req.fromAp = fromAp;
-    s_req.kind = NetReqKind::CONSOLE_LINE;
-    if (!diagPostRequest(s_req)) return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
-    return sendQueued(req);
+    s_cmdReq.fromAp = fromAp;
+    s_cmdReq.kind = NetReqKind::CONSOLE_LINE;
+    if (!diagPostRequest(s_cmdReq)) return io.error(HttpStatus::UNAVAILABLE, "busy");
+    return sendQueuedIo(io);
 }
 
-// ---------- POST /api/keymap ----------
+// ---------- HTTP handlers: login, then the shared function under the mutex ----------
 
-static esp_err_t handleKeymapPost(httpd_req_t* req) {
+static esp_err_t handleHello(httpd_req_t* req) {
+    HttpIo io(req);
+    return runLocked(io, HTTP_API_LOCK_WAIT, apiHello);
+}
+
+// Read requests with login (READ).
+static esp_err_t httpRead(httpd_req_t* req, esp_err_t (*fn)(ApiIo&)) {
+    esp_err_t ret = ESP_OK;
+    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
+    HttpIo io(req);
+    return runLocked(io, HTTP_API_LOCK_WAIT, fn);
+}
+static esp_err_t handleStatus(httpd_req_t* req) { return httpRead(req, apiStatus); }
+static esp_err_t handleLog(httpd_req_t* req) { return httpRead(req, apiLog); }
+static esp_err_t handleFrames(httpd_req_t* req) { return httpRead(req, apiFrames); }
+static esp_err_t handleTable(httpd_req_t* req) { return httpRead(req, apiTable); }
+static esp_err_t handleKeymapGet(httpd_req_t* req) { return httpRead(req, apiKeymapGet); }
+
+static esp_err_t handleCmd(httpd_req_t* req) {
     esp_err_t ret = ESP_OK;
     if (!httpRequireAuth(req, ret, HttpAccess::WRITE)) return ret;
-    const char* body = nullptr;
-    size_t len = 0;
-    if (!httpReadForm(req, body, len, ret)) return ret;
+    HttpIo io(req);
+    if (!httpReadForm(req, io.body, io.bodyLen, ret)) return ret;
+    return runLocked(io, HTTP_API_LOCK_WAIT, apiCmd);
+}
 
-    memset(&s_req, 0, sizeof(s_req));
+// ---------- POST /api/keymap, POST /api/lang, GET/POST /api/settings (HTTP and USB) ----------
+// Shared functions under s_apiLock: the request goes through s_cmdReq (not s_req, which the Wi-Fi-only handlers
+// below use from the web task without the lock), s_keyCheck is used only under the lock.
+
+// HTTP: login (WRITE), form body, then the shared function under the mutex.
+static esp_err_t httpWrite(httpd_req_t* req, esp_err_t (*fn)(ApiIo&)) {
+    esp_err_t ret = ESP_OK;
+    if (!httpRequireAuth(req, ret, HttpAccess::WRITE)) return ret;
+    HttpIo io(req);
+    if (!httpReadForm(req, io.body, io.bodyLen, ret)) return ret;
+    return runLocked(io, HTTP_API_LOCK_WAIT, fn);
+}
+
+static esp_err_t apiKeymapPost(ApiIo& io) {
+    memset(&s_cmdReq, 0, sizeof(s_cmdReq));
     char v[4];
-    if (webauth::formValue(body, len, "reset", v, sizeof(v)) && strcmp(v, "1") == 0) {
-        s_req.kind = NetReqKind::RESET_KEYMAP;
+    if (webauth::formValue(io.body, io.bodyLen, "reset", v, sizeof(v)) && strcmp(v, "1") == 0) {
+        s_cmdReq.kind = NetReqKind::RESET_KEYMAP;
     } else {
         // An empty value ("map=") is valid: a table without remaps. The NET_REQ_TEXT_MAX buffer also holds
         // 16 pairs with a semicolon at the end (96 characters).
-        if (!webauth::formValue(body, len, "map", s_req.text, sizeof(s_req.text))) {
-            return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "map");
+        if (!webauth::formValue(io.body, io.bodyLen, "map", s_cmdReq.text, sizeof(s_cmdReq.text))) {
+            return io.error(HttpStatus::BAD_REQUEST, "bad_request", "map");
         }
         // Trial parseMap on our own instance: an invalid table does not reach the queue.
-        if (!s_keyCheck.parseMap(s_req.text, strlen(s_req.text))) {
-            return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "map");
+        if (!s_keyCheck.parseMap(s_cmdReq.text, strlen(s_cmdReq.text))) {
+            return io.error(HttpStatus::BAD_REQUEST, "bad_request", "map");
         }
-        s_req.kind = NetReqKind::SET_KEYMAP;
+        s_cmdReq.kind = NetReqKind::SET_KEYMAP;
     }
-    if (!diagPostRequest(s_req)) return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
-    return sendQueued(req);
+    if (!diagPostRequest(s_cmdReq)) return io.error(HttpStatus::UNAVAILABLE, "busy");
+    return sendQueuedIo(io);
 }
-
-// ---------- POST /api/lang ----------
+static esp_err_t handleKeymapPost(httpd_req_t* req) { return httpWrite(req, apiKeymapPost); }
 
 // Panel language stored in the device. Body: lang=<code from the image's dictionaries> or lang= (forget).
-static esp_err_t handleLang(httpd_req_t* req) {
-    esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::WRITE)) return ret;
-    const char* body = nullptr;
-    size_t len = 0;
-    if (!httpReadForm(req, body, len, ret)) return ret;
-    memset(&s_req, 0, sizeof(s_req));
-    if (!webauth::formValue(body, len, "lang", s_req.text, SET_UI_LANG_CAP) ||
-        (s_req.text[0] != 0 && !uilang::inList(s_req.text, netUiLangs()))) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "lang");
+static esp_err_t apiLang(ApiIo& io) {
+    memset(&s_cmdReq, 0, sizeof(s_cmdReq));
+    if (!webauth::formValue(io.body, io.bodyLen, "lang", s_cmdReq.text, SET_UI_LANG_CAP) ||
+        (s_cmdReq.text[0] != 0 && !uilang::inList(s_cmdReq.text, netUiLangs()))) {
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "lang");
     }
-    s_req.kind = NetReqKind::SET_LANG;
-    if (!diagPostRequest(s_req)) return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
-    return sendQueued(req);
+    s_cmdReq.kind = NetReqKind::SET_LANG;
+    if (!diagPostRequest(s_cmdReq)) return io.error(HttpStatus::UNAVAILABLE, "busy");
+    return sendQueuedIo(io);
 }
+static esp_err_t handleLang(httpd_req_t* req) { return httpWrite(req, apiLang); }
 
-// ---------- GET /api/settings (backup export) ----------
-
-static esp_err_t handleSettingsGet(httpd_req_t* req) {
-    esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::READ)) return ret;
-    static backup::Values v;                     // web task only; ~110 bytes, not on the stack
+// Backup export.
+static esp_err_t apiSettingsGet(ApiIo& io) {
+    static backup::Values v;                     // under s_apiLock; ~110 bytes, not on the stack
     settingsExport(v);
     if ((v.present & backup::F_LANG) && !uilang::inList(v.lang, netUiLangs())) v.present &= (uint8_t)~backup::F_LANG;
-    static char text[backup::TEXT_MAX];
-    JsonWriter j(text, sizeof(text));
+    JsonWriter j(io.buf(), io.cap());
     backup::write(v, j);
-    return httpSendJson(req, j);                 // checks j.ok() (overflow = 500, a firmware bug)
+    return io.json(j);                           // checks j.ok() (overflow = 500, a firmware bug)
 }
+static esp_err_t handleSettingsGet(httpd_req_t* req) { return httpRead(req, apiSettingsGet); }
 
-// ---------- POST /api/settings (backup import) ----------
-
-// Body: json=<object of lib/core/settings_backup.h>. Everything is checked HERE, before the queue: an import
-// with one bad field changes nothing. "net" and "lan" are ignored (USB only: they decide who can reach
-// the device). The main loop writes the fields one by one (console_cmds.cpp).
-static esp_err_t handleSettingsPost(httpd_req_t* req) {
-    esp_err_t ret = ESP_OK;
-    if (!httpRequireAuth(req, ret, HttpAccess::WRITE)) return ret;
-    const char* body = nullptr;
-    size_t len = 0;
-    if (!httpReadForm(req, body, len, ret)) return ret;
+// Backup import. Body: json=<object of lib/core/settings_backup.h>. Everything is checked HERE, before the queue:
+// an import with one bad field changes nothing. "net" and "lan" are ignored (USB console only: they decide who
+// can reach the device). The main loop writes the fields one by one (console_cmds.cpp).
+static esp_err_t apiSettingsPost(ApiIo& io) {
     static char text[256];                       // longer than any export (TEXT_MAX), white space allowed
     static backup::Values v;
-    if (!webauth::formValue(body, len, "json", text, sizeof(text))) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "json");
+    if (!webauth::formValue(io.body, io.bodyLen, "json", text, sizeof(text))) {
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "json");
     }
     const backup::ParseError pe = backup::parse(text, strlen(text), v);
-    if (pe != backup::ParseError::OK) return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", backup::errorName(pe));
+    if (pe != backup::ParseError::OK) return io.error(HttpStatus::BAD_REQUEST, "bad_request", backup::errorName(pe));
     const uint8_t given = (uint8_t)(v.present & (uint8_t)~v.isNull);
     if ((given & backup::F_LANG) && !uilang::inList(v.lang, netUiLangs())) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "lang");
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "lang");
     }
     // The device stores a volume only from AUDIO_VOLUME_MIN_SAVED (a stored "vol 0" would mute the sensors).
     if ((given & backup::F_VOL) && v.vol < AUDIO_VOLUME_MIN_SAVED) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "vol");
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "vol");
     }
     if ((given & backup::F_KEYS) && !s_keyCheck.parseMap(v.keys, strlen(v.keys))) {
-        return httpSendError(req, HttpStatus::BAD_REQUEST, "bad_request", "keys");
+        return io.error(HttpStatus::BAD_REQUEST, "bad_request", "keys");
     }
-    memset(&s_req, 0, sizeof(s_req));
-    s_req.kind = NetReqKind::IMPORT_SETTINGS;
-    s_req.setPresent = (uint8_t)(v.present & (backup::F_LANG | backup::F_VOL | backup::F_KEYS));
-    s_req.setNull = (uint8_t)(v.isNull & s_req.setPresent);
-    s_req.setVol = v.vol;
-    memcpy(s_req.text, v.keys, sizeof(v.keys));                  // 96 <= NET_REQ_TEXT_MAX
-    memcpy(s_req.text2, v.lang, sizeof(v.lang));                 // 9 <= NET_REQ_TEXT2_MAX
-    if (!diagPostRequest(s_req)) return httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
-    return sendQueued(req);
+    memset(&s_cmdReq, 0, sizeof(s_cmdReq));
+    s_cmdReq.kind = NetReqKind::IMPORT_SETTINGS;
+    s_cmdReq.setPresent = (uint8_t)(v.present & (backup::F_LANG | backup::F_VOL | backup::F_KEYS));
+    s_cmdReq.setNull = (uint8_t)(v.isNull & s_cmdReq.setPresent);
+    s_cmdReq.setVol = v.vol;
+    memcpy(s_cmdReq.text, v.keys, sizeof(v.keys));               // 96 <= NET_REQ_TEXT_MAX
+    memcpy(s_cmdReq.text2, v.lang, sizeof(v.lang));              // 9 <= NET_REQ_TEXT2_MAX
+    if (!diagPostRequest(s_cmdReq)) return io.error(HttpStatus::UNAVAILABLE, "busy");
+    return sendQueuedIo(io);
 }
+static esp_err_t handleSettingsPost(httpd_req_t* req) { return httpWrite(req, apiSettingsPost); }
 
 // ---------- POST /api/wifi ----------
 
@@ -943,12 +1043,20 @@ static esp_err_t handleRestart(httpd_req_t* req) {
                    httpDiscardBody(req, req->content_len, millis() + HTTP_DRAIN_DEADLINE_MS);
     }
     esp_err_t e;
-    if (!loadSnapshot(req, ret)) {
+    // s_snap is shared with USB: read it under the lock, the response is sent after releasing it.
+    HttpIo io(req);
+    bool locked = s_apiLock != nullptr && xSemaphoreTake(s_apiLock, HTTP_API_LOCK_WAIT) == pdTRUE;
+    bool haveSnap = locked && loadSnapshot(io, ret);
+    bool busy = haveSnap && carNeedsDevice(s_snap);
+    if (locked) xSemaphoreGive(s_apiLock);
+    if (!locked) {
+        e = httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
+    } else if (!haveSnap) {
         e = ret;
     } else if (otaRunningState() == OtaImgState::PENDING) {
         // A restart before confirmation would roll back the new firmware; /api/ota/rollback is for that.
         e = httpSendError(req, HttpStatus::CONFLICT, "ota_pending");
-    } else if (carNeedsDevice(s_snap)) {
+    } else if (busy) {
         e = httpSendError(req, HttpStatus::CONFLICT, "car_busy");
     } else if (!otaTryClaim()) {
         // Restart already scheduled, or a rollback / upload to the other slot is in progress.
@@ -967,6 +1075,7 @@ static esp_err_t handleRestart(httpd_req_t* req) {
 // ---------- registration ----------
 
 bool apiRegisterRoutes(httpd_handle_t server) {
+    apiLockInit();          // normally already created by apiUsbBegin() in setup()
     return httpRegister(server, "/api/hello", HTTP_GET, handleHello) &&
            httpRegister(server, "/api/status", HTTP_GET, handleStatus) &&
            httpRegister(server, "/api/log", HTTP_GET, handleLog) &&
@@ -982,6 +1091,264 @@ bool apiRegisterRoutes(httpd_handle_t server) {
            httpRegister(server, "/api/wifi", HTTP_POST, handleWifi) &&
            httpRegister(server, "/api/password", HTTP_POST, handlePassword) &&
            httpRegister(server, "/api/restart", HTTP_POST, handleRestart);
+}
+
+// ---------- panel over USB: command "api" (api_usb.h) ----------
+// Runs in the main loop: builds the response with the same function as HTTP into its own buffer s_usbOut
+// and sends it as "#api" lines, a few per loop pass.
+
+// Like the panel from the device's own network (AP): the USB cable is a device in the car, like a tablet on the
+// device's network. CAN transmit commands from /api/cmd go through the same checks as from the AP panel
+// (cantx::allowed PANEL_AP, then the main loop with the source PANEL_AP), not the USB console permissions.
+static const bool API_USB_AS_AP = true;
+static const size_t API_USB_LINE_B64 = apiline::LINE_B64;  // 160 base64 characters per line (120 B of content)
+static const uint8_t API_USB_LINES_PER_POLL = 4;            // lines per loop pass (short, without waiting)
+static const uint32_t API_USB_STALL_MS = 10000;             // nobody reading: drop the response after 10 s
+static const uint32_t API_USB_TRACE_MAX = 350;              // trace.log over USB: the last 350 frames
+
+static char s_usbOut[HTTP_BUF_SIZE];                        // response content (main loop only)
+static size_t s_usbLen = 0;
+static uint16_t s_usbId = 0, s_usbCode = 0, s_usbPart = 0, s_usbParts = 0;
+static bool s_usbPending = false;
+static uint32_t s_usbProgressMs = 0;
+
+static uint16_t httpCode(HttpStatus st) {
+    switch (st) {
+        case HttpStatus::OK: return 200;
+        case HttpStatus::BAD_REQUEST: return 400;
+        case HttpStatus::UNAUTHORIZED: return 401;
+        case HttpStatus::FORBIDDEN: return 403;
+        case HttpStatus::CONFLICT: return 409;
+        case HttpStatus::LENGTH_REQUIRED: return 411;
+        case HttpStatus::TOO_LARGE: return 413;
+        case HttpStatus::TOO_MANY: return 429;
+        case HttpStatus::UNAVAILABLE: return 503;
+        default: return 500;
+    }
+}
+
+// USB input / output: parameters from the part after '?', response into s_usbOut.
+class UsbIo : public ApiIo {
+public:
+    const char* query = "";
+    size_t queryLen = 0;
+    HttpStatus status = HttpStatus::OK;
+    size_t outLen = 0;
+    // Whether the field 'key' is in the parameters (start or after '&', then '=' or the end of the field).
+    bool present(const char* key) const {
+        size_t kl = strlen(key);
+        size_t i = 0;
+        while (i < queryLen) {
+            size_t e = i;
+            while (e < queryLen && query[e] != '&') e++;
+            if (e - i >= kl && strncmp(query + i, key, kl) == 0 && (e - i == kl || query[i + kl] == '=')) return true;
+            i = e + 1;
+        }
+        return false;
+    }
+    bool queryValue(const char* k, char* o, size_t c) override {
+        if (c > 0) o[0] = 0;
+        return webauth::formValue(query, queryLen, k, o, c);
+    }
+    // Like httpQueryU32: decimal digits only, up to 0xFFFFFFFF.
+    bool queryU32(const char* k, uint32_t& out, bool& p) override {
+        p = present(k);
+        char v[12];
+        if (!p || !queryValue(k, v, sizeof(v)) || v[0] == 0) return false;
+        uint64_t acc = 0;
+        for (size_t i = 0; v[i]; i++) {
+            if (v[i] < '0' || v[i] > '9') return false;
+            acc = acc * 10 + (uint64_t)(v[i] - '0');
+            if (acc > 0xFFFFFFFFull) return false;
+        }
+        out = (uint32_t)acc;
+        return true;
+    }
+    bool peerIsAp() override { return API_USB_AS_AP; }
+    char* buf() override { return s_usbOut; }
+    size_t cap() override { return sizeof(s_usbOut); }
+    esp_err_t json(const JsonWriter& j, HttpStatus st) override {
+        if (!j.ok()) return error(HttpStatus::INTERNAL, "overflow", nullptr);
+        if (j.c_str() != s_usbOut) memcpy(s_usbOut, j.c_str(), j.length());   // small buffer (sendQueuedIo)
+        status = st;
+        outLen = j.length();
+        return ESP_OK;
+    }
+    esp_err_t error(HttpStatus st, const char* code, const char* detail) override {
+        char b[160];
+        JsonWriter j(b, sizeof(b));
+        j.beginObject();
+        j.key("error"); j.str(code);
+        if (detail != nullptr) { j.key("detail"); j.str(detail); }
+        j.endObject();
+        memcpy(s_usbOut, j.c_str(), j.length());
+        status = st;
+        outLen = j.length();
+        return ESP_OK;
+    }
+};
+static UsbIo s_usbIo;
+
+// trace.log over USB: header and the last API_USB_TRACE_MAX frames (text as over HTTP).
+static esp_err_t apiTraceUsb(ApiIo& io) {
+    char v[4];
+    bool mask = !(io.queryValue("mask", v, sizeof(v)) && strcmp(v, "0") == 0);
+    uint32_t logHead = 0, logOldest = 0, endSeq = 0, trOldest = 0;
+    if (!diagHeads(logHead, logOldest, endSeq, trOldest)) return io.error(HttpStatus::UNAVAILABLE, "busy");
+    char* out = io.buf();
+    const size_t cap = io.cap();
+    const FwIdent& id = fwIdent();
+    int w = snprintf(out, cap, "# %.*s %.*s %s; time in seconds since the device started; last %lu frames\n",
+                     (int)strnlen(id.product, sizeof(id.product)), id.product,
+                     (int)strnlen(id.version, sizeof(id.version)), id.version, fwModeName(id.mode),
+                     (unsigned long)API_USB_TRACE_MAX);
+    size_t fill = w > 0 ? (size_t)w : 0;
+    uint32_t cursor = trOldest;
+    if ((int32_t)(endSeq - cursor) > (int32_t)API_USB_TRACE_MAX) cursor = endSeq - API_USB_TRACE_MAX;
+    const size_t LINE_MAX_LEN = 48;
+    while ((int32_t)(endSeq - cursor) > 0 && cap - fill > LINE_MAX_LEN) {
+        uint32_t want = endSeq - cursor;
+        if (want > HTTP_FRAME_BATCH) want = HTTP_FRAME_BATCH;
+        uint32_t dropped = 0;
+        bool ok = false;
+        size_t n = diagReadFrames(cursor, s_frames, want, dropped, FrameTrace::NO_FILTER, ok);
+        if (!ok) break;
+        for (size_t i = 0; i < n && cap - fill > LINE_MAX_LEN; i++) {
+            const TraceRecord& r = s_frames[i];
+            if (mask && isVinFrameId(r.id)) {
+                w = snprintf(out + fill, cap - fill, "# masked\n");
+            } else {
+                char hex[17];
+                uint8_t len = r.len <= 8 ? r.len : 8;
+                static const char digits[] = "0123456789ABCDEF";
+                for (uint8_t k = 0; k < len; k++) {
+                    hex[2 * k] = digits[r.data[k] >> 4];
+                    hex[2 * k + 1] = digits[r.data[k] & 0x0F];
+                }
+                hex[2 * len] = 0;
+                w = snprintf(out + fill, cap - fill, "(%lu.%03lu) can0 %03X#%s\n", (unsigned long)(r.ms / 1000),
+                             (unsigned long)(r.ms % 1000), (unsigned)(r.id & 0x7FF), hex);
+            }
+            if (w > 0) fill += (size_t)w;
+        }
+        if (n < want) break;
+    }
+    UsbIo& u = static_cast<UsbIo&>(io);
+    u.status = HttpStatus::OK;
+    u.outLen = fill;
+    return ESP_OK;
+}
+
+// Short response right away (request error, or the previous response is still being sent).
+static void usbReplyNow(uint16_t id, uint16_t code, const char* errCode) {
+    char line[128];
+    if (apiline::formatError(id, code, errCode, line, sizeof(line)) == 0) return;
+    conUsbPrintln(line);       // line and CR LF
+}
+
+// GET /api/ota/status over USB: the same JSON as over Wi-Fi (ota.cpp, otaStatusJson), but without scanning the
+// other slot in the main loop (otaGetStatusQuick: the copy from the last scan by the web task). Read only.
+static esp_err_t apiOtaStatusUsb(ApiIo& io) {
+    OtaStatus st;
+    otaGetStatusQuick(st);
+    const bool carBusy = diagGetStatus(s_snap) && carNeedsDevice(s_snap);
+    JsonWriter j(io.buf(), io.cap());
+    otaStatusJson(j, st, carBusy);
+    return io.json(j);
+}
+
+// POST /api/ota/rollback over USB: the same decision as over Wi-Fi (ota.cpp, otaRollbackDecide), with the state
+// from otaGetStatusQuick (the other slot scanned by the main loop in steps; until then 503 busy, ask again).
+// Consents force=1 / mode=1 from the query, as over Wi-Fi. USB counts as the device's own network (peerIsAp).
+static esp_err_t apiOtaRollbackUsb(ApiIo& io) {
+    const bool have = diagGetStatus(s_snap);
+    const bool carBusy = have && carNeedsDevice(s_snap);
+    uint32_t v = 0;
+    bool present = false;
+    const bool force = io.queryU32("force", v, present) && present && v == 1;
+    v = 0;
+    present = false;
+    const bool modeOk = io.queryU32("mode", v, present) && present && v == 1;
+    OtaStatus st;
+    otaGetStatusQuick(st);
+    const rollback::Decision d = otaRollbackDecide(st, have, carBusy, force, modeOk, io.peerIsAp());
+    if (d.code != 0) return io.error(otaHttpStatus(d.code), d.err);
+    const char* err = otaQueueRollback(d.modeMark, "panel over USB");
+    if (err != nullptr) return io.error(strcmp(err, "busy") == 0 ? HttpStatus::UNAVAILABLE : HttpStatus::CONFLICT, err);
+    JsonWriter j(io.buf(), io.cap());
+    otaRollbackQueuedJson(j);
+    return io.json(j);
+}
+
+void apiUsbBegin() { apiLockInit(); }
+
+void apiUsbRequest(const char* line, bool tooLong) {
+    apiLockInit();
+    // Line parsing and the list of allowed paths: lib/core/api_line (test_host/api_line.cpp).
+    apiline::Request rq;
+    if (!apiline::parse(line, tooLong, s_usbPending, rq)) { usbReplyNow(rq.id, rq.errCode, rq.err); return; }
+    const uint16_t id = rq.id;
+    const char* path = rq.path;
+    const size_t routeLen = rq.routeLen;
+    UsbIo& io = s_usbIo;
+    io.query = rq.query;
+    io.queryLen = rq.queryLen;
+    io.body = rq.body;
+    io.bodyLen = rq.bodyLen;
+    io.status = HttpStatus::OK;
+    io.outLen = 0;
+
+    esp_err_t (*fn)(ApiIo&) = nullptr;
+    switch (rq.route) {
+        case apiline::Route::HELLO: fn = apiHello; break;
+        case apiline::Route::STATUS: fn = apiStatus; break;
+        case apiline::Route::LOG: fn = apiLog; break;
+        case apiline::Route::FRAMES: fn = apiFrames; break;
+        case apiline::Route::TABLE: fn = apiTable; break;
+        case apiline::Route::KEYMAP: fn = apiKeymapGet; break;
+        case apiline::Route::TRACE: fn = apiTraceUsb; break;
+        case apiline::Route::CMD: fn = apiCmd; break;
+        case apiline::Route::KEYMAP_SET: fn = apiKeymapPost; break;
+        case apiline::Route::LANG: fn = apiLang; break;
+        case apiline::Route::SETTINGS: fn = apiSettingsGet; break;
+        case apiline::Route::SETTINGS_SET: fn = apiSettingsPost; break;
+        case apiline::Route::OTA_STATUS: fn = apiOtaStatusUsb; break;
+        case apiline::Route::OTA_ROLLBACK: fn = apiOtaRollbackUsb; break;
+        default: break;
+    }
+    // parse() rejects Route::NONE (403); this is only a safeguard.
+    if (fn == nullptr) { usbReplyNow(id, 403, "usb_forbidden"); return; }
+
+    const uint32_t t0 = micros();
+    runLocked(io, 0, fn);
+    const uint32_t took = micros() - t0;
+    if (took > 5000) conLogf("[api] usb %.*s: %lu us", (int)routeLen, path, (unsigned long)took);
+
+    s_usbId = id;
+    s_usbCode = httpCode(io.status);
+    s_usbLen = io.outLen;
+    s_usbPart = 0;
+    s_usbParts = apiline::partCount(s_usbLen);
+    s_usbPending = true;
+    s_usbProgressMs = millis();
+}
+
+void apiUsbPoll(uint32_t now) {
+    if (!s_usbPending) return;
+    for (uint8_t k = 0; k < API_USB_LINES_PER_POLL; k++) {
+        // A whole line or nothing: the port has a 0 ms timeout, an incomplete line would be lost.
+        if (Serial.availableForWrite() < (int)(API_USB_LINE_B64 + 32)) break;
+        char line[API_USB_LINE_B64 + 40];
+        if (apiline::formatPart(s_usbId, s_usbCode, s_usbPart, s_usbParts, (const uint8_t*)s_usbOut, s_usbLen, line,
+                                sizeof(line)) == 0) { s_usbPending = false; return; }
+        conUsbPrintln(line);
+        s_usbPart++;
+        s_usbProgressMs = now;
+        if (s_usbPart >= s_usbParts) { s_usbPending = false; return; }
+    }
+    // Nobody reads the port: do not hold the buffer forever.
+    // Signed: s_usbProgressMs from millis() in apiUsbRequest may be later than 'now' from the start of the pass.
+    if ((int32_t)(now - s_usbProgressMs) > (int32_t)API_USB_STALL_MS) s_usbPending = false;
 }
 
 #endif  // NET_ENABLED

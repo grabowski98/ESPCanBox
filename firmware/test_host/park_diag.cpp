@@ -72,6 +72,7 @@ int main() {
         check(rtc.haveState == 0, "126 in the first 3.5 s after ignition on: not stored");
         r.run(0x00, 4000);
         check(rtc.haveState == 1 && rtc.state == 0 && r.flips == 0, "after 3.5 s, two equal 126 = 00: state ON stored, no report");
+        check(r.diag.comparedMark() == '-', "power-on: compared=- (not a wake-up, nothing to compare)");
         r.diag.notePress();
         r.diag.noteRelease();
         r.run(0x18, 1000);
@@ -83,7 +84,11 @@ int main() {
         Run r;
         r.diag.begin(&rtc, true);
         r.ignitionOn();
-        r.run(0x18, 6000);
+        r.run(0x18, 2000);
+        const char before = r.diag.comparedMark();
+        r.run(0x18, 4000);
+        check(before == '0' && r.diag.comparedMark() == '1',
+              "wake-up: compared=0 during the 3.5 s settle time (park-flips-asleep=0 means nothing yet), then 1");
         check(rtc.wakes == 1 && r.flips == 0 && rtc.flipsAsleep == 0 && rtc.presses == 1,
               "wake-up with 126 = 18 as before sleep: wakes=1, no change, counters kept");
     }

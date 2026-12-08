@@ -69,6 +69,9 @@
 // and the panel assume there is no 12 V.
 #define BOARD_HAS_VBAT_DIVIDER 1
 #define BOARD_PIN_STATUS_LED 38             // RGB LED on the Waveshare module
+// The LED on this Waveshare module (ESP32-S3-DEV-KIT-NXRX) takes red and green swapped: bench 06.12.2026,
+// proto v1: green (0,8,0) and dim green (0,2,0) lit red, blue (0,0,8) lit blue.
+#define BOARD_STATUS_LED_SWAP_RG 1
 // Emergency button on the target board: shorts to ground.
 #define BOARD_PIN_BUTTON 3                  // with internal pull-up (INPUT_PULLUP)
 // GPIO3 is an ESP32-S3 strapping pin (JTAG signal source). Per the ESP32-S3 datasheet (section on strapping

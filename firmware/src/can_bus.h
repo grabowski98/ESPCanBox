@@ -24,7 +24,7 @@ struct CanHealthInfo {
 };
 
 // false = the driver did not start.
-// txArmed = false (always in the five environments without transmission, and in the sixth without a valid arming):
+// txArmed = false (always in the environments without transmission, and in decoder_tx_wifi(_v2) without a valid arming):
 //   TWAI controller in LISTEN_ONLY mode and SLNT high. Two barriers, we are invisible to the car.
 // txArmed = true (only the program with CAN_TX_MODE = CAN_TX_SETTINGS; elsewhere the parameter is ignored):
 //   controller in NORMAL mode, SLNT still high (transceiver in silent mode). The transmitter is opened

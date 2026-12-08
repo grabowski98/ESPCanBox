@@ -143,7 +143,7 @@ cd ../..
 
 | Поле | Что туда записать |
 |---|---|
-| `id` | короткое имя в ASCII, показывается в консоли (`# profile: car=mine radio=xp`) и в панели |
+| `id` | короткое имя в ASCII, показывается в консоли (`# profile: car=mine radio=xp board=proto_v1`) и в панели |
 | `canBitrate` | измеренная скорость в бит/с |
 | `physicalLayer` | `vehicle::PhysicalLayer::UNKNOWN`, `HIGH_SPEED` или `LOW_SPEED_FT`. Только для информации: трансивер определяет плата. Оставьте `UNKNOWN`, пока не измерили |
 | `keys`, `keyCount` | таблица кнопок (ниже); `nullptr, 0`, если кнопок нет |
@@ -366,7 +366,7 @@ bool decodeBody(const CanFrame& f, vehicle::BodyState& out) {
     uvx platformio device monitor
     ```
 
-    Ожидаемый результат: `# profile: car=mine radio=xp` при запуске. Порт и режим загрузчика:
+    Ожидаемый результат: `# profile: car=mine radio=xp board=proto_v1` при запуске. Порт и режим загрузчика:
     [Прошивка](../quick-start/flash.md).
 
 `listen_mycar` — сборка только для прослушивания в параллельном режиме (рядом с адаптером): она

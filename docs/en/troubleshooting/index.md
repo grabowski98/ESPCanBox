@@ -111,7 +111,7 @@ Wi-Fi runs while (from the code, `firmware/lib/core/net_policy.h` and `firmware/
 
 After the bus goes quiet, Wi-Fi stays on only for a logged-in client that asked something in the
 last 60 s. That lasts at most 10 minutes, and only while the supply behind the input diode is at
-least 11.0 V (about 11.8 V at the battery), when the board measures it. After a start with a
+least 11.0 V behind the input diode on proto_v1 (about 11.8 V at the battery; board v2 measures at the input and uses 11.8 V), when the board measures it. After a start with a
 silent bus, the first 60 s count as such a request.
 
 From your home network (after `wifi sta`) the panel is read-only until you type `wifi lan on` on

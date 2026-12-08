@@ -167,7 +167,7 @@ have `Content-Length`.
 
 | HTTP | `error` | Meaning |
 |---|---|---|
-| 400 | `bad_request` | a required field is missing, wrong form, characters not allowed, too long; `detail` = name of the field. `detail` = `usb_only` for `wifi ...` commands and for `cantx reset` and `set NN VV` sent through `/api/cmd` |
+| 400 | `bad_request` | a required field is missing, wrong form, characters not allowed, too long; `detail` = name of the field. `detail` = `usb_only` for `wifi ...`, `ota ...` and `restart` commands and for `cantx reset` and `set NN VV` sent through `/api/cmd` |
 | 400 | `weak_password` | the new password breaks the rules (10..63 printable ASCII characters, no spaces) |
 | 400 | `bad_image` | the file is not a program for this chip or is damaged; `detail`: `short`, `header`, `verify` |
 | 400 | `wrong_product` | the file has no marker of this device, or it is another product |
@@ -272,7 +272,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
  "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
-         "batteryV":13.21,"outsideTempC":6.5,
+         "batteryPoint":"after_diode","batteryV":13.21,"batteryRailV":13.21,"vbatCal":0,"outsideTempC":6.5,
          "settings":{"raw260":"A41C8FBBC55000","ageMs":212,"state38":"0290A9B840",
                      "last":{"id":1,"value":1,"result":"refused","tookMs":0,"ageMs":5300,"frame":null},
                      "accepted":0,"notAccepted":0,"refused":1,"mask":2}},
@@ -280,7 +280,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
           "rear":[7,7,7],"front":[5,3,7],"beeping":true,"continuous":false},
  "radio": {"ok":true,"txEnabled":false,"heard":true,"ageMs":310,"on":true,"volume":12,"muted":false,
            "source":[1,0,0,0,0,0,0,0],"time":"2026-11-16 21:14",
-           "rxFrames":812,"rxAcks":0,"rxBadChecksum":0,"rxBadLength":0,"rxTimeouts":0,"rxStray":3,
+           "rxFrames":812,"rxAcks":0,"rxBadChecksum":0,"rxBadLength":0,"rxTimeouts":0,"rxStray":3,"rxLengthMismatch":0,
            "txFrames":0,"txAcks":0,"txSuppressed":455,"txQueue":0,"txQueueCap":24,"txDropped":0,
            "keysDropped":0,"txGated":37,"slotsFull":0,
            "settingCount":0,"lastSetting":[0,0],"airCount":0,"lastAir":[0,0],"unknownCount":0},
@@ -341,7 +341,7 @@ with a warning.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `built` | boolean | the program has transmit hardware (`false` in all environments except `decoder_tx_wifi`) |
+| `built` | boolean | the program has transmit hardware (`false` in all environments except `decoder_tx_wifi` and `decoder_tx_wifi_v2`) |
 | `armed` | boolean | transmission is armed in this start (gate in a state other than `none` and `disarmed`) |
 | `armNext` | boolean | a valid arming is stored, so the next start will be armed. After `cantx on`: `armNext` = `true` with `armed` = `false` until a restart; after `cantx off` both are `false` at once |
 | `state` | string | `none` (program without transmission), `disarmed`, `ready`, `opening`, `sending`, `cooldown`, `fault` (latch) |
@@ -360,7 +360,10 @@ with a warning.
 | `busy` | boolean | the car needs the device: reverse gear or active parking sensors (`carNeedsDevice()` in `diag_types.h`, the same condition as `carBusy` of `/api/ota/status`). In this state flash writes, the test beep and a restart are refused or wait. Added after 2.0.0; older firmware does not send it |
 | `lights` | boolean | lights on (frame `036`, with ignition on) |
 | `doors` | number (bits) or `null` | `null` until a door frame has come since start (`128` with the warning lamp off, or `1A1`). Open doors: 64 (`40`) driver, 128 (`80`) passenger, 16 (`10`) rear left, 32 (`20`) rear right, 8 (`08`) boot (measured: door test in the reference car). Known limit: when one of several open doors closes, the display may stay until all are closed |
-| `batteryV` | number with 2 decimals or `null` | supply voltage measured on the board BEHIND the input diode, about 0.8 V (0.7-0.9 V) below the battery (the drop is not measured exactly); `null` when the board has no divider or no 12 V is present (below 6 V; on USB power the divider gives 0..1.5 V of noise). The panel then shows "no 12 V (powered from USB)", and `stat` prints `supply=no 12V (x.xxV)` |
+| `batteryPoint` | `"after_diode"` or `"input"` | where the board measures 12 V (board header `BOARD_VBAT_AFTER_DIODE`): proto_v1 behind the input diode, board v2 at the input. The panel picks the label by it. Added after 2.0.0; older firmware does not send it (= behind the diode) |
+| `batteryV` | number with 2 decimals or `null` | supply voltage: the battery when the board was calibrated with `vcal` (`batteryRailV` + `vbatCal`), else measured on the board at the point given by `batteryPoint`; on proto_v1 BEHIND the input diode, about 0.8 V (0.7-0.9 V) below the battery (the drop is not measured exactly); `null` when the board has no divider or no 12 V is present (below 6 V; on USB power the divider gives 0..1.5 V of noise). The panel then shows "no 12 V (powered from USB)", and `stat` prints `supply=no 12V (x.xxV)` |
+| `batteryRailV` | number with 2 decimals or `null` | always the voltage at the measuring point (`batteryPoint`), without the calibration; `null` like `batteryV`. The Wi-Fi power policy uses this value. Added after 2.0.0 |
+| `vbatCal` | integer | supply calibration offset in mV from the console command `vcal` (-500..2000), `0` = not calibrated. Added after 2.0.0 |
 | `outsideTempC` | number with 1 decimal or `null` | outside temperature from frame `0F6`, step 0.5 °C; `null` without a fresh frame |
 | `settings` | object | vehicle settings (personalisation), read only; table below. Programs older than 0.8.0 do not send it |
 
@@ -415,6 +418,7 @@ with its status.
 | `source` | array of 8 numbers 0..255 | raw data of the sound source frame (`C0`) |
 | `time` | string `YYYY-MM-DD hh:mm` or `null` | time given by the radio |
 | `rxFrames`, `rxAcks`, `rxBadChecksum`, `rxBadLength`, `rxTimeouts`, `rxStray` | number | reception: good frames, acknowledgements, bad checksum, bad length, truncated frames, bytes outside frames |
+| `rxLengthMismatch` | number | malformed `C5` frames of the radio (length byte 2, five data bytes, checksum over all five): recognised and dropped, not counted in `rxBadChecksum` / `rxStray` |
 | `txFrames`, `txAcks`, `txSuppressed` | number | frames sent, acknowledgements sent, frames prepared but not sent (`listen` mode) |
 | `txQueue`, `txQueueCap` | number | frames waiting to be sent, and the queue size |
 | `txDropped`, `keysDropped` | number | frames and button events lost because a queue was full |
@@ -560,7 +564,9 @@ One console line, as typed on USB. The commands are described on [USB console](c
 
 Body: `line=<command>`. After decoding 1..127 characters, printable ASCII only (codes 32..126).
 A line whose first word is `wifi` is refused at once and reaches neither the queue nor the log
-(`400 bad_request`, `detail` `usb_only`): Wi-Fi commands contain passwords.
+(`400 bad_request`, `detail` `usb_only`): Wi-Fi commands contain passwords. The same for a line
+whose first word is `ota` (firmware update over the USB console; over Wi-Fi use `POST /api/ota`)
+and for `restart` / `restart force` (immediate restart, USB console only; here use `POST /api/restart`).
 CAN transmit commands are checked here too: `cantx reset` and `set NN VV` give `400 bad_request`,
 `detail` `usb_only`; `cantx on`, `cantx off`, `vset on NN`, `vset off NN` from a client outside
 the device network give `403 ap_only` (also after `wifi lan on`). A client on the device network
@@ -727,6 +733,9 @@ The panel suggests reconnecting to the device network after 20 s of waiting.
 The file to upload: `.pio/build/<environment>/firmware.bin`. A merged image that starts at address
 0 is refused.
 
+Through the USB cable only (for example the tablet app that forwards the panel) the same update runs
+in console lines, not through this API: [USB console, firmware update over USB](console.md#firmware-update-over-usb-ota).
+
 > [!WARNING]
 > **Update only while parked**
 >
@@ -858,6 +867,16 @@ the upload answer: equal = the new program runs; different = a rollback happened
 Errors: `401`, `429`, `503 not_ready`. The first call after the device starts (and the first after
 every upload) can take up to about 2 s: the device then scans the second program slot.
 
+Also over the USB cable (`api <id> GET /api/ota/status`, read only, since 2.0.1): the same JSON, but the device
+does not scan the second slot inside the request (the main loop must not stop for it). The first request starts
+a scan in the main loop, one 4 KB chunk per pass (usually done within 2 s); until it ends `other.scanned` is
+`false` (only `slot`, `image` and `bootable` are filled) and `canRollback` is `false` unless the running program
+is `pending`: ask again. A scan over Wi-Fi gives the same result. After the scan `canRollback` over USB means: a
+program of this project that the bootloader may start; the full check of the image (SHA-256) is done when the
+rollback switches to it, and a damaged image is refused there. After an upload over USB a client reads `state` here until it is
+`valid`: do not reset the board while it is `pending` (opening the serial port with DTR/RTS can reset it), or
+the bootloader marks the new program aborted and starts the previous one.
+
 ```json
 {"state":"valid","slotSize":3342336,"confirmInMs":0,"busy":false,"carBusy":false,
  "restartPending":false,"restartReason":"none","canRollback":true,
@@ -874,7 +893,7 @@ every upload) can take up to about 2 s: the device then scans the second program
 | `state` | string | state of the running program: `none`, `valid`, `pending` (as `sys.otaState`) |
 | `slotSize` | number, bytes | the largest file that can be uploaded |
 | `confirmInMs` | number | with `pending`: time left until the earliest confirmation; otherwise 0 |
-| `busy` | boolean | an upload is running (an HTTP client in practice sees `false`) |
+| `busy` | boolean | an upload is running, over Wi-Fi or over the USB console (since 2.0.1 also USB) |
 | `carBusy` | boolean | reverse gear or active sensors: upload, rollback and restart would be refused now |
 | `restartPending` | boolean | a restart is scheduled |
 | `restartReason` | string | `none`, `user`, `ota`, `rollback` |
@@ -893,11 +912,18 @@ every upload) can take up to about 2 s: the device then scans the second program
 | `last.result` | string | the last upload since the device started: `none`, `ok`, `error` |
 | `last.error` | string | error word of the last failed upload; empty when none |
 | `last.bytes` | number | bytes of the last file received |
+| `usb.state` | string | the USB console upload session (since 2.0.1): `idle`, `receiving`, `done` (accepted, restart pending) |
+| `usb.next`, `usb.size` | number | offset expected in the next `ota data` line; announced file size (as `ota status`) |
 
 ### POST /api/ota/rollback
 
 Go back to the previous program. No body. Address parameters: `force=1`, `mode=1` with the same
 meaning as for the upload, checked against the program in the second slot (`other`).
+
+Also over the USB cable since 2.0.1 (`api <id> POST /api/ota/rollback[?force=1&mode=1]`, the body may be
+empty): the same checks in the same order (`lib/core/ota_rollback.h`, shared with Wi-Fi), USB counts as the
+device's own network. Until the main loop has scanned the second slot the answer is `503 busy`: read
+`GET /api/ota/status` and try again.
 
 - `pending` state: the running (new) program is rejected and the previous one comes back. `force`
   is not needed; `mode=1` is needed when the program in the second slot has another operating mode
