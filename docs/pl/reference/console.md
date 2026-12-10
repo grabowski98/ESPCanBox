@@ -25,7 +25,7 @@ Potrzebujesz uv i kodu repozytorium, zobacz [Wgraj program](../quick-start/flash
     ```
 
 4. Naciśnij Enter, wpisz `ver` i naciśnij Enter. Oczekiwane: linia zaczynająca się od `[ver]`, na
-   przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`.
+   przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes env=listen`.
 5. Monitor zamykasz klawiszami Ctrl+C.
 
 Jeśli monitor nie może otworzyć portu, używa go inny program (drugi monitor, wgrywanie). Zamknij
@@ -90,7 +90,8 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
 |---|---|
 | `stat` | Tryb, stan sterowników, liczniki CAN, zapłon, ACC, wsteczny, światła, ostatnia ramka czujników parkowania i brama nadawania CAN. Szczegóły niżej. |
 | `radio` | Co przyszło z radia przez UART: liczniki ramek, błędy (na końcu pierwszej linii: `bad length` = bajt długości większy niż bufor ramki, `length mismatch` = wadliwa ramka `C5` wysyłana przez niektóre radia, liczona osobno, żeby `bad checksum` i `garbage` pokazywały tylko prawdziwe błędy linii), ostatnia głośność, czas i źródło. |
-| `ver` | Produkt, wersja, tryb i czas kompilacji, na przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`. |
+| `sleeplog` | Dziennik głębokiego snu od ostatniej utraty zasilania: liczba uśpień, wybudzeń przez magistralę i restartów, potem 8 ostatnich uśpień (czas pracy przed snem, długość snu, co obudziło, ile temu) i obecny czas pracy, na przykład `[sleep] #1 awake 300s, then slept 28800s, woke by bus 60s ago`. Trzymany w pamięci RTC (znika przy utracie zasilania); czasy z zegara RTC, z błędem kilku %. |
+| `ver` | Produkt, wersja, tryb i czas kompilacji, a na końcu `env=` wariant programu (środowisko PlatformIO, jak `sys.env` w `/api/status`; puste w programach do 2.1.0), na przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes env=listen`. |
 | `help` | Lista poleceń w czterech liniach (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Każde nieznane polecenie wypisuje `Unknown command: "..."` i tę samą listę. |
 
 `stat` wypisuje linie takie jak te:
@@ -136,6 +137,7 @@ Drugi i trzeci powinny zostać na 0 (trzeci liczy ramki, których protokół rad
 
 | Polecenie | Co robi |
 |---|---|
+| `tone`, `tone HZ`, `tone default` | Ton pikania czujników parkowania i `test`: bez argumentu pokazuje go (`[audio] tone=498Hz (car default)`), `tone 800` zapisuje 800 Hz (300 do 2500, całe Hz), `tone default` wraca do tonu brzęczyka auta (498 Hz, zmierzony). Zapisywany w ustawieniach (flash), nie w kopii ustawień; pomijany przy wstecznym albo aktywnych czujnikach. Inny argument jest odrzucany: `[audio] usage: ...`, ton bez zmian. |
 | `vol N` | Głośność pikania, `N` = 0 do 100 procent (sama liczba). Urządzenie ogranicza ją do swojej górnej granicy (80 %, `AUDIO_VOLUME_MAX` w `firmware/src/config.h`) i to mówi. Inny argument (`vol abc`) jest odrzucany: `[audio] usage: ...`, głośność bez zmian. |
 | `test` | 1,5 s próbnego pikania, bez auta. |
 
@@ -220,7 +222,7 @@ albo `[cantx] REFUSED: this program cannot transmit on CAN`.
 
 | Polecenie | Co robi | Skąd wolno |
 |---|---|---|
-| `cantx` | Stan: zbudowane czy nie, uzbrojone teraz, uzbrojone po restarcie, tryb kontrolera, maska, stan bramy, liczniki, TEC / REC (liczniki błędów nadawania i odbioru), przyczyna blokady. | zewsząd |
+| `cantx` | Stan: zbudowane czy nie, uzbrojone teraz, uzbrojone po restarcie, tryb kontrolera, maska, stan bramy, liczniki, TEC / REC (liczniki błędów nadawania i odbioru), przyczyna blokady. | zewsząd W linii `controller:` `no ack=` liczy KAŻDE nieudane nadanie (alert TWAI `TX_FAILED`), nie tylko brak potwierdzenia: błąd bitu (np. rozpięta zworka nadawania JP2 na płytce v2) też tam trafia; rodzaj błędu nie jest zapisywany. |
 | `cantx on` | Zapisuje uzbrojenie. Działa **po restarcie** urządzenia i tylko dla tego konkretnego programu (zapisywany jest napis kompilacji). Wgranie dowolnego innego programu rozbraja. | USB, panel w sieci urządzenia |
 | `cantx off` | Rozbraja od razu i to zapisuje. Kontroler wraca do trybu tylko nasłuchu przy następnym starcie. | USB, panel w sieci urządzenia |
 | `cantx reset` | Zdejmuje blokadę bramy nadawania po błędzie. | tylko USB |

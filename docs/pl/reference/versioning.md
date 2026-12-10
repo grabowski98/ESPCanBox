@@ -104,8 +104,9 @@ wgrywanym pliku i odrzuca plik bez niej albo z innym produktem.
 - Ciąg początkowy to bajt `7F`, 9 znaków `fwid_magic`, bajt `7F`, bajt `00`.
 - Produkt to wartość `fw_product` (najwyżej 15 znaków).
 - W obrazie może być dokładnie jedna kopia ciągu początkowego.
-- Nowe pola mogą tylko wykorzystać bajt zarezerwowany albo powiększyć strukturę na końcu;
-  przesunięcia istniejących pól zostają bez zmian.
+- Ostatni bajt (+71, dawniej zarezerwowany) od obrazów nowszych niż 2.1.0 zawiera wariant programu
+  (`firmware/lib/core/fw_variant.h`). Nowe pola mogą tylko wykorzystać wolne bity tego bajtu albo
+  powiększyć strukturę na końcu; przesunięcia istniejących pól zostają bez zmian.
 
 ### 4. Tożsamość projektu {#4-project-identity}
 

@@ -99,8 +99,9 @@ uploaded file and refuses a file without it or with another product.
 - The start string is byte `7F`, the 9 characters of `fwid_magic`, byte `7F`, byte `00`.
 - The product is the `fw_product` value (at most 15 characters).
 - Exactly one copy of the start string may exist in an image.
-- New fields may only use the reserved byte or grow the structure at the end; the offsets of the
-  existing fields stay.
+- The last byte (+71, once reserved) holds the firmware variant since the images after 2.1.0
+  (`firmware/lib/core/fw_variant.h`). New fields may only use the free bits of that byte or grow the
+  structure at the end; the offsets of the existing fields stay.
 
 ### 4. Project identity
 

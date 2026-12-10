@@ -199,6 +199,7 @@ class Device:
         self.keymap = list(DEFAULT_MAP)
         self.keymap_saved = False           # "NVS" key table stored (False = profile defaults, export null)
         self.volume = VOLUME_DEFAULT
+        self.tone_hz = 0             # "tone": 0 = car tone (lib/core/beep_tone.h)
         self.volume_saved = None            # stored volume (None = nothing stored, export null)
         self.ui_lang = None                 # panel language stored in the device (None = English)
         self.wifi_sta = None                # name of the saved home network
@@ -224,7 +225,9 @@ class Device:
                         "elf": SHOT_ELF if shot else "%016X" % random.getrandbits(64),
                         # canTx byte of the marker (+70): 0 = the program cannot transmit on the car CAN;
                         # 1 with the --can-tx option (program decoder_tx_wifi)
-                        "canTx": 1 if getattr(args, "can_tx", False) else 0}
+                        "canTx": 1 if getattr(args, "can_tx", False) else 0,
+                        # variant byte (+71, lib/core/fw_variant.h): board proto_v1 = 1, v2 = 2
+                        "variant": 2 if getattr(args, "board_v2", False) else 1}
         # Transmitting frame 15B (since 1.0.0): arming = the build string of the program in which
         # "cantx on" was entered; valid only for the same program and only after a restart.
         self.tx_tag = None                  # build string saved in "NVS"
@@ -619,6 +622,23 @@ class Device:
                 self.log("[audio] volume=%d%%" % self.volume)
             else:
                 self.log("[audio] volume=%d%% (below 15%% only until restart)" % self.volume)
+        elif line == "tone" or line.startswith("tone "):
+            arg = line[5:].strip(" ")
+            if not arg:
+                self.log("[audio] tone=%dHz (%s)" % (self.tone_hz or 498, "set; car default 498Hz" if self.tone_hz else "car default"))
+            elif busy:
+                self.log("[audio] tone skipped: the car needs the device (reverse / sensors), try again shortly")
+            elif arg == "default":
+                self.tone_hz = 0
+                self.log("[audio] tone=498Hz (car default)")
+            elif arg.isdigit() and len(arg) <= 5 and 300 <= int(arg) <= 2500:
+                self.tone_hz = int(arg)
+                self.log("[audio] tone=%dHz" % self.tone_hz)
+            else:
+                self.log("[audio] usage: tone 300-2500 (Hz) | tone default; tone unchanged")
+        elif line == "sleeplog":
+            self.log("[sleep] sleeps=0 wake-ups by bus=0 restarts=0 clock-resets=0 rtc=%ds (since power loss; RTC clock, a few %% off)" % int(now / 1000))
+            self.log("[sleep] now awake %ds (last 0 of 0 sleeps shown)" % int(now / 1000))
         elif line == "vcal" or line.startswith("vcal "):
             self.run_vcal(line[5:].strip(" "), busy)
         elif line == "test":
@@ -838,6 +858,8 @@ class Device:
         s = {
             "sys": {"version": r["version"], "build": r["build"], "elf": r["elf"], "mode": r["mode"],
                     "canTx": r.get("canTx", 0) != 0,
+                    "env": variant_name(r["mode"], r["net"], r.get("canTx", 0), r.get("variant", 0)),
+                    "board": {1: "proto_v1", 2: "v2", 3: "other"}.get(r.get("variant", 0) & 3, ""),
                     "boot": self.boot, "uptimeMs": now, "resetReason": "poweron",
                     "heapFree": 182344, "heapMin": 151208, "heapLargest": 110580,
                     "loopBusyPct": 7, "cpu0Pct": 12, "loopMaxUs": 1840, "loopsPerSec": 992,
@@ -868,7 +890,7 @@ class Device:
                       "txQueueCap": 24, "txDropped": 0, "keysDropped": 0, "txGated": 0, "slotsFull": 0,
                       "settingCount": 0,
                       "lastSetting": [0, 0], "airCount": 0, "lastAir": [0, 0], "unknownCount": 0},
-            "audio": {"ok": True, "volume": self.volume, "volumeMax": VOLUME_MAX},
+            "audio": {"ok": True, "volume": self.volume, "volumeMax": VOLUME_MAX, "toneHz": self.tone_hz or 498, "toneSet": self.tone_hz != 0, "toneDefaultHz": 498, "toneMinHz": 300, "toneMaxHz": 2500},
             "wifi": {"on": True, "phase": "running", "apSsid": IDENT["PROJECT_AP_SSID_PREFIX"] + (SHOT_AP_SUFFIX if self.args.screenshot else "MOCK"), "apIp": "10.50.8.1",
                      "apChannel": 1, "apStations": 1, "staConfigured": sta, "staSsid": self.wifi_sta or "",
                      "staConnected": False, "staIp": None, "staRssi": None, "staLastReason": self.sta_reason,
@@ -908,11 +930,12 @@ class Device:
         if o is None:
             other = {"slot": "app1" if self.running["slot"] == "app0" else "app0", "image": False, "scanned": True,
                      "known": False, "bootable": False, "version": None, "build": None, "mode": None, "canTx": None,
-                     "net": None, "elf": None}
+                     "net": None, "elf": None, "env": None}
         else:
             other = {"slot": o["slot"], "image": True, "scanned": True, "known": True, "bootable": True,
                      "version": o["version"], "build": o["build"], "mode": o["mode"],
-                     "canTx": o.get("canTx", 0) != 0, "net": o["net"], "elf": o.get("elf")}
+                     "canTx": o.get("canTx", 0) != 0, "net": o["net"], "elf": o.get("elf"),
+                     "env": variant_name(o["mode"], o["net"], o.get("canTx", 0), o.get("variant", 0)) or None}
         now = self.now()
         return {"state": self.ota_state, "slotSize": SLOT_SIZE,
                 "confirmInMs": max(0, self.confirm_at - now) if (self.ota_state == "pending" and self.confirm_at) else 0,
@@ -1025,7 +1048,19 @@ def find_ident(buf):
         return "".join(chr(c) if 32 <= c < 127 else "?" for c in raw)
     return {"product": cs(12, 16), "version": cs(28, 16), "build": cs(44, 24),
             "mode": "decoder" if buf[i + 68] == 1 else "listen", "net": buf[i + 69] == 1,
-            "canTx": buf[i + 70]}      # raw byte; up to 0.6.0 this place was a reserved byte = 0
+            "canTx": buf[i + 70],      # raw byte; up to 0.6.0 this place was a reserved byte = 0
+            "variant": buf[i + 71]}    # after 2.1.0: board and build extras (lib/core/fw_variant.h); 0 = not known
+
+
+def variant_name(mode, net, can_tx, v):
+    """Environment name from the marker, as lib/core/fw_variant.h; "" when not known."""
+    board = v & 3
+    if board == 0:
+        return ""
+    ex = (v >> 2) & 3
+    tx = "" if not can_tx else ("_tx1a9" if ex == 1 else "_tx1a9r" if ex == 2 else "_tx")
+    return (("decoder" if mode == "decoder" else "listen") + tx + ("_generic" if v & 0x10 else "") +
+            ("_custom" if v & 0x20 else "") + ("_wifi" if net else "") + ("_v2" if board == 2 else "_other" if board == 3 else ""))
 
 
 # ---------- HTTP server ----------

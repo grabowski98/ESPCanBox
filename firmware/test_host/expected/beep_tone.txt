@@ -1,0 +1,13 @@
+### beep_tone
+--- tone played ---
+OK    nothing stored: the car profile tone (498 Hz, the car's buzzer)
+OK    stored 800 Hz: 800 Hz
+OK    stored value out of range (another firmware): car tone
+OK    range ends 300 and 2500 Hz accepted
+--- console argument ---
+OK    "800" -> 800 Hz
+OK    range ends
+OK    refused (value kept): empty, out of range, sign, decimal, exponent, unit, space, too long
+OK    no argument
+beep_tone: 8 checks, 0 errors
+### code=0

@@ -19,7 +19,7 @@ struct FwIdent {
     uint8_t mode;          // 0 = alongside the box, 1 = decoder
     uint8_t net;           // 1 = the image has the web panel and network update
     uint8_t canTx;         // 1 = the image can transmit on the car's CAN (since 0.7.0; in older images the byte = 0)
-    uint8_t reserved;
+    uint8_t variant;       // board and build extras (lib/core/fw_variant.h; until 2.1.0 reserved, always 0)
 };
 
 // Whether switching from the running program to another image requires a separate confirmation (parameter mode=1,

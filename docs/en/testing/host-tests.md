@@ -92,6 +92,9 @@ A short map. The script itself (`firmware/tools/run_host_tests.sh`) has a commen
 | `api_line`, `tablet_lines` | the USB lines for the tablet app: `api` requests and `#api` responses, `#car`, `#car2`, `#key` | synthetic |
 | `usb_ota` | firmware update over the USB console: `ota` lines and `#ota` replies, SHA-256 test vectors, full upload to a fake flash, repeated line, wrong offset, bad hash, timeout, abort, image checks | synthetic |
 | `ota_rollback` | going back to the previous program: the checks of `POST /api/ota/rollback` in order (shared by Wi-Fi and USB, consents, mode marker) and the scan of the other slot in 4 KB steps (marker across chunks, no marker, read error, cancel) | synthetic images |
+| `fw_variant` | firmware variant name from the marker (`lib/core/fw_variant.h`): every environment of `platformio.ini` and the experimental transmit builds give their own name, image without the variant byte | synthetic |
+| `beep_tone` | the beep tone of `tone` (`lib/core/beep_tone.h`): stored value check, the tone played, console argument | synthetic |
+| `sleep_log` | the deep sleep log of `sleeplog` (`lib/core/sleep_log.h`): fresh record after power-on, sleeps ended by the bus or a restart, ring of the last 8, clock reset, printed lines | synthetic |
 | `panel_logic` | the page-independent logic of the web panel (`web/app.js`, object `LOGIC`): CAN ID filter, live view scrolling, key table, queued commands, supply voltage calibration form, API words in every dictionary. Needs Node; without it the test is skipped (exit code 0) | synthetic |
 | `golden_stream` (three passes) | the full stream to the radio, the outputs and the console, byte for byte | five recordings and four variants, see [Golden files](golden-files.md) |
 

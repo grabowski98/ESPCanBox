@@ -216,6 +216,12 @@ test_one tablet_lines "tablet_lines.cpp"
 test_one supply_usb ""
 # Supply voltage calibration "vcal": offset, shown voltage, console argument (header only).
 test_one vbat_cal ""
+# Beep tone "tone": stored value, tone played, console argument (header only).
+test_one beep_tone ""
+# Firmware variant name from the marker (environment / release file name), header only.
+test_one fw_variant ""
+# Deep sleep log for "sleeplog": sleeps, wake-ups, ring of the last entries (header only).
+test_one sleep_log ""
 # Firmware update over the USB console ("ota" lines, SHA-256, session state machine) with a fake flash.
 test_one usb_ota "usb_ota.cpp fw_sha256.cpp fw_ident.cpp web_auth.cpp api_line.cpp"
 # Going back to the previous program: decision rules (Wi-Fi and USB) and the slot scan in steps.

@@ -578,7 +578,7 @@ static void testCanTx() {
     raw[70] = 1;
     FwIdent f;
     memcpy(&f, raw, sizeof(f));
-    check(f.mode == 1 && f.net == 1 && f.canTx == 1 && f.reserved == 0, "canTx: byte 70 of the marker (mode 68, net 69, reserve 71)");
+    check(f.mode == 1 && f.net == 1 && f.canTx == 1 && f.variant == 0, "canTx: byte 70 of the marker (mode 68, net 69, reserve 71)");
 
     FwIdent run0 = makeIdent(PRODUCT, 1);    // running firmware without transmission
     check(run0.canTx == 0, "canTx: zeroed marker = no transmit");
@@ -648,12 +648,12 @@ static void testImage060(const char* path) {
     const FwIdent& id = old.ident();
     std::printf("      product %.15s, version %.15s, built %.23s, mode %u, net %u, canTx %u, reserve %u\n",
                 id.product, id.version, id.build, (unsigned)id.mode, (unsigned)id.net, (unsigned)id.canTx,
-                (unsigned)id.reserved);
+                (unsigned)id.variant);
     check(fwIdentAcceptable(id, LEGACY_FW_PRODUCT, true), "image 0.6.0: prototype product with network");
     check(!fwIdentAcceptable(id, PRODUCT, true), "image 0.6.0: prototype product rejected by this firmware");
     check(memcmp(id.version, "0.6.0", 6) == 0, "image 0.6.0: version 0.6.0");
     check(id.mode == 1, "image 0.6.0: decoder mode");
-    check(id.canTx == 0 && id.reserved == 0, "image 0.6.0: canTx = 0 (no transmit)");
+    check(id.canTx == 0 && id.variant == 0, "image 0.6.0: canTx = 0 (no transmit)");
     FwIdent run = ref;    // running firmware 0.7.0: decoder, canTx = 0
     check(!fwIdentModeChange(run, id.mode, id.canTx), "image 0.6.0: going back from 0.7.0 without asking about the mode");
 }

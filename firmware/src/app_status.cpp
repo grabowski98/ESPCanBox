@@ -89,6 +89,7 @@ void appPublishStatus(uint32_t now, bool busAlive, const BeeperOutput& out) {
     snap.slotsFull = decoder.link().slotsFull();
     snap.keysDropped = decoder.keys().dropped();
     snap.audioVolume = audioVolume();
+    snap.toneHz = settingsToneHz();
     uint8_t n = 0;
     for (uint8_t i = 0; i < xp::KeyCustomizer::MAP_SIZE; i++) {
         const xp::KeyCustomizer::Entry& e = decoder.keyMap().entry(i);

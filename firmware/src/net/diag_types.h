@@ -144,6 +144,7 @@ struct StatusSnapshot {
 
     // --- sound ---
     uint8_t audioVolume = 0;         // audioVolume(), percent
+    uint16_t toneHz = 0;             // settingsToneHz(): 0 = car profile tone
 
     // --- keys ---
     uint8_t keyMapCount = 0;                             // number of valid keyMap entries

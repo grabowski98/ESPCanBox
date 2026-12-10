@@ -47,6 +47,25 @@
     },
     // Console line for the device: always a dot and two decimals, whatever the page language.
     vcalCmd: function (volts) { return 'vcal ' + volts.toFixed(2); },
+    // Beep tone command: 0 = back to the car tone, else whole Hz (the device checks the range).
+    // Firmware variant name (environment / release file name) from the marker, the same rules as
+    // lib/core/fw_variant.h: '' when not known (variant byte 0, images up to 2.1.0).
+    fwVariant: function (decoder, net, canTx, v) {
+      const board = v & 3;
+      if (board === 0) return '';
+      const ex = (v >> 2) & 3;
+      const tx = !canTx ? '' : ex === 1 ? '_tx1a9' : ex === 2 ? '_tx1a9r' : '_tx';
+      return (decoder ? 'decoder' : 'listen') + tx + ((v & 0x10) ? '_generic' : '') + ((v & 0x20) ? '_custom' : '') +
+        (net ? '_wifi' : '') + (board === 2 ? '_v2' : board === 3 ? '_other' : '');
+    },
+    // Another variant than the running one: only when both are known (older firmware or images give '').
+    variantDiffers: function (fileEnv, curEnv) { return !!fileEnv && !!curEnv && fileEnv !== curEnv; },
+    // A planned restart held back by the car (radio ACC on or the car needs the device): /api/status sys.restartPending
+    // with car.acc or car.busy. Missing fields (older firmware) = false.
+    restartHeldByCar: function (st) {
+      return !!(st && st.sys && st.sys.restartPending === true && st.car && (st.car.acc === true || st.car.busy === true));
+    },
+    toneCmd: function (hz) { return hz === 0 ? 'tone default' : 'tone ' + Math.round(hz); },
     // Reading without the calibration: car.batteryRailV (after 2.0.0); an older image has only batteryV,
     // which is the same thing as long as it is not calibrated. null = no 12 V on the board.
     vcalRail: function (car) {
@@ -247,7 +266,8 @@
     // volWant: volume sent from the slider, waiting to be seen in the state (same reason as txWant).
     // vcalWant: calibration offset sent from the System tab ({mv, at}), waiting to be seen in the state.
     // uploading: a firmware image is being sent; the device serves one request at a time, so nothing else is asked.
-    statusAt: 0, txWant: null, volWant: null, vcalWant: null, uploading: false, tabRestored: false
+    // toneWant: beep tone sent from its slider or the default button ({v, at}; v 0 = the car tone).
+    statusAt: 0, txWant: null, volWant: null, toneWant: null, vcalWant: null, uploading: false, tabRestored: false
   };
   // Saved password: sessionStorage (this tab only, the default) or, with "Remember on this device",
   // localStorage (every tab, survives a browser restart). Same key in both; read session first, then local.
@@ -540,7 +560,7 @@
     K.tx = kvGrid($('kv-tx'), [['now', 'tx.kv.now'], ['next', 'tx.kv.next'], ['gate', 'tx.kv.gate'], ['last', 'tx.kv.last'], ['cnt', 'tx.kv.counters'], ['items', 'tx.kv.items']]);
     K.radio = kvGrid($('kv-radio'), [['ok', 'radio.kv.uart'], ['tx', 'radio.kv.tx'], ['heard', 'radio.kv.heard'], ['age', 'radio.kv.age'], ['on', 'radio.kv.on'], ['vol', 'radio.kv.volume'], ['muted', 'radio.kv.muted'], ['src', 'radio.kv.source'], ['srcraw', 'radio.kv.source_raw'], ['time', 'radio.kv.time']]);
     K.link = kvGrid($('kv-link'), [['rxFrames', 'link.kv.rx_frames'], ['rxAcks', 'link.kv.rx_acks'], ['rxBadChecksum', 'link.kv.rx_bad_checksum'], ['rxBadLength', 'link.kv.rx_bad_length'], ['rxLengthMismatch', 'link.kv.rx_length_mismatch'], ['rxTimeouts', 'link.kv.rx_timeouts'], ['rxStray', 'link.kv.rx_stray'], ['txFrames', 'link.kv.tx_frames'], ['txAcks', 'link.kv.tx_acks'], ['txSuppressed', 'link.kv.tx_suppressed'], ['txQueue', 'link.kv.tx_queue'], ['txDropped', 'link.kv.tx_dropped'], ['keysDropped', 'link.kv.keys_dropped'], ['txGated', 'link.kv.tx_gated'], ['slotsFull', 'link.kv.slots_full'], ['settings', 'link.kv.settings'], ['air', 'link.kv.air'], ['unknownCount', 'link.kv.unknown']]);
-    K.sys = kvGrid($('kv-sys'), [['version', 'sys.kv.version'], ['build', 'sys.kv.build'], ['elf', 'sys.kv.elf'], ['mode', 'sys.kv.mode'], ['uptime', 'sys.kv.uptime'], ['reset', 'sys.kv.reset'], ['ota', 'sys.kv.ota'], ['temp', 'sys.kv.temp'], ['audio', 'sys.kv.audio']]);
+    K.sys = kvGrid($('kv-sys'), [['version', 'sys.kv.version'], ['env', 'sys.kv.env'], ['build', 'sys.kv.build'], ['elf', 'sys.kv.elf'], ['mode', 'sys.kv.mode'], ['uptime', 'sys.kv.uptime'], ['reset', 'sys.kv.reset'], ['ota', 'sys.kv.ota'], ['temp', 'sys.kv.temp'], ['audio', 'sys.kv.audio']]);
     K.load = kvGrid($('kv-load'), [['loop', 'load.kv.loop'], ['loopMax', 'load.kv.loop_max'], ['loops', 'load.kv.loops'], ['cpu0', 'load.kv.cpu0'], ['heap', 'load.kv.heap'], ['heapMin', 'load.kv.heap_min'], ['heapLargest', 'load.kv.heap_largest'], ['stacks', 'load.kv.stacks'], ['hubDrops', 'load.kv.hub_drops']]);
     K.wifi = kvGrid($('kv-wifi'), [['phase', 'wifi.kv.phase'], ['ap', 'wifi.kv.ap'], ['apIp', 'wifi.kv.ap_ip'], ['chan', 'wifi.kv.channel'], ['stations', 'wifi.kv.stations'], ['sta', 'wifi.kv.sta'], ['staState', 'wifi.kv.sta_state'], ['staIp', 'wifi.kv.sta_ip'], ['rssi', 'wifi.kv.rssi'], ['reason', 'wifi.kv.reason'], ['host', 'wifi.kv.host'], ['step', 'wifi.kv.step'], ['fails', 'wifi.kv.fails'], ['lan', 'wifi.kv.lan']]);
   }
@@ -796,6 +816,7 @@
       setText($('vol-val'), audio.volume + ' %');
     }
     vr.disabled = !audio.ok;
+    renderTone(audio);
     // car.busy (firmware after 2.0.0; absent in older ones = not known = enabled): the device would skip the test
     $('btn-test').disabled = car.busy === true;
     show($('test-busy'), car.busy === true);
@@ -839,6 +860,7 @@
 
     // System
     setText(K.sys.version, sys.version);
+    setText(K.sys.env, sys.env || null);   // firmware after 2.1.0; absent in older = dash
     setText(K.sys.build, sys.build);
     setText(K.sys.elf, sys.elf);
     setText(K.sys.mode, modeWord(sys.mode));
@@ -981,6 +1003,45 @@
     // /api/cmd only queued the line: renderStatus waits for the new volume and reports when it does not come.
     S.volWant = { v: v, at: Date.now() };
     if (v < 15) toast(t('park.vol_low', { v: v }));
+  }
+
+  // Beep tone ("tone N" / "tone default"): same rules as the volume slider (a flash write per change, sent when
+  // the slider is released, the state does not overwrite the slider while it is moved or the change is pending).
+  // Fields audio.toneHz / toneSet / toneDefaultHz / toneMinHz / toneMaxHz: firmware after 2.1.0; without them the
+  // controls are hidden.
+  let toneHoldUntil = 0;
+  function toneHeld() { return Date.now() < toneHoldUntil || S.toneWant !== null; }
+  function renderTone(audio) {
+    const tr = $('tone-range');
+    const have = typeof audio.toneHz === 'number';
+    tr.hidden = !have;
+    $('tone-val').parentNode.hidden = !have;
+    $('btn-tone-default').hidden = !have;
+    if (!have) return;
+    if (S.toneWant) {
+      // v 0 = back to the car tone: done when the device says nothing is set
+      const seen = S.toneWant.v === 0 ? (audio.toneSet ? -1 : 0) : (audio.toneSet ? audio.toneHz : -1);
+      const w = LOGIC.wantState(seen, S.toneWant.v, Date.now() - S.toneWant.at, WANT_MS);
+      if (w !== 'wait') { S.toneWant = null; if (w === 'failed') toast(t('tx.not_saved'), true); }
+    }
+    if (!toneHeld()) {
+      if (String(tr.min) !== String(audio.toneMinHz)) tr.min = audio.toneMinHz;
+      if (String(tr.max) !== String(audio.toneMaxHz)) tr.max = audio.toneMaxHz;
+      if (String(tr.value) !== String(audio.toneHz)) tr.value = audio.toneHz;
+      setText($('tone-val'), t(audio.toneSet ? 'park.tone_set' : 'park.tone_car', { hz: audio.toneHz }));
+    }
+    const busy = !audio.ok || (S.status && S.status.car && S.status.car.busy === true);
+    tr.disabled = !audio.ok;
+    $('btn-tone-default').disabled = busy || !audio.toneSet;
+  }
+  async function sendTone(v) {
+    // the device skips "tone" while the car needs it: say so instead of sending a line that is dropped
+    if (S.status && S.status.car && S.status.car.busy === true) { toneHoldUntil = 0; toast(t('err.car_busy'), true); return; }
+    toneHoldUntil = Date.now() + VOL_HOLD_MS;
+    const ok = await sendCmd(LOGIC.toneCmd(v));
+    toneHoldUntil = 0;
+    if (!ok) return;
+    S.toneWant = { v: v, at: Date.now() };
   }
 
   const hist = [];
@@ -1431,7 +1492,9 @@
       return {
         product: cstr(b, i + 12, 16), version: cstr(b, i + 28, 16), build: cstr(b, i + 44, 24),
         mode: b[i + 68] === 1 ? 'decoder' : 'listen', net: b[i + 69] === 1,
-        canTx: b[i + 70] !== 0     // since 0.7.0: the firmware can transmit on the car's CAN (up to 0.6.0 reserved byte = 0)
+        canTx: b[i + 70] !== 0,    // since 0.7.0: the firmware can transmit on the car's CAN (up to 0.6.0 reserved byte = 0)
+        // after 2.1.0: board and build extras (lib/core/fw_variant.h), '' = not known
+        env: LOGIC.fwVariant(b[i + 68] === 1, b[i + 69] === 1, b[i + 70] !== 0, b[i + 71])
       };
     }
     return null;
@@ -1502,6 +1565,8 @@
     row('ota.chk.mode', modeWord(ident.mode), cur && ident.mode !== cur.mode ? 'bad' : null);
     row('ota.chk.cantx', t(ident.canTx ? 'ota.chk.cantx_yes' : 'ota.chk.cantx_no'), cur && ident.canTx !== !!cur.canTx ? 'bad' : null);
     row('ota.chk.net', yesNo(ident.net), ident.net ? null : 'bad');
+    const varDiff = LOGIC.variantDiffers(ident.env, cur && cur.env);
+    row('ota.chk.variant', (ident.env || t('ota.chk.variant_unknown')) + (cur && cur.env ? ' (' + t('ota.chk.now', { v: cur.env }) + ')' : ''), varDiff ? 'bad' : null);
     row('ota.kv.hash', elf);
     if (cur && cur.elf && cur.elf.toUpperCase() === elf) line(t('ota.same'), 'warn');
     image = { buf: buf, ident: ident, elf: elf, size: buf.length, acks: [] };
@@ -1515,6 +1580,9 @@
       image.acks.push(ackBox('cantx', t(ident.canTx ? 'ota.cantx.title_yes' : 'ota.cantx.title_no'),
         t(ident.canTx ? 'ota.cantx.text_yes' : 'ota.cantx.text_no'), t('ota.ack.cantx')));
     }
+    // Another variant (e.g. the full transmit build replaced by the basic one): the device does not ask about it,
+    // the panel does, so that an update keeps the build the board has.
+    if (varDiff) image.acks.push(ackBox('variant', t('ota.variant.title', { from: cur.env, to: ident.env }), t('ota.variant.text'), t('ota.ack.variant')));
     if (!ident.net) image.acks.push(ackBox('nonet', t('ota.nonet.title'), t('ota.no_net_warn'), t('ota.ack.nonet')));
     line(t(image.acks.length ? 'ota.chk.ack' : 'ota.chk.ok'), image.acks.length ? 'warn' : 'ok');
     otaStep();
@@ -1535,16 +1603,26 @@
   async function waitReboot(oldBoot, limitMs, label, line) {
     line = line || otaLine;
     const t0 = Date.now();
-    while (Date.now() - t0 < limitMs) {
+    // The device postpones a planned restart while the radio has ACC or the car needs it (panel-api: restartPending):
+    // then the panel says so and keeps waiting, up to IGN_WAIT_MS, instead of reporting "did not come back".
+    const IGN_WAIT_MS = 30 * 60 * 1000;
+    let ignWait = false, lastCheck = 0;
+    while (Date.now() - t0 < (ignWait ? IGN_WAIT_MS : limitMs)) {
       await sleep(1000);
       const sec = Math.round((Date.now() - t0) / 1000);
-      line(t('ota.wait', { label: label, s: sec }) + (sec >= 20 ? '. ' + rejoinHint() : ''), 'warn');
       const r = await rawFetch('GET', '/api/hello', { noAuth: true, timeout: 2500 }, null);
       if (r.status === 200 && r.data && typeof r.data.boot === 'number' && r.data.boot !== oldBoot) {
         setOffline(false);
         checkBoot(r.data.boot);
         return true;
       }
+      if (r.status === 200 && Date.now() - lastCheck >= 4000) {   // still the old start: is the restart held back?
+        lastCheck = Date.now();
+        const st = await api('GET', '/api/status', { timeout: 2500, quiet: true });
+        ignWait = LOGIC.restartHeldByCar(st.status === 200 ? st.data : null);
+      }
+      if (ignWait) line(t('ota.wait_ignition', { s: sec }), 'warn');
+      else line(t('ota.wait', { label: label, s: sec }) + (sec >= 20 ? '. ' + rejoinHint() : ''), 'warn');
     }
     return false;
   }
@@ -1581,6 +1659,8 @@
     }
     if (st.state === 'valid' || (!modeChange && st.state === 'none')) {
       otaLine(t('ota.done', { version: st.running.version, mode: modeWord(st.running.mode), state: tw(OTA_WORDS, st.state) }), 'ok');
+      // A new program always starts disarmed (the arming is cleared on every flash): say how to arm it again.
+      if (st.running.canTx === true) otaLine(t('ota.tx_disarmed'), 'warn');
       return true;
     } else if (modeChange) {
       otaLine(t('ota.not_confirmed', { version: st.running.version, state: tw(OTA_WORDS, st.state) }), 'bad');
@@ -1631,7 +1711,7 @@
       const need = {};
       image.acks.forEach(function (a) { if (a.box.checked) need[a.need] = true; });
       const now = { mode: !!(cur && image.ident.mode !== cur.mode), cantx: !!(cur && image.ident.canTx !== !!cur.canTx),
-        nonet: !image.ident.net };
+        nonet: !image.ident.net, variant: LOGIC.variantDiffers(image.ident.env, cur && cur.env) };
       if (Object.keys(now).some(function (k) { return now[k] && !need[k]; })) { otaLine(t('ota.chk.changed'), 'bad'); return; }
       const q = [];
       if (now.nonet) q.push('force=1');
@@ -1872,6 +1952,9 @@
     window.addEventListener('resize', function () { logFollow.pin(); traceFollow.pin(); });
     on('vol-range', 'input', function () { volHoldUntil = Date.now() + VOL_HOLD_MS; setText($('vol-val'), $('vol-range').value + ' %'); });
     on('vol-range', 'change', sendVolume);
+    on('tone-range', 'input', function () { toneHoldUntil = Date.now() + VOL_HOLD_MS; setText($('tone-val'), t('park.tone_set', { hz: $('tone-range').value })); });
+    on('tone-range', 'change', function () { const v = parseInt($('tone-range').value, 10); if (isNaN(v)) { toneHoldUntil = 0; return; } sendTone(v); });
+    on('btn-tone-default', 'click', function () { sendTone(0); });
     on('btn-test', 'click', function () { sendCmd('test'); });
     on('btn-cantx-on', 'click', function () { canTxArm(true); });
     on('btn-cantx-off', 'click', function () { canTxArm(false); });

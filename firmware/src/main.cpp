@@ -26,6 +26,7 @@
 #include "app_state.h"
 #include "app_status.h"
 #include "audio_out.h"
+#include "beep_tone.h"
 #include "can_bus.h"
 #include "can_tx_arm.h"
 #include "config.h"
@@ -133,6 +134,7 @@ void setup() {
     dcfg.radio = &RADIO_PROTOCOL_SELECTED;     // -DRADIO_PROTOCOL (config.h), default XP
     decoder.begin(dcfg, decoderLog);
     decoder.attachParkDiag(&s_parkDiag, sleepWokeFromBus());   // counts the wake-up, compares the state once
+    sleepLogBegin();               // deep sleep log: ends the last sleep entry ("sleeplog")
 
     // --- arming of CAN transmission ---
     // NVS holds the build string of the program in which "cantx on" was entered. It is valid only for THIS
@@ -277,11 +279,12 @@ void loop() {
     // --- sensor sound ---
     const BeeperOutput& out = d.beep;
     bool tone = out.toneOn;
-    uint16_t freq = out.freqHz;
+    const uint16_t toneHz = settingsToneHz();     // "tone": 0 = the car profile tone (lib/core/beep_tone.h)
+    uint16_t freq = beeptone::effective(toneHz, out.freqHz);
     app.test.poll(now);                           // after the deadline clears the "active" flag
     if (app.test.running(now)) {                  // "test" command: beep every 200 ms
         tone = (app.test.leftMs(now) / 100) % 2 == 0;
-        freq = 1000;
+        freq = beeptone::effective(toneHz, BeeperConfig().freqFrontHz);   // the tone the sensors use
     }
     // The amplifier is woken when the sensors are active and kept on for 2 s after the last sound.
     // This way the first beep is not cut off by the amplifier startup time.

@@ -122,10 +122,12 @@ example `260: A4 1C 8F BB C5 50 00 (212 ms ago) → 38: 02 90 A9 B8 40; radio co
 - **Device beep volume** slider: 0 to 80 %. The panel sends the new value only when you release
   the slider, because every change is a flash write. Below 15 % the value works only until a
   restart.
+- **Beep tone** slider: 300 to 2500 Hz, saved when you release it (`tone N`); **Car tone** goes back to
+  the tone of the car's own buzzer (498 Hz). The test beep uses the chosen tone.
 - **Test beep (1.5 s)**.
 
-While reverse gear is engaged or the sensors are active, the device skips volume changes and the
-test from the panel.
+While reverse gear is engaged or the sensors are active, the device skips volume and tone changes and
+the test from the panel.
 
 [![Obstacle very close: continuous tone](../../assets/screenshots/panel-dashboard-park-continuous.png)](../../assets/screenshots/panel-dashboard-park-continuous.png)
 

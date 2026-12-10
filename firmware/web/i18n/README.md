@@ -100,6 +100,6 @@ English until somebody translates it (`check_i18n.py` reports it as a warning, n
 profile into the single script of the page before the Content-Security-Policy hash is computed, then
 compresses the page into the firmware. Every other dictionary is compressed on its own and stored in
 the firmware as a separate resource, `GET /i18n/<lang>.json`; the panel fetches it only when that
-language is chosen and shows English until it arrives (or when the request fails). Budgets: 56 KB gzip
+language is chosen and shows English until it arrives (or when the request fails). Budgets: 64 KB gzip
 for the page, 16 KB gzip for each other dictionary (about 10-12 KB today); a build over a budget fails
 (`python -I tools/embed_web.py --report`).
