@@ -7,13 +7,13 @@
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
 Masz nagranie ze znacznikami ([Nagrywanie magistrali](record.md)). Teraz szukasz bitów, które
-zmieniły się, gdy coś robiłeś w aucie. Ta strona robi to krok po kroku na prawdziwych nagraniach
-auta wzorcowego, narzędziem `firmware/tools/can_diff.py`.
+zmieniły się, gdy coś robiłeś w aucie. Na tej stronie zrobisz to krok po kroku na prawdziwych
+nagraniach auta wzorcowego, narzędziem `firmware/tools/can_diff.py`.
 
 Narzędzie tylko czyta pliki. Potrzebuje Pythona 3 i niczego więcej. Wszystkie polecenia poniżej
 uruchamiasz z katalogu repozytorium.
 
-Przykłady używają nagrań z repozytorium. Twoje własne nagranie z `record.py` leży w katalogu
+Przykłady korzystają z nagrań, które są w repozytorium. Twoje własne nagranie z `record.py` leży w katalogu
 `logs` obok katalogu repozytorium, w pliku, którego nazwa kończy się na
 `_can_YYYYMMDD_HHMMSS.log`. Podaj zamiast przykładu jego ścieżkę, na przykład
 `python -I firmware/tools/can_diff.py ../logs/<nazwa pliku> --list`.
@@ -103,15 +103,15 @@ zgłosi.
 
 ## Przykład 1: bieg wsteczny (`0F6`) {#example-1-reverse-gear-0f6}
 
-Krok 17 tego nagrania mówi po polsku: „wsteczny: włącz 3 s, wyłącz, 3 razy (bez przeszkody)”. Krok
-trwał około 27 s, więc użyj długiego okna „po”:
+Opis kroku 17 tego nagrania brzmi (po polsku): „wsteczny: włącz 3 s, wyłącz, 3 razy (bez
+przeszkody)”. Krok trwał około 27 s, więc użyj długiego okna „po”:
 
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261110_190421.log --marker 17 --after 25
 ```
 
 Bez `--id` narzędzie wypisuje 13 ID: `0A1 0B6 0E1 0E6 0F6 10B 128 161 227 236 2AD 3E7 3F6`.
-Ramka czujników parkowania `0E1` też się zmienia, a wolne wartości dryfują w ciągu 25 s. Szukaj
+Ramka czujników parkowania `0E1` też się zmienia, a wolno zmienne wartości dryfują przez 25 s. Szukaj
 bitu, który zmienia się **tyle razy, ile razy wykonałeś czynność**. Tutaj jest w `0F6`:
 
 ```
@@ -139,12 +139,12 @@ Jak to czytać:
 Bit 8.7 przechodził na 1 i z powrotem raz za razem, w rytm czynności. Bajt 2 zmienił się raz,
 pod koniec: to nie jest ta czynność.
 
-Plan mówił o trzech razach; w oknie bit przeszedł na 1 cztery razy. Nagranie nie mówi dlaczego.
+Plan mówił o trzech razach; w oknie bit przeszedł na 1 cztery razy. Nagranie nie mówi, dlaczego.
 Ufaj temu, co pokazuje plik, porównaj to ze swoimi notatkami i potwierdź sygnał na drugim
 nagraniu.
 
-Wynik: bieg wsteczny = `0F6` 8.7 (zmierzone (measured): `can_20261110_190421.log`, krok 17; ten sam
-bit jest w `vehicles/peugeot-508-sw-2015/508.dbc`).
+Wynik: bieg wsteczny = `0F6` 8.7 (zmierzone: `can_20261110_190421.log`, krok 17; ten sam bit jest
+w `vehicles/peugeot-508-sw-2015/508.dbc`).
 
 ## Przykład 2: zapłon i silnik (bajt 1 ramki `0F6`) {#example-2-ignition-and-engine-0f6-byte-1}
 
@@ -168,15 +168,15 @@ marker 3, line 4078, at 416.094 s
 ```
 
 Tutaj lista bitów jest myląca, ale **wartości bajtu** mówią wszystko: `88` przed, potem
-`90 91 89 8A`, gdy kręci rozrusznik, potem `8E` przy pracującym silniku. Z większej liczby nagrań
-wyłączenia zapłonu, włączenia i odpalenia auto wzorcowe daje `80` wyłączony, `88` włączony,
+`90 91 89 8A`, gdy kręci rozrusznik, potem `8E` przy pracującym silniku. Według kolejnych nagrań
+wyłączania i włączania zapłonu oraz odpalania auto wzorcowe daje: `80` wyłączony, `88` włączony,
 `90`/`91`/`89`/`8A` rozruch, `8E` silnik pracuje, `86`/`84` wyłączanie (zmierzone: nagrania
 z krokami zapłonu i silnika, `508.dbc`).
 
 Bajt 8 też się zmienił (`20 24 64`). Co znaczą te dwa bity, nie wiadomo. Nie przypisuj bitowi
 znaczenia tylko dlatego, że zmienił się w tym samym czasie.
 
-Przy pierwszym włączeniu nie ma okna „przed”: magistrala spała i każde ID jest przy znaczniku
+Przy pierwszym włączeniu nie ma okna „przed”: magistrala spała, a każde ID jest przy znaczniku
 „nowe” (zob. [Nagrywanie](record.md#how-markers-get-their-time)). Wtedy czytaj pierwsze ramki
 bezpośrednio. Pierwsza ramka `0F6` tego nagrania to:
 
@@ -188,7 +188,7 @@ Bajt 1 = `88`: zapłon włączony.
 
 ## Przykład 3: przycisk przy kierownicy (`21F`) {#example-3-a-steering-wheel-button-21f}
 
-Czysty przypadek. Krok 3 nagrania `can_20261111_190817.log` mówi „kierownica: głośność + trzy
+Czytelny przypadek. Krok 3 nagrania `can_20261111_190817.log` mówi „kierownica: głośność + trzy
 razy, co 2 s”. Tym razem bez `--id`:
 
 ```
@@ -209,13 +209,13 @@ marker 3, line 6809, at 223.999 s
 ```
 
 Jeden bit: `21F` 1.3 (bajt 1 = `08`, gdy przycisk jest wciśnięty). Okno 4,5 s obejmuje dwa z trzech
-wciśnięć: 4 zmiany. Następny znacznik jest 4,5 s później, więc dłuższe okno wmieszałoby następny
+wciśnięć: 4 zmiany. Następny znacznik jest 4,5 s później, więc dłuższe okno objęłoby już następny
 krok.
 
 Nowe ID `1A5` nie pochodzi od przycisku. W tym nagraniu była podłączona skrzynka CAN z zestawu
-radia, a ona wysyła `1A5` (poziom głośności) kilka milisekund po tym, jak radio zmieni głośność
-(zmierzone: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md)). Inne
-urządzenia na magistrali też reagują na twoją czynność. Jeśli możesz, nagraj raz bez nich.
+radia, która wysyła `1A5` (poziom głośności) kilka milisekund po tym, jak radio zmieni głośność
+(zmierzone: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md)). Inne urządzenia na
+magistrali też reagują na twoją czynność. Jeśli możesz, nagraj raz bez nich.
 
 Wynik: głośność w górę = `21F` 1.3 (zmierzone: `can_20261111_190817.log`
 i `can_20261111_191045.log` razem z linią UART do radia).
@@ -249,9 +249,9 @@ marker 6, line 18775, at 421.532 s
 ```
 
 Gdy wiele sąsiednich bitów zmienia się razem, tworzą jedno pole. Podziel bajty na grupy bitów,
-które poruszają się razem:
+które ruszają się razem:
 
-| Pole | Gdzie | Co robią tu wartości | Znaczenie w aucie wzorcowym |
+| Pole | Gdzie | Jak zmieniają się tu wartości | Znaczenie w aucie wzorcowym |
 |---|---|---|---|
 | stan tyłu, stan przodu | bajt 1, bity 7-5 i 4-2 | `90` = `100 100 00`: tył 4, przód 4 | 4 aktywne, 5 oczekiwanie (zmierzone) |
 | żądanie dźwięku | 2.4 | 1, gdy auto pika | zmierzone |
@@ -264,8 +264,8 @@ Znaczenia: `vehicles/peugeot-508-sw-2015/508.dbc` oraz
 
 Bit 1.5 też się zmienił (`B4` na `90`), ale nie ma go na liście: ruszał się już w oknie „przed”,
 które zachodzi na koniec kroku ze wstecznym. Filtr tła może ukryć prawdziwy bit. Jeśli spodziewasz
-się bitu i go nie widzisz, przesuń okno: z `--before 1` ten przebieg pokazuje też `1.5 1->0 x2`.
-Wartości bajtów (`B0 B4 90 B0`) są zawsze pokazywane w całości.
+się bitu i go nie widzisz, przesuń okno: z `--before 1` to uruchomienie pokazuje też `1.5 1->0 x2`.
+Wartości bajtów (`B0 B4 90 B0`) narzędzie zawsze pokazuje w całości.
 
 ## Powtórz czynność, policz trafienia {#repeat-the-action-count-the-hits}
 
@@ -286,9 +286,8 @@ summary of 3 markers: 1 3 5
 ```
 
 `3/3  300 2.5` = w ramce `300` bit 2.5 (bajt 2, bit 5) zmienił się przy wszystkich trzech
-znacznikach drzwi. Z `--match volume` odpowiedź to
-`3/3  310 1.3`. 4 uszkodzone linie są celowe: narzędzie pomija linie, które wyglądają na ramki,
-ale są zepsute (nieparzysta liczba cyfr szesnastkowych, więcej niż 8 bajtów, 4-cyfrowe ID).
+znacznikach drzwi. Z `--match volume` odpowiedź to `3/3  310 1.3`. 4 uszkodzone linie są tam
+celowo: narzędzie pomija linie, które wyglądają na ramki, ale są zepsute (nieparzysta liczba cyfr szesnastkowych, więcej niż 8 bajtów, 4-cyfrowe ID).
 
 ## Jak często przychodzi ramka {#how-often-a-frame-comes}
 
@@ -306,7 +305,7 @@ W Git Bash `grep "can0 0F6#" <plik> | head -5` wypisze pierwsze pięć linii jed
 
 ## Od bitów do wartości {#from-bits-to-values}
 
-Pole staje się liczbą dzięki **skali** i **przesunięciu**:
+Pole zamieniasz na liczbę za pomocą **skali** i **przesunięcia**:
 
 ```
 value = raw × scale + offset
@@ -333,7 +332,7 @@ BO_ 246 BODY_STATE: 8 CAR
 - `246` to ID dziesiętnie (`0F6` hex = 246).
 - `63|1@0+`: bit startowy 63, długość 1 bit, `@0` = kolejność bajtów big-endian (zwana też
   Motorola; wybierz ją w SavvyCAN albo cantools), `+` = bez znaku.
-  Przy `@0` bit startowy = (bajt - 1) × 8 + bit najstarszego bitu pola: bajt 8 bit 7 =
+  Przy `@0` bit startowy = (bajt - 1) × 8 + numer najstarszego bitu pola: bajt 8 bit 7 =
   7 × 8 + 7 = 63. Odstęp piknięć, bajt 3 bity 5-0, to `21|6@0+`.
 - `(1,0)` = skala i przesunięcie; temperatura zewnętrzna ma `(0.5,-40)`.
 
@@ -345,8 +344,8 @@ albo `unverified: ...` ze źródłem), tak jak w `508.dbc`. Potem zamień sygna�
 
 SavvyCAN to darmowy program na komputer do analizy CAN, który czyta pliki DBC i pliki logów
 w kilku formatach. Ten projekt **nie ma z nim połączenia na żywo**: program urządzenia nie ma
-protokołu GVRET ani podobnego. Pracujesz na nagranych plikach. Czy twoja wersja SavvyCAN otworzy
-format nagrań tego projektu bezpośrednio, nie sprawdzono; jeśli odrzuci linie komentarzy albo
+protokołu GVRET ani podobnego. Pracujesz na nagranych plikach. Nie sprawdzono, czy twoja wersja
+SavvyCAN otworzy bezpośrednio format nagrań tego projektu; jeśli odrzuci linie komentarzy albo
 linie `uartA`, najpierw wyeksportuj same linie CAN:
 
 ```
@@ -359,11 +358,11 @@ python -I firmware/tools/can_diff.py my_recording.log --export frames_only.log
   chwila, w której magistrala się budzi.
 - Sygnał, który zmienia się wolno (temperatura, paliwo), może nie zmienić się w oknie.
 - Bit, który ruszał się już przed znacznikiem, jest ukryty (zob. przykład 4).
-- Filtr liczników szuka równych kroków. Licznik, który skacze, albo suma kontrolna nie zostanie
-  rozpoznany i pokaże się jako ruchliwy bit w każdym oknie.
-- Czytane są tylko ID 11-bitowe (trzy cyfry szesnastkowe).
+- Filtr liczników szuka równych kroków. Licznika, który skacze, ani sumy kontrolnej narzędzie nie
+  rozpozna: pokażą się jako ruchliwy bit w każdym oknie.
+- Narzędzie czyta tylko ID 11-bitowe (trzy cyfry szesnastkowe).
 
 Czego nie wiesz po dekodowaniu: co auto robi z wartością, której zmiany nie widziałeś. Sygnał,
-który znalazłeś, jest zmierzony dla czynności, które nagrałeś, i nic ponadto.
+który znalazłeś, jest zmierzony tylko dla czynności, które nagrałeś, i dla niczego więcej.
 
 Dalej: [Pisanie profilu auta](write-a-profile.md).

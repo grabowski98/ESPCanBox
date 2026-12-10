@@ -6,8 +6,8 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-Nagranie (capture) to plik tekstowy z każdą ramką CAN, którą widziało urządzenie, w kolejności i
-z czasem. Testy na komputerze odtwarzają nagrania z auta wzorcowego. Własne robisz tak samo.
+Nagranie (capture) to plik tekstowy z każdą ramką CAN, którą widziało urządzenie, po kolei
+i ze znacznikiem czasu. Testy na komputerze odtwarzają nagrania z auta wzorcowego. Własne nagrania robisz tak samo.
 
 ## Format {#format}
 
@@ -23,15 +23,15 @@ Jedno zdarzenie w linii, w stylu `candump -L` (narzędzia CAN w Linuksie):
   danych szesnastkowo, bez spacji.
 - Linie zaczynające się od `#` to komentarze. Parser ramek (`firmware/lib/core/candump.cpp`) je
   pomija, więc znaczniki nigdy nie psują testu.
-- Linie `uartA` / `uartB` są tylko w nagraniach z rejestratora UART (patrz niżej).
+- Linie `uartA` / `uartB` są tylko w nagraniach z rejestratora UART (zobacz niżej).
 
 Taką samą linię `can0 ID#DATA` urządzenie wypisuje na USB po poleceniu `dump`. Nie zmieniaj tego
 formatu: czytają go narzędzia.
 
 ## Nagrania w repozytorium {#the-recordings-in-the-repository}
 
-Wszystkie w `firmware/test_data/captures/`, wszystkie z auta wzorcowego (Peugeot 508 SW, PSA
-AEE2010, magistrala przy radiu, 125 kbit/s), wszystkie nagrane w trybie tylko do nasłuchu.
+Wszystkie leżą w `firmware/test_data/captures/`, pochodzą z auta wzorcowego (Peugeot 508 SW, PSA
+AEE2010, magistrala przy radiu, 125 kbit/s) i zostały nagrane w trybie tylko do nasłuchu.
 
 | Plik | Czym nagrany | Scenariusz |
 |---|---|---|
@@ -65,8 +65,8 @@ zanonimizowanych.
 > python -I tools/sanitize_capture.py --check my_car_clean.log
 > ```
 >
-> `--check` kończy się kodem 1, jeśli została prywatna ramka albo nagłówek z portem. W innym
-> aucie VIN może być w innych ramkach: najpierw je znajdź i podaj przez `--ids 3B6,2B6,...`.
+> `--check` kończy się kodem 1, jeśli w pliku została prywatna ramka albo nagłówek z portem. W innym
+> aucie VIN może być w innych ramkach: najpierw je znajdź i podaj w `--ids 3B6,2B6,...`.
 
 ## Zrób nagranie {#make-a-recording}
 
@@ -74,11 +74,11 @@ Trzy sposoby, wszystkie w trybie tylko do nasłuchu:
 
 | Sposób | Narzędzie | Uwagi |
 |---|---|---|
-| konsola USB urządzenia | wpisz `dump` w terminalu szeregowym, zapisz wynik | urządzenie wypisuje każdą ramkę jako `can0 ID#DATA`; ponowne `dump` zatrzymuje |
-| panel Wi-Fi urządzenia | `python -I firmware/tools/record.py` na komputerze połączonym z siecią urządzenia | zapisuje ramki CAN i linie konsoli do dwóch plików, poza repozytorium; pyta o hasło urządzenia bez wyświetlania go; ramki z VIN zapisuje jako `# masked`, a przerwy jako `# lost N frames` |
+| konsola USB urządzenia | wpisz `dump` w terminalu szeregowym, zapisz wynik | urządzenie wypisuje każdą ramkę jako `can0 ID#DATA`; ponowne `dump` zatrzymuje wypisywanie |
+| panel Wi-Fi urządzenia | `python -I firmware/tools/record.py` na komputerze połączonym z siecią urządzenia | zapisuje ramki CAN i linie konsoli do dwóch plików, poza repozytorium; pyta o hasło urządzenia i nie pokazuje go przy wpisywaniu; ramki z VIN zapisuje jako `# masked`, a przerwy jako `# lost N frames` |
 | osobny sniffer lub rejestrator | `extras/sniffer/` i jego `record_serial.py` | wariant z rejestratorem zapisuje też linie UART między skrzynką CAN a radiem |
 
-`record.py` i `record_serial.py` pozwalają dodawać znaczniki w trakcie nagrywania; znacznik trafia
+W `record.py` i `record_serial.py` możesz dodawać znaczniki w trakcie nagrywania; znacznik trafia
 do pliku jako linia `#`. W `record.py` wpisujesz tekst i naciskasz Enter: linia ma postać
 `# MARKER n ... text`, n liczone od 1. W `record_serial.py` pusty Enter zapisuje kolejny krok z
 pliku scenariusza (`# STEP n HH:MM:SS.mmm text`), a cyfra od `1` do `9` + Enter zapisuje
@@ -93,7 +93,7 @@ pliku scenariusza (`# STEP n HH:MM:SS.mmm text`), a cyfra od `1` do `9` + Enter 
 
 ## Zrób nagranie, które łatwo zdekodować {#make-a-recording-that-is-easy-to-decode}
 
-- **Jedna czynność na krok.** Najpierw spisz kroki (patrz `extras/sniffer/scenarios/example_buttons.txt`).
+- **Jedna czynność na krok.** Najpierw spisz kroki (zobacz `extras/sniffer/scenarios/example_buttons.txt`).
 - **Powtórz każdą czynność trzy razy**, z kilkusekundową przerwą. Bit, który zmienia się trzy razy
   przy znacznikach, to twój sygnał; bit, który zmienia się cały czas, to licznik.
 - **Przed każdą czynnością postaw znacznik.**

@@ -13,11 +13,11 @@ Ta strona to umowa między trzema częściami projektu:
 - stroną panelu (`firmware/web/`),
 - makietą urządzenia w Pythonie (`firmware/tools/mock_device.py`).
 
-Zmiana działania zaczyna się od zmiany tutaj. Zmiana, która psuje starszych klientów, podnosi
+Każdą zmianę działania zaczynasz od poprawki na tej stronie. Zmiana, która psuje starszych klientów, podnosi
 `FW_API_VERSION` w `firmware/src/version.h` (pole `api` w `/api/hello`). Zobacz
 [Wersjonowanie](versioning.md).
 
-API istnieje tylko w programach zbudowanych z siecią: środowiska `listen_wifi`,
+API jest tylko w programach zbudowanych z obsługą sieci: w środowiskach `listen_wifi`,
 `decoder_wifi`, `decoder_tx_wifi` i `listen_generic_wifi`.
 
 > [!NOTE]
@@ -27,7 +27,7 @@ API istnieje tylko w programach zbudowanych z siecią: środowiska `listen_wifi`
 > gdy projekt dostanie ostateczną nazwę. Sprawdź je tam.
 
 > [!CAUTION]
-> **API nie nada ramki, ale jedna wersja umie uzbroić nadawanie**
+> **API nie wyśle ramki, ale jeden program potrafi uzbroić nadawanie**
 >
 > Żadne zapytanie nie wysyła ramki CAN ani nie zapisuje niczego do modułu auta. Linia konsoli
 > z ramką (`0E1#...`) trafia tylko do wewnętrznej logiki urządzenia, tak jak z USB. Tylko
@@ -48,12 +48,12 @@ API istnieje tylko w programach zbudowanych z siecią: środowiska `listen_wifi`
 
 `XXXX` to cztery cyfry szesnastkowe z końca adresu MAC układu.
 
-Port 80, HTTP/1.1, **bez szyfrowania**. Serwer obsługuje zapytania **po jednym naraz** (jedno
-zadanie). Przyjmuje do 7 połączeń; gdy wszystkie są zajęte, zamyka najdawniej używane. Wgrywanie
+Port 80, HTTP/1.1, **bez szyfrowania**. Serwer obsługuje zapytania **po kolei, jedno naraz** (jedno
+zadanie). Przyjmuje do 7 połączeń; gdy wszystkie są zajęte, zamyka najdłużej nieużywane. Wgrywanie
 programu (`POST /api/ota`) blokuje wszystkie inne zapytania aż do końca.
 
 Linia zapytania i nagłówki muszą przyjść w ciągu 3 s od pierwszego bajtu (termin łączny,
-`HTTP_HDR_DEADLINE_MS`). Wolniejszy klient jest rozłączany bez odpowiedzi. Dlatego jeden klient,
+`HTTP_HDR_DEADLINE_MS`). Wolniejszego klienta serwer rozłącza bez odpowiedzi. Dlatego klient,
 który wysyła nagłówki po jednym bajcie, zajmuje jedyne zadanie serwera najwyżej na ok. 6 s (termin
 plus jeden odbiór 3 s), a nie w nieskończoność.
 
@@ -66,13 +66,13 @@ plus jeden odbiór 3 s), a nie w nieskończoność.
 - Serwer **nigdy nie wysyła nagłówka `WWW-Authenticate`** ani nagłówków `Access-Control-*`. Dzięki
   temu przeglądarka nie pokazuje własnego okna logowania i nie zapamiętuje hasła. Panel ma własny
   formularz, trzyma hasło w `sessionStorage` (pod wartością `web_session_key` z `project.json`;
-  w `localStorage` pod tym samym kluczem, gdy zaznaczono **Zapamiętaj na tym urządzeniu**)
+  w `localStorage` pod tym samym kluczem, gdy zaznaczysz **Zapamiętaj na tym urządzeniu**)
   i sam dodaje nagłówek w `fetch`.
   Z wiersza poleceń: `curl -u admin:PASSWORD http://10.50.8.1/api/status`.
-- Urządzenie bez hasła (chwilę przed pierwszym startem sieci albo po błędzie pamięci) odpowiada na
-  każde zapytanie wymagające logowania `503 {"error":"not_ready"}`. Dotyczy to **wszystkich** takich
+- Urządzenie bez hasła (chwilę przed pierwszym startem sieci albo po błędzie pamięci) na każde
+  zapytanie, które wymaga logowania, odpowiada `503 {"error":"not_ready"}`. Dotyczy to **wszystkich** takich
   adresów, także tam, gdzie listy błędów niżej o tym nie wspominają. Puste hasło nigdy nie jest
-  ważne.
+  poprawne.
 - Brak nagłówka: `401 {"error":"auth"}` (nie liczy się jako nieudana próba).
   Złe hasło albo zła nazwa użytkownika: `401 {"error":"auth"}` i licznik nieudanych prób rośnie
   (tylko dla klientów spoza sieci urządzenia, zobacz niżej). Powtórzenie **tego samego** złego hasła
@@ -80,12 +80,12 @@ plus jeden odbiór 3 s), a nie w nieskończoność.
   hasłem nie blokuje panelu).
 - Blokada: 5 nieudanych prób w ciągu 60 s blokuje logowanie na 30 s; każda kolejna blokada
   podwaja czas, do 5 min. Poprawne logowanie nie kasuje nieudanych prób z bieżącego okna 60 s.
-  W czasie blokady **każde** zapytanie wymagające logowania, także z poprawnym hasłem, dostaje
+  W czasie blokady **każde** zapytanie, które wymaga logowania, także z poprawnym hasłem, dostaje
   `429 {"error":"locked","retryInS":N}` (N = pozostałe sekundy, zaokrąglone w górę).
   Jest jedna blokada dla wszystkich klientów **z sieci domowej**. Klienci **sieci urządzenia**
   (adres z `10.50.8.0/24` **i** połączenie z adresem urządzenia `10.50.8.1`) nigdy nie są
-  blokowani: znają już hasło, bo jest kluczem tej sieci. Oba warunki są sprawdzane razem: sam adres
-  klienta da się podrobić z sieci domowej. Telefon w sieci urządzenia, który łączy się z adresem
+  blokowani: znają już hasło, bo jest kluczem tej sieci. Urządzenie sprawdza oba warunki razem: sam
+  adres klienta da się podrobić z sieci domowej. Telefon w sieci urządzenia, który łączy się z adresem
   urządzenia w sieci domowej, liczy się jako klient sieci domowej.
 - Zmiany z sieci domowej: zapytania zmieniające stan (`POST /api/cmd`, `/api/keymap`,
   `/api/lang`, `/api/settings`, `/api/wifi`, `/api/password`, `/api/restart`, `/api/ota`, `/api/ota/rollback`) z adresu spoza
@@ -120,22 +120,22 @@ Zobacz też [Model zabezpieczeń](../safety/security.md).
 - Kody szesnastkowe w napisach są wielkimi literami, bez `0x`.
 - Treść zapytania `POST` (oprócz `/api/ota`) to `application/x-www-form-urlencoded`: pola
   `name=value` połączone znakiem `&`, wartości zakodowane jako `%XX` (spacja jako `+` albo `%20`).
-  Nagłówek `Content-Type` nie jest sprawdzany.
+  Serwer nie sprawdza nagłówka `Content-Type`.
 - Błąd z obsługi zapytania: właściwy status HTTP i treść `{"error":"<word>"}`, czasem z dodatkowym
   polem `"detail":"<text>"`. Słowa są w [1.6](#16-error-words).
 - Błędy samego serwera (nieznany adres `404`, zła metoda `405`, za długi adres `414`, za długie
-  nagłówki `431`) mają treść tekstową, nie JSON. Klient powinien patrzeć na status.
+  nagłówki `431`) mają treść tekstową, nie JSON. Klient powinien sprawdzać status.
 
 ### 1.4 Limity {#14-limits}
 
 | Co | Limit | Po przekroczeniu |
 |---|---|---|
 | adres z parametrami | ok. 496 bajtów (zmierzone na stole: 496 przechodzi, 497 daje `414`; limit linii zapytania esp_http_server, `CONFIG_HTTPD_MAX_URI_LEN` = 512) | `414` (serwer) |
-| część adresu po `?` | 127 bajtów | całe zapytanie jest pomijane (jakby nie było parametrów) |
+| część adresu po `?` | 127 bajtów | serwer pomija całą tę część (jakby nie było parametrów) |
 | nagłówki zapytania | 2048 bajtów | `431` (serwer) |
 | czas na linię zapytania i nagłówki | 3 s od pierwszego bajtu (łącznie, nie na bajt) | rozłączenie, bez odpowiedzi |
-| treść formularza | 1024 bajty, odebrane w ciągu 1 s | `413 {"error":"too_large"}`; gdy reszty nie da się wyrzucić w ciągu 1 s (albo jest dłuższa niż 64 KB), połączenie też jest zamykane |
-| plik programu | `slotSize` z `/api/ota/status` (3 342 336 bajtów) | `413 {"error":"too_large"}` i połączenie jest zamykane |
+| treść formularza | 1024 bajty, odebrane w ciągu 1 s | `413 {"error":"too_large"}`; gdy reszty nie da się wyrzucić w ciągu 1 s (albo jest dłuższa niż 64 KB), serwer zamyka też połączenie |
+| plik programu | `slotSize` z `/api/ota/status` (3 342 336 bajtów) | `413 {"error":"too_large"}` i zamknięcie połączenia |
 | linia konsoli | 127 znaków | `400 bad_request` |
 | ramki w jednej odpowiedzi | 400 | obcięte |
 | linie w jednej odpowiedzi `/api/log` | 64 linie i 4096 bajtów tekstu | reszta w następnej odpowiedzi (`next < head`) |
@@ -182,8 +182,8 @@ musi mieć `Content-Length`.
 | 409 | `car_busy` | włączony bieg wsteczny albo aktywne czujniki parkowania: spróbuj później |
 | 409 | `ota_pending` | działający program czeka na potwierdzenie po aktualizacji (do ok. 20 s po starcie) |
 | 409 | `restart_pending` | restart jest już zaplanowany albo trwa inna operacja na drugim miejscu na program (cofnięcie, wgrywanie) |
-| 409 | `no_net` | obraz nie ma panelu sieciowego; powtórz z `force=1`, jeśli tak chcesz |
-| 409 | `mode_change` | obraz ma inny tryb pracy niż działający albo inną zdolność nadawania na CAN (`canTx`); powtórz z `mode=1`, jeśli tak chcesz |
+| 409 | `no_net` | obraz nie ma panelu sieciowego; powtórz z `force=1`, jeśli naprawdę tego chcesz |
+| 409 | `mode_change` | obraz ma inny tryb pracy niż działający albo inną zdolność nadawania na CAN (`canTx`); powtórz z `mode=1`, jeśli naprawdę tego chcesz |
 | 409 | `no_rollback` | nie ma programu, do którego można wrócić |
 | 411 | `length_required` | zapytanie z treścią, ale bez `Content-Length`, albo z pustą treścią |
 | 413 | `too_large` | treść jest dłuższa niż limit |
@@ -197,15 +197,15 @@ musi mieć `Content-Length`.
 
 ### GET / {#get-}
 
-Strona panelu: jeden plik HTML z CSS i JS w środku, spakowany gzipem. Nie zawiera żadnych
-tajemnic.
+Strona panelu: jeden plik HTML z CSS i JS w środku, spakowany gzipem. Nie ma w nim żadnych
+sekretów.
 
 Nagłówki odpowiedzi: `Content-Type: text/html; charset=utf-8`, `Content-Encoding: gzip`,
 `Cache-Control: no-cache`, `ETag: "<16 hex digits>"`, `X-Frame-Options: DENY`,
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
 `Content-Security-Policy: default-src 'none'; script-src 'sha256-<hash>'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
 
-Skrót to SHA-256 w base64 z treści jedynego znacznika `<script>` strony; liczy go
+Skrót to SHA-256 (w base64) treści jedynego znacznika `<script>` na stronie; liczy go
 `firmware/tools/embed_web.py` (stała `WEB_INDEX_CSP`). Dlatego strona ma dokładnie jeden skrypt
 wbudowany, żadnego `onclick=` w HTML i żadnego `eval`.
 Z `If-None-Match` równym bieżącemu `ETag`: `304` bez treści.
@@ -216,7 +216,7 @@ Treść jest zawsze spakowana, także gdy klient nie wysłał `Accept-Encoding` 
 języków obrazu (kod i nazwa) i dane profilu auta `firmware/web/profiles/psa_aee2010.json`:
 `embed_web.py` wstawia je do jedynego skryptu (stałe `I18N`, `LANGS` i `PROFILE`), zanim policzy
 skrót CSP. Każdy inny słownik to osobny zasób, `GET /i18n/<lang>.json`, pobierany dopiero po wyborze
-tego języka; do czasu pobrania i przy błędzie panel pokazuje angielski. Domyślny język to angielski. Wybór (ekran logowania i zakładka System) jest zapisywany
+tego języka; do czasu pobrania i przy błędzie panel pokazuje angielski. Domyślny język to angielski. Panel zapisuje wybór (ekran logowania i zakładka System)
 **w urządzeniu** (`POST /api/lang`, pole `lang` w `/api/hello`), więc każda przeglądarka otwiera się
 w nim, także ekran logowania; przeglądarka trzyma tylko kopię podręczną w `localStorage` pod
 `ui_lang`, a wartość z urządzenia wygrywa. Urządzenie niczego nie tłumaczy: API, słowa błędów,
@@ -226,7 +226,7 @@ linie konsoli i klucze JSON są takie same dla każdego języka. Zasady słownik
 i 16 KB po gzip dla każdego osobnego słownika, przekroczenie zatrzymuje build).
 
 **`GET /i18n/<lang>.json`** (bez logowania): jeden słownik panelu, dla każdego języka z
-`WEB_UI_LANGS` oprócz `en` (który jest w stronie); inny adres dostaje `404`. Zawiera tylko teksty
+`WEB_UI_LANGS` oprócz `en` (ten jest w stronie); na inny adres serwer odpowiada `404`. Zawiera tylko teksty
 z `firmware/web/i18n/<lang>.json` (żadnych danych urządzenia) i nie zmienia się do następnego
 programu. Nagłówki odpowiedzi: `Content-Type: application/json; charset=utf-8`,
 `Content-Encoding: gzip` (zawsze, jak dla `GET /`), `Cache-Control: no-cache`,
@@ -242,7 +242,7 @@ nie potrzebuje tego adresu.
 
 ### GET /api/hello {#get-apihello}
 
-Bez logowania. Służy do rozpoznania urządzenia, pokazania blokady i zauważenia restartu po
+Bez logowania. Służy do rozpoznania urządzenia, pokazania blokady i wykrycia restartu po
 aktualizacji. Celowo nie podaje wersji, skrótu ani trybu (te są w `/api/status`, po zalogowaniu).
 
 ```json
@@ -255,7 +255,7 @@ aktualizacji. Celowo nie podaje wersji, skrótu ani trybu (te są w `/api/status
 | `api` | liczba | wersja tego opisu |
 | `boot` | liczba | numer startu (1.5) |
 | `locked` | liczba | sekundy pozostałe do końca blokady logowania dla klientów sieci domowej; 0 = brak. Klient sieci urządzenia zawsze dostaje 0 (blokada go nie dotyczy, 1.2). Panel traktuje to pole tylko jako informację; logowanie zatrzymuje dopiero prawdziwe `429` |
-| `lang` | tekst albo null | język panelu zapisany w urządzeniu (`POST /api/lang`); `null` = nic nie zapisano albo kod, dla którego ten obraz nie ma słownika: angielski. Celowo publiczne, żeby ekran logowania otwierał się w tym języku |
+| `lang` | napis albo null | język panelu zapisany w urządzeniu (`POST /api/lang`); `null` = nic nie zapisano albo zapisano kod, dla którego ten obraz nie ma słownika: angielski. Celowo publiczne, żeby ekran logowania otwierał się w tym języku |
 
 ## 3. Stan {#3-state}
 
@@ -334,20 +334,20 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
 | `missed` | liczba | ramki zgubione, bo kolejka sterownika była pełna (pętla główna nie nadążyła) |
 | `overrun` | liczba | ramki zgubione w samym kontrolerze CAN (przerwanie nie mogło się wykonać, na przykład w czasie zapisu do flash przy aktualizacji) |
 | `busErrors` | liczba | błędy magistrali widziane przez kontroler |
-| `framesPerSec` | liczba | ramki przyjęte w ostatniej pełnej sekundzie (auto wzorcowe: ok. 218, zmierzone (measured)) |
+| `framesPerSec` | liczba | ramki przyjęte w ostatniej pełnej sekundzie (auto wzorcowe: ok. 218, zmierzone) |
 | `busAlive` | wartość logiczna | ramka w ostatniej sekundzie |
 | `listenOnly` | wartość logiczna | tryb kontrolera wybrany przez program przy starcie (ustawienie programu, nie pomiar): `true` = tylko nasłuch. `false` tylko w programie z nadawaniem (`sys.canTx` = `true`) po uzbrojonym starcie: kontroler w trybie NORMAL, transceiver w trybie cichym poza oknem jednej ramki. Gwarancja sprzętowa wymagałaby otwartej zworki nadajnika CAN; w prototypie autora zworka JP1 jest zamknięta, a SLNT jest podłączone do GPIO6, więc decyduje tylko program |
 | `tx` | obiekt | brama nadawania CAN (`firmware/lib/core/can_tx_gate.h`); tabela niżej. Programy starsze niż 0.9.0 go nie wysyłają |
 
 **`can.tx`.** W programie bez sprzętu do nadawania (`sys.canTx` = `false`): `built` = `false`,
 `state` = `"none"`, liczniki 0. W programie zbudowanym z `decoder_tx_wifi`: `built` = `true`.
-Panel pokazuje wtedy na karcie Magistrala CAN przyciski uzbrojenia / rozbrojenia; działają one
-tylko przy `sys.clientAp` = `true`, wysyłają `cantx on` / `cantx off` przez `/api/cmd`,
-a uzbrojenie najpierw pyta, z ostrzeżeniem.
+Panel pokazuje wtedy na karcie Magistrala CAN przyciski uzbrojenia / rozbrojenia. Działają
+tylko przy `sys.clientAp` = `true` i wysyłają `cantx on` / `cantx off` przez `/api/cmd`;
+przed uzbrojeniem panel pyta o potwierdzenie i pokazuje ostrzeżenie.
 
 | Pole | Typ | Znaczenie |
 |---|---|---|
-| `built` | wartość logiczna | program ma sprzęt do nadawania (`false` we wszystkich środowiskach oprócz `decoder_tx_wifi`) |
+| `built` | wartość logiczna | program ma sprzęt do nadawania (`false` we wszystkich środowiskach oprócz `decoder_tx_wifi` i `decoder_tx_wifi_v2`) |
 | `armed` | wartość logiczna | nadawanie jest uzbrojone w tym starcie (brama w stanie innym niż `none` i `disarmed`) |
 | `armNext` | wartość logiczna | zapisane jest ważne uzbrojenie, więc następny start będzie uzbrojony. Po `cantx on`: `armNext` = `true` przy `armed` = `false` aż do restartu; po `cantx off` oba są od razu `false` |
 | `state` | napis | `none` (program bez nadawania), `disarmed`, `ready`, `opening`, `sending`, `cooldown`, `fault` (blokada) |
@@ -433,7 +433,7 @@ Znaczenie pól `0E1` w aucie wzorcowym, z ich statusem, opisuje [Peugeot 508 SW]
 | `lastSetting`, `lastAir` | tablica `[number, value]` | ostatnia taka komenda |
 
 **`audio`**: `ok` (wartość logiczna, sterownik dźwięku wystartował), `volume` (liczba, procent),
-`volumeMax` (liczba, górna granica głośności chroniąca głośnik, obecnie 80). Ton pikania (firmware po 2.1.0,
+`volumeMax` (liczba, górna granica głośności, która chroni głośnik, obecnie 80). Ton pikania (program po 2.1.0,
 w starszych brak): `toneHz` (liczba, ton grany teraz), `toneSet` (wartość logiczna, wybrany przez `tone N`;
 false = ton auta), `toneDefaultHz` (liczba, ton auta), `toneMinHz` / `toneMaxHz` (liczby, zakres `tone N`).
 
@@ -449,7 +449,7 @@ false = ton auta), `toneDefaultHz` (liczba, ton auta), `toneMinHz` / `toneMaxHz`
 | `apStations` | liczba | urządzenia podłączone do sieci urządzenia |
 | `staConfigured` | wartość logiczna | sieć domowa jest zapisana |
 | `staSsid` | napis | jej nazwa; pusty, gdy nie ma |
-| `staConnected` | wartość logiczna | połączone z siecią domową i ma adres |
+| `staConnected` | wartość logiczna | urządzenie jest połączone z siecią domową i ma adres |
 | `staIp` | napis albo `null` | adres w sieci domowej |
 | `staRssi` | liczba albo `null` | siła sygnału routera w dBm |
 | `staLastReason` | liczba 0..255 | kod ostatniego rozłączenia z siecią domową (0 = nie było). Panel pokazuje 201 jako „nie znaleziono sieci”, 2, 15, 202, 204 jako „odrzucone hasło”, inne jako liczbę |
@@ -479,7 +479,7 @@ Parametr: `c` (opcjonalny) kursor, tylko cyfry dziesiętne. Błędy: `400 bad_re
 
 `lines`: tablica par `[czas ms, tekst]`, od najstarszej. Tekst nie ma znaków końca linii i ma
 najwyżej 200 znaków (urządzenie obcina dłuższe linie). Jedna odpowiedź mieści najwyżej 64 linie
-i 4096 bajtów tekstu; gdy czeka więcej, `next < head` i klient od razu pyta jeszcze raz.
+i 4096 bajtów tekstu; gdy czeka więcej, `next < head`, a klient od razu pyta jeszcze raz.
 Linie komentarza `# idf: ...` to komunikaty błędów bibliotek ESP-IDF (Wi-Fi, serwer).
 
 ### GET /api/frames {#get-apiframes}
@@ -490,7 +490,7 @@ Ramki CAN z podglądu (odebrane z magistrali i wpisane poleceniem konsoli).
 |---|---|
 | `c` | kursor (opcjonalny) |
 | `id` | filtr: 1..3 cyfry szesnastkowe, wartość do `7FF` (opcjonalny) |
-| `max` | najwyżej tyle ramek w odpowiedzi: 1..400; domyślnie 256; większa wartość jest obcinana do 400 |
+| `max` | najwyżej tyle ramek w odpowiedzi: 1..400; domyślnie 256; większą wartość serwer obcina do 400 |
 
 Błędy: `400 bad_request` (`detail`: `c`, `id` albo `max`; także `max=0`), `401`, `429`,
 `503 not_ready`, `503 busy`.
@@ -503,8 +503,8 @@ Błędy: `400 bad_request` (`detail`: `c`, `id` albo `max`; także `max=0`), `40
 `frames`: tablica trójek `[czas ms, "ID", "DATA"]`, od najstarszej. ID to zawsze 3 cyfry
 szesnastkowe, dane to 0..16 cyfr szesnastkowych (dwie na bajt). Z filtrem `id` odpowiedź zawiera
 tylko pasujące ramki, ale `next` przesuwa się też za przejrzane ramki innych ID, a `dropped` liczy
-wszystkie ramki, które wypadły, bez względu na ID. Ramki niosące VIN (`336`, `3B6`, `2B6`) są
-tu podawane bez zmian; panel (rozdział 7) i eksport je maskują.
+wszystkie ramki, które wypadły, bez względu na ID. Ramki z VIN (`336`, `3B6`, `2B6`) API podaje
+tu bez zmian; panel (rozdział 7) i eksport je maskują.
 
 ### GET /api/table {#get-apitable}
 
@@ -518,8 +518,8 @@ Ostatni stan każdego identyfikatora. Bez parametrów. Błędy: `401`, `429`, `5
 `ids`: tablica tablic pięcioelementowych `["ID", ramki od startu, odstęp między dwiema ostatnimi
 ramkami w ms, wiek ostatniej ramki w ms, "DATA"]`, posortowana po ID, najwyżej 128 pozycji.
 Odstęp 0 oznacza, że na razie przyszła tylko jedna ramka. `nowMs` to czas urządzenia w chwili
-odpowiedzi (od niego liczony jest wiek; czas jest brany po skopiowaniu tabeli, więc wiek nigdy nie
-jest ujemny ani przekręcony).
+odpowiedzi (od niego liczy się wiek; urządzenie bierze ten czas po skopiowaniu tabeli, więc wiek
+nigdy nie jest ujemny ani przekręcony).
 `overflow`: ramki z identyfikatorami, które nie zmieściły się w tabeli (auto wzorcowe wysyła ok.
 70 ID, zmierzone).
 
@@ -528,13 +528,13 @@ jest ujemny ani przekręcony).
 Cały podgląd ramek jako plik tekstowy w formacie nagrania.
 
 Parametr: `mask` (opcjonalny). `mask=0` wyłącza maskowanie; każda inna wartość i brak parametru
-oznaczają maskowanie. Błędy przed pierwszym bajtem: `401`, `429`, `503 busy`. Po rozpoczęciu
-wysyłania błąd kończy się zerwaniem połączenia.
+oznaczają maskowanie. Błędy przed pierwszym bajtem: `401`, `429`, `503 busy`. Gdy wysyłanie już
+ruszyło, błąd kończy się zerwaniem połączenia.
 
 Nagłówki: `Content-Type: text/plain; charset=utf-8`, `Content-Disposition: attachment` ze stałą
 nazwą pliku `<slug>_can.log` (`slug` z `project.json`; ustawiane w
-`firmware/src/net/api_handlers.cpp`), `Cache-Control: no-store`. Treść jest wysyłana w kawałkach,
-linie kończą się tylko `\n`:
+`firmware/src/net/api_handlers.cpp`), `Cache-Control: no-store`. Serwer wysyła treść w kawałkach,
+linie kończą się tylko znakiem `\n`:
 
 ```text
 # <fw_product> 2.0.0 listen; time in seconds since the device started
@@ -546,15 +546,15 @@ linie kończą się tylko `\n`:
 - Pierwsza linia: komentarz z nazwą produktu, wersją i trybem (`listen` albo `decoder`).
 - Ramka: `(seconds.milliseconds) can0 ID#DATA`, sekundy bez zer wiodących, milisekundy zawsze
   3 cyfry.
-- Przy maskowaniu każda ramka z ID `336`, `3B6` albo `2B6` (VIN) jest zastępowana linią `# masked`
-  (dokładnie tym tekstem). Panel używa tego samego formatu dla własnego nagrania w przeglądarce.
+- Przy maskowaniu urządzenie zastępuje każdą ramkę z ID `336`, `3B6` albo `2B6` (VIN) linią
+  `# masked` (dokładnie tym tekstem). Panel używa tego samego formatu dla własnego nagrania w przeglądarce.
 - Plik obejmuje ramki od najstarszej w pamięci do numeru `trace.head` z chwili rozpoczęcia
   pobierania. Gdy w czasie pobierania ramki wypadają z pamięci, linia `# lost N frames` zaznacza
   to miejsce.
 
 ## 5. Polecenia {#5-commands}
 
-Polecenia nie są wykonywane w zadaniu serwera. Trafiają do kolejki, a pętla główna wykonuje je
+Zadanie serwera nie wykonuje poleceń. Trafiają one do kolejki, a pętla główna wykonuje je
 w ciągu kilku milisekund. Odpowiedź `{"queued":true}` oznacza „przyjęte do wykonania”; wynik
 pojawia się w `/api/log`, `/api/status` albo `/api/keymap`. Kolejka ma 4 miejsca; gdy jest pełna:
 `503 busy`. Wszystkie zapytania z tego rozdziału wymagają zgody na zmiany z sieci klienta
@@ -563,19 +563,19 @@ pojawia się w `/api/log`, `/api/status` albo `/api/keymap`. Kolejka ma 4 miejsc
 **Gdy auto potrzebuje urządzenia** (bieg wsteczny, aktywne czujniki): zapytania zapisujące flash
 (tabela przycisków, Wi-Fi, hasło, cofnięcie) czekają w kolejce do końca tego stanu (zapis do flash
 zatrzymuje odbiór CAN). Linie konsoli wykonują się od razu, chyba że stoją w kolejce za takim
-zapytaniem; z panelu w tym stanie `test`, `vol N`, `map FROM TO` i `map reset` są odrzucane (log:
+zapytaniem; w tym stanie urządzenie odrzuca z panelu `test`, `vol N`, `map FROM TO` i `map reset` (log:
 `[www] skipped: the car needs the device (reverse or sensors active), try again when parked`).
 
 ### POST /api/cmd {#post-apicmd}
 
-Jedna linia konsoli, tak jak wpisana na USB. Polecenia opisuje strona [Konsola USB](console.md).
+Jedna linia konsoli, taka jak wpisywana przez USB. Polecenia opisuje strona [Konsola USB](console.md).
 
 Treść: `line=<command>`. Po zdekodowaniu 1..127 znaków, tylko drukowalne ASCII (kody 32..126).
-Linia, której pierwsze słowo to `wifi`, jest odrzucana od razu i nie trafia ani do kolejki, ani do
-logu (`400 bad_request`, `detail` `usb_only`): polecenia Wi-Fi zawierają hasła. Tak samo linia,
+Linię, której pierwsze słowo to `wifi`, urządzenie odrzuca od razu; nie trafia ona ani do kolejki,
+ani do logu (`400 bad_request`, `detail` `usb_only`): polecenia Wi-Fi zawierają hasła. Tak samo linia,
 której pierwsze słowo to `ota` (aktualizacja programu przez konsolę USB; przez Wi-Fi służy `POST /api/ota`),
 oraz `restart` / `restart force` (natychmiastowy restart, tylko konsola USB; tutaj służy `POST /api/restart`).
-Tu sprawdzane są też polecenia nadawania na CAN: `cantx reset` i `set NN VV` dają
+Tu urządzenie sprawdza też polecenia nadawania na CAN: `cantx reset` i `set NN VV` dają
 `400 bad_request`, `detail` `usb_only`; `cantx on`, `cantx off`, `vset on NN`, `vset off NN` od
 klienta spoza sieci urządzenia dają `403 ap_only` (także po `wifi lan on`). Klient w sieci
 urządzenia dostaje `{"queued":true}`; pętla główna jeszcze raz sprawdza źródło i wypisuje wynik
@@ -601,7 +601,7 @@ przycisk. Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
 |---|---|
 | `max` | największa liczba zamian (16) |
 | `map` | używane zamiany: pary `["FROM","TO"]`, kody jako dwie cyfry szesnastkowe |
-| `defaults` | domyślne zamiany wbudowanego profilu auta (przywracane przez `reset=1`); w `generic` puste |
+| `defaults` | domyślne zamiany wbudowanego profilu auta (przywraca je `reset=1`); w `generic` puste |
 | `lastKey` | ostatnie zdarzenie przycisku albo `null`, gdy od startu żadnego nie było: `code` = kod z auta PRZED zamianą, `state` = 1 wciśnięty / 2 przytrzymany / 0 puszczony, `ageMs` = ile ms temu |
 
 Dane pochodzą z migawki stanu (odświeżanej co 200 ms).
@@ -612,23 +612,23 @@ Treść, jedna z dwóch postaci:
 
 - `map=<table>`: cała nowa tabela jako `FROM=TO;FROM=TO`, na przykład `9F=9B;21=1F` (w formularzu:
   `map=9F%3D9B%3B21%3D1F`). Dwie cyfry szesnastkowe na kod, dowolna wielkość liter, `;` na końcu
-  jest dozwolony, bez spacji, najwyżej 16 par, każdy kod `FROM` najwyżej raz. Para `X=X` jest
-  pomijana. Pusta wartość (`map=`) oznacza brak zamian.
-- `reset=1`: powrót do zamian wbudowanych (pole `map`, jeśli jest, jest pomijane).
+  jest dozwolony, bez spacji, najwyżej 16 par, każdy kod `FROM` najwyżej raz. Parę `X=X` urządzenie
+  pomija. Pusta wartość (`map=`) oznacza brak zamian.
+- `reset=1`: powrót do zamian wbudowanych (pole `map`, jeśli jest, zostaje pominięte).
 
 Odpowiedź: `{"queued":true}`. Błędy: `400 bad_request` (`detail`: `map`; także gdy nie ma żadnego
 z pól), `401`, `403 ap_only`, `411`, `413`, `429`, `503 busy`.
 
-Tabela jest zapisywana we flash w postaci, którą urządzenie normalizuje (wielkie litery, bez par
+Urządzenie zapisuje tabelę we flash w postaci znormalizowanej (wielkie litery, bez par
 `X=X`). `GET /api/keymap` pokazuje nowy stan po ok. 300 ms (później, gdy auto potrzebuje
 urządzenia). Gdy zapis się nie uda, tabela działa do restartu, a log mówi
-`[key] table write FAILED (works until a restart)`. Zamiana dla kodu `A4` (księżyc) nie działa: ten przycisk działa jako
+`[key] table write FAILED (works until a restart)`. Zamiana dla kodu `A4` (księżyc) nic nie zmienia: ten przycisk działa jako
 wyłącznik ekranu.
 
 ### POST /api/lang {#post-apilang}
 
 Język panelu zapisany w urządzeniu (późniejszy dodatek do API w wersji 1: tylko nowe pole i nowe
-adresy, nic się nie zmienia dla starszych klientów). Panel wysyła go przy zmianie języka po zalogowaniu i raz po zalogowaniu, gdy język
+adresy, dla starszych klientów nic się nie zmienia). Panel wysyła go przy zmianie języka po zalogowaniu oraz raz po zalogowaniu, gdy język
 wybrano na ekranie logowania.
 
 Treść: `lang=<kod>`: jeden ze słowników wbudowanych w ten obraz (`firmware/web/i18n/<kod>.json`,
@@ -639,8 +639,8 @@ Odpowiedź: `{"queued":true}`. Błędy: `400 bad_request` (`detail` `lang`: brak
 nie ma w obrazie), `401`, `403 ap_only`, `411`, `413`, `429`, `503 busy`.
 
 Kod trafia do flash (klucz NVS `ui_lang`), gdy zapytanie wyjdzie z kolejki (później, gdy auto
-potrzebuje urządzenia). Ten sam kod niczego nie zapisuje. `GET /api/hello` pokazuje go od razu
-potem. Konsola USB: `lang`, `lang <kod>`, `lang default`. Zobacz [Ustawienia](../../en/reference/settings.md).
+potrzebuje urządzenia). Niezmieniony kod niczego nie zapisuje. Zaraz potem `GET /api/hello` go
+pokazuje. Konsola USB: `lang`, `lang <kod>`, `lang default`. Zobacz [Ustawienia](../../en/reference/settings.md).
 
 ### GET /api/settings {#get-apisettings}
 
@@ -656,7 +656,7 @@ Kopia zapasowa ustawień użytkownika, bez haseł. Błędy: `401`, `429`, `503 n
 | `lang` | zapisany język panelu, `null` = nic nie zapisano (angielski) |
 | `vol` | zapisana głośność piszczyka w procentach, `null` = nic nie zapisano (domyślna z kompilacji) |
 | `keys` | zapisana tabela przycisków (format `POST /api/keymap`), `null` = nigdy nie zapisana (domyślne profilu auta), `""` = zapisana bez zamian |
-| `net`, `lan` | `wifi on/off` i `wifi lan on/off`, informacyjnie |
+| `net`, `lan` | `wifi on/off` i `wifi lan on/off`, tylko do informacji |
 
 Celowo poza kopią: hasło urządzenia, sieć domowa, uzbrojenie nadawania CAN i maska ustawień
 pojazdu. Format i parser: `firmware/lib/core/settings_backup.h`. Konsola USB: `settings`.
@@ -664,10 +664,10 @@ pojazdu. Format i parser: `firmware/lib/core/settings_backup.h`. Konsola USB: `s
 ### POST /api/settings {#post-apisettings}
 
 Wczytanie kopii. Treść: `json=<obiekt>` (najwyżej 255 znaków po zdekodowaniu). Dowolny podzbiór
-pól z `GET /api/settings`: brak pola = bez zmiany, `null` = powrót do domyślnej. `net` i `lan`
-są tu pomijane (zmienia się je tylko przez USB).
+pól z `GET /api/settings`: brak pola = bez zmiany, `null` = powrót do wartości domyślnej. `net` i `lan`
+urządzenie tu pomija (zmienisz je tylko przez USB).
 
-Wszystko jest sprawdzane przed wstawieniem do kolejki, więc błędna kopia niczego nie zmienia: `400
+Urządzenie sprawdza wszystko, zanim wstawi zapytanie do kolejki, więc błędna kopia niczego nie zmienia: `400
 bad_request` z `detail` = `json` (brak pola albo za długie), `syntax`, `version`, `unknown_key`,
 `duplicate`, `bad_value` (parser), `lang` (brak w obrazie), `vol` (poniżej 15, najniższej głośności,
 którą urządzenie zapisuje) albo `keys` (błędna tabela). Inne błędy: `401`, `403 ap_only`, `411`,
@@ -687,13 +687,13 @@ Treść: `ssid=<name>&pass=<password>`.
   domową.** Brak pola `ssid` to błąd.
 - `pass`: wymagane, 8..63 drukowalne znaki ASCII albo 64 cyfry szesnastkowe (gotowy klucz WPA2;
   64 znaki innego rodzaju dostają `400 bad_request`, `detail` `pass`). Sieci otwartej nie da się
-  zapisać (urządzenie łączyłoby się z każdym punktem dostępowym o tej nazwie). Przy `ssid=` pole
-  `pass` jest pomijane.
+  zapisać (urządzenie łączyłoby się z każdym punktem dostępowym o tej nazwie). Przy `ssid=` urządzenie
+  pomija pole `pass`.
 
 Odpowiedź: `{"queued":true,"applyInMs":1000}`. Błędy: `400 bad_request` (`detail`: `ssid` albo
 `pass`), `401`, `403 ap_only`, `411`, `413`, `429`, `503 busy`.
 
-Ustawienie jest zapisywane, gdy tylko zapytanie wyjdzie z kolejki. `applyInMs` po ostatnim takim
+Urządzenie zapisuje ustawienie, gdy tylko zapytanie wyjdzie z kolejki. `applyInMs` po ostatnim takim
 zapytaniu Wi-Fi urządzenia startuje od nowa: jego własna sieć znika na ok. 1..3 s (nie zmierzono)
 i klient musi połączyć się ponownie. Po połączeniu z routerem sieć urządzenia działa na kanale
 routera. Gdy auto potrzebuje urządzenia, zapis i restart czekają do końca tego stanu. Przy
@@ -719,7 +719,7 @@ nowa z nowym hasłem: każdy telefon i komputer musi połączyć się ponownie. 
 
 ### POST /api/restart {#post-apirestart}
 
-Restart urządzenia. Bez treści (treść, jeśli jest, jest pomijana).
+Restart urządzenia. Bez treści (jeśli treść jest, urządzenie ją pomija).
 
 Odpowiedź: `{"queued":true,"restartInMs":1500}`. `restartInMs` to NAJKRÓTSZY czas: gdy w międzyczasie
 auto zacznie potrzebować urządzenia albo radio ma ACC (zapłon), restart czeka do końca tego stanu
@@ -737,9 +737,9 @@ Panel po 20 s czekania podpowiada ponowne połączenie z siecią urządzenia.
 ## 6. Aktualizacja programu {#6-firmware-update}
 
 Plik do wgrania: `.pio/build/<environment>/firmware.bin`. Scalony obraz, który zaczyna się od
-adresu 0, jest odrzucany.
+adresu 0, urządzenie odrzuca.
 
-Gdy dostęp jest tylko przez kabel USB (na przykład aplikacja na tablecie, która przekazuje panel),
+Gdy masz dostęp tylko przez kabel USB (na przykład aplikacja na tablecie, która przekazuje panel),
 ta sama aktualizacja idzie liniami konsoli, nie przez to API: [Konsola USB, aktualizacja programu przez USB](console.md#firmware-update-over-usb-ota).
 
 > [!WARNING]
@@ -755,7 +755,7 @@ ta sama aktualizacja idzie liniami konsoli, nie przez to API: [Konsola USB, aktu
 
 **Zworka nadajnika CAN.** Obrazy nie są podpisane. Gwarancja sprzętowa, że żaden wgrany program
 nie nada na magistralę auta, wymagałaby otwartej zworki nadajnika CAN (JP1 w prototypie).
-W prototypie autora JP1 jest zamknięta, a SLNT jest podłączone do GPIO6, więc decyduje tylko wgrany
+W prototypie autora JP1 jest zwarta, a SLNT jest podłączony do GPIO6, więc decyduje tylko wgrany
 program. Przed pomyłką chronią bajt `canTx` znacznika i osobna zgoda (`mode=1`).
 
 **Tryb pracy.** Obraz w trybie `decoder` wysyła ramki do radia i załącza wyjścia 12 V. Wgrywaj go
@@ -766,7 +766,7 @@ zadaje osobne pytanie. Program wgrany z `mode=1` potwierdza się zaraz po pierws
 trybu.
 
 **Nadawanie na CAN (`canTx`).** Znacznik pliku mówi, czy program umie nadawać na CAN auta.
-Urządzenie traktuje różnicę `canTx` między plikiem a działającym programem jak zmianę trybu:
+Różnicę `canTx` między plikiem a działającym programem urządzenie traktuje jak zmianę trybu:
 `409 mode_change`, zgoda `mode=1`, potwierdzenie zaraz po starcie. Tylko obraz środowiska
 `decoder_tx_wifi` ma `canTx` = 1. Po wgraniu startuje rozbrojony (uzbrojenie jest związane
 z napisem kompilacji i nie przechodzi na inny program). To ochrona przed pomyłką, nie podpis. Gdy
@@ -793,8 +793,8 @@ Traktuj napisy jako niezaufane (może im brakować zera). Skrót `elf` obrazu to
 `0xB0..0xB7` zapisane jako 16 cyfr szesnastkowych wielkimi literami. Układ jest zdefiniowany
 w `firmware/lib/core/fw_ident.h`.
 
-Zasady panelu przed wysłaniem: brak znacznika albo inny produkt = odrzucenie w przeglądarce, nic
-nie jest wysyłane; `net` = 0 = pytanie, potem `force=1`; tryb inny niż `sys.mode` z `/api/status`
+Zasady panelu przed wysłaniem: brak znacznika albo inny produkt = odrzucenie w przeglądarce, panel
+niczego nie wysyła; `net` = 0 = pytanie, potem `force=1`; tryb inny niż `sys.mode` z `/api/status`
 = osobne pytanie, potem `mode=1`. Urządzenie wymaga `mode=1` także wtedy, gdy bajt `canTx` pliku
 różni się od działającego programu (w obie strony). Panel sprawdza to przed wysłaniem: porównuje
 „bajt +70 pliku nie jest 0” z `sys.canTx` (brak pola = `false`) i przy różnicy zadaje osobne
@@ -802,7 +802,7 @@ pytanie („Program z nadawaniem na CAN auta” / „Program bez nadawania na CA
 `mode=1`; tak samo przy cofnięciu (`other.canTx`). Panel porównuje wartości logiczne, urządzenie
 porównuje surowe bajty: dwie różne wartości niezerowe przejdą przez panel bez pytania, a urządzenie
 odrzuci je z `mode_change`. Urządzenie i tak sprawdza to samo po odebraniu pliku, więc przeglądarka
-bez tego sprawdzenia nie obejdzie zabezpieczenia; nadpisze tylko na darmo drugie miejsce.
+bez tego sprawdzenia nie obejdzie zabezpieczenia; tylko niepotrzebnie nadpisze drugie miejsce.
 
 ### POST /api/ota {#post-apiota}
 
@@ -844,23 +844,23 @@ programem.
 | 403 | `ap_only` | ta sama zmiana z `mode=1`, ale od klienta spoza sieci urządzenia | nic nie przełączone |
 | 409 | `car_busy` | wsteczny albo czujniki pojawiły się w czasie sprawdzania obrazu | nic nie przełączone |
 
-Gdy połączenie zostanie zerwane, po trzech przerwach w odbiorze po 3 s z rzędu, po ponad 180 s
+Gdy połączenie się zerwie, po trzech przerwach w odbiorze po 3 s z rzędu, po ponad 180 s
 całego wgrywania albo gdy sieć się zatrzyma, urządzenie przerywa zapis i zamyka połączenie bez
 odpowiedzi. W każdym przypadku błędu działający program zostaje nietknięty.
-Uwaga: od chwili rozpoczęcia zapisu (po sprawdzeniu pierwszych 4096 bajtów) poprzedni program
-w drugim miejscu jest nadpisywany; po późniejszym błędzie cofnięcie nie jest możliwe aż do
+Uwaga: od chwili, gdy zaczyna się zapis (po sprawdzeniu pierwszych 4096 bajtów), urządzenie
+nadpisuje poprzedni program w drugim miejscu; po późniejszym błędzie cofnięcie jest niemożliwe aż do
 następnego udanego wgrania.
 
-**Po restarcie.** Nowy program startuje w stanie `pending`. Gdy sterowniki wstaną, pętla główna
+**Po restarcie.** Nowy program startuje w stanie `pending`. Gdy sterowniki wystartują, pętla główna
 przepracuje 20 s, a sieć urządzenia i serwer działają, program sam się potwierdza
 (`otaState` = `valid`). Potwierdzenie to zapis do flash, więc gdy auto potrzebuje urządzenia, czeka
-do końca tego stanu (`pending` może wtedy trwać dłużej niż 20 s). Gdy przy starcie nie wstaną
+do końca tego stanu (`pending` może wtedy trwać dłużej niż 20 s). Gdy przy starcie nie wystartują
 sterowniki albo sieć, gdy sieć nie wystartuje w ciągu 60 s (liczone bez czasu z ACC; cofnięcie
 czeka na wyłączenie zapłonu) albo gdy urządzenie się zawiesi (strażnik pętli) lub zrestartuje
 przed potwierdzeniem, wraca poprzedni program. W stanie `pending` urządzenie nie zasypia i nie
 przyjmuje kolejnego pliku. Wyjątek: program wgrany z `mode=1` potwierdza się od razu.
 
-Panel po odpowiedzi `ok` pyta `GET /api/hello` (bez logowania) co 1 s, aż zmieni się `boot`, potem
+Po odpowiedzi `ok` panel pyta `GET /api/hello` (bez logowania) co 1 s, aż zmieni się `boot`, potem
 `GET /api/ota/status` (z tym samym hasłem) i porównuje `running.elf` z wartością z odpowiedzi na
 wgranie: równe = działa nowy program; różne = nastąpiło cofnięcie. `state` pokazuje `pending`,
 a po ok. 20 s `valid`.
@@ -870,13 +870,13 @@ a po ok. 20 s `valid`.
 Błędy: `401`, `429`, `503 not_ready`. Pierwsze wywołanie po starcie urządzenia (i pierwsze po
 każdym wgraniu) może trwać do ok. 2 s: urządzenie przegląda wtedy drugie miejsce na program.
 
-Także przez kabel USB (`api <id> GET /api/ota/status`, tylko odczyt, od 2.0.1): ten sam JSON, ale urządzenie
+Działa także przez kabel USB (`api <id> GET /api/ota/status`, tylko odczyt, od 2.0.1): ten sam JSON, ale urządzenie
 nie przegląda drugiego miejsca w trakcie zapytania (pętla główna nie może na to stanąć). Pierwsze zapytanie
 uruchamia przegląd w pętli głównej, po 4 KB na obieg (zwykle do 2 s); do jego końca `other.scanned` = `false`
 (wypełnione są tylko `slot`, `image` i `bootable`), a `canRollback` = `false`, chyba że działający program jest
 `pending`: zapytaj ponownie. Przegląd przez Wi-Fi daje ten sam wynik. Po przeglądzie `canRollback` przez USB
-znaczy: program tego projektu, który bootloader może uruchomić; pełne sprawdzenie obrazu (SHA-256) następuje
-przy przełączeniu i uszkodzony obraz jest wtedy odrzucany. Po wgraniu przez USB klient czyta tu `state`, aż będzie
+znaczy: program tego projektu, który bootloader może uruchomić; pełne sprawdzenie obrazu (SHA-256) odbywa się
+przy przełączeniu i wtedy urządzenie odrzuca uszkodzony obraz. Po wgraniu przez USB klient czyta tu `state`, aż będzie
 `valid`: nie resetuj płytki w stanie `pending` (otwarcie portu z DTR/RTS potrafi ją zresetować), bo bootloader
 oznaczy nowy program jako przerwany i uruchomi poprzedni.
 
@@ -916,7 +916,7 @@ oznaczy nowy program jako przerwany i uruchomi poprzedni.
 | `last.result` | napis | ostatnie wgrywanie od startu urządzenia: `none`, `ok`, `error` |
 | `last.error` | napis | słowo błędu ostatniego nieudanego wgrywania; puste, gdy nie było |
 | `last.bytes` | liczba | bajty ostatniego odebranego pliku |
-| `usb.state` | tekst | sesja wgrywania przez konsolę USB (od 2.0.1): `idle`, `receiving`, `done` (przyjęte, czeka na restart) |
+| `usb.state` | napis | sesja wgrywania przez konsolę USB (od 2.0.1): `idle`, `receiving`, `done` (przyjęte, czeka na restart) |
 | `usb.next`, `usb.size` | liczba | przesunięcie oczekiwane w następnej linii `ota data`; zapowiedziany rozmiar pliku (jak `ota status`) |
 
 ### POST /api/ota/rollback {#post-apiotarollback}
@@ -924,12 +924,12 @@ oznaczy nowy program jako przerwany i uruchomi poprzedni.
 Powrót do poprzedniego programu. Bez treści. Parametry adresu: `force=1`, `mode=1` w tym samym
 znaczeniu co przy wgrywaniu, sprawdzane względem programu w drugim miejscu (`other`).
 
-Także przez kabel USB od 2.0.1 (`api <id> POST /api/ota/rollback[?force=1&mode=1]`, treść może być pusta):
+Działa także przez kabel USB od 2.0.1 (`api <id> POST /api/ota/rollback[?force=1&mode=1]`, treść może być pusta):
 te same sprawdzenia w tej samej kolejności (`lib/core/ota_rollback.h`, wspólne z Wi-Fi), USB liczy się jako
 własna sieć urządzenia. Dopóki pętla główna nie przejrzy drugiego miejsca, odpowiedź to `503 busy`: odczytaj
 `GET /api/ota/status` i spróbuj ponownie.
 
-- Stan `pending`: działający (nowy) program jest odrzucany i wraca poprzedni. `force` nie jest
+- Stan `pending`: urządzenie odrzuca działający (nowy) program i wraca poprzedni. `force` nie jest
   potrzebne; `mode=1` jest potrzebne, gdy program w drugim miejscu ma inny tryb pracy albo inne
   `canTx`.
 - Inne stany: bootloader dostaje polecenie startu z drugiego miejsca. Wymaga `canRollback` =
@@ -941,14 +941,14 @@ równoległe `POST /api/ota` albo drugie cofnięcie dostaje `409 restart_pending
 Odpowiedź: `{"queued":true,"restartInMs":1500}`. Błędy: `409 no_rollback`, `409 no_net`,
 `409 mode_change`, `409 car_busy`, `409 restart_pending`, `401`, `403 ap_only`, `429`,
 `503 not_ready`, `503 busy`. Jeśli wykonanie w pętli głównej się nie uda, restartu nie ma, miejsce
-jest zwalniane, a log pokazuje linię `[ota] rollback failed: ...`.
+zostaje zwolnione, a log pokazuje linię `[ota] rollback failed: ...`.
 
 ## 7. Wskazówki dla klienta {#7-hints-for-a-client}
 
 - Odpytywanie: `/api/status` co 500 ms; `/api/log` co 1 s (zakładka Konsola: co 500 ms);
   `/api/frames` co 500 ms i `/api/table` co 1 s tylko przy otwartej zakładce CAN (ramki także
-  w czasie nagrywania); `/api/keymap` co 1 s tylko przy otwartej zakładce Radio. Następne
-  zapytanie tego samego rodzaju dopiero po odpowiedzi na poprzednie. Zakładka przeglądarki w tle
+  w czasie nagrywania); `/api/keymap` co 1 s tylko przy otwartej zakładce Radio. Kolejne
+  zapytanie tego samego rodzaju wysyłaj dopiero po odpowiedzi na poprzednie. Zakładka przeglądarki w tle
   nie odpytuje.
 - Aktywność klienta (zapytania z poprawnym hasłem) utrzymuje urządzenie w czuwaniu po wyłączeniu
   auta: najwyżej 60 s od ostatniego zapytania i 10 min łącznie, i tylko przy wystarczającym
@@ -960,21 +960,21 @@ jest zwalniane, a log pokazuje linię `[ota] rollback failed: ...`.
 - Nagrywanie ramek „bez limitu” robi przeglądarka: zbiera odpowiedzi `/api/frames` i zapisuje plik
   w formacie `/api/trace.log`, z domyślnie włączonym maskowaniem VIN.
 - Przełącznik „maskuj VIN” (domyślnie włączony) dotyczy też EKRANU: dla ID `336`, `3B6`, `2B6`
-  tabela i podgląd na żywo pokazują ID, liczbę i okres, a zamiast danych `••`. Zrzut ekranu
+  tabela i podgląd na żywo pokazują ID, liczbę ramek i okres, a zamiast danych `••`. Zrzut ekranu
   zakładki CAN nie może ujawnić VIN.
 - Każdy tekst z urządzenia (linie logu, nazwy sieci, wersje, `detail`) wstawiaj do strony tylko
   przez `textContent` (nigdy `innerHTML`): nazwę sieci albo linię konsoli mógł ustawić ktoś inny.
 - Teksty panelu tylko ze słownika (`t()` w `firmware/web/app.js`). Słowa z API (`error`,
-  `can.tx.state`, `settings.last.result`, `resetReason`...) tłumaczy panel; nieznane słowo jest
-  pokazywane takie, jakie jest.
-- Hasło w `sessionStorage` albo, z **Zapamiętaj na tym urządzeniu**, w `localStorage`; przy starcie
+  `can.tx.state`, `settings.last.result`, `resetReason`...) tłumaczy panel; nieznane słowo panel
+  pokazuje takie, jakie jest.
+- Hasło jest w `sessionStorage` albo, z **Zapamiętaj na tym urządzeniu**, w `localStorage`; przy starcie
   panel czyta najpierw `sessionStorage`, potem `localStorage`. **Wyloguj** usuwa je z obu miejsc,
   `401` usuwa odrzucone hasło z obu miejsc. Po zmianie hasła (`POST /api/password`) panel od razu
   je podmienia, w tym samym miejscu.
 
 ## 8. Skąd program bierze pola `/api/status` {#8-where-the-firmware-takes-the-apistatus-fields}
 
-Dla tego, kto edytuje `firmware/src/net/api_handlers.cpp`. `s` to kopia `StatusSnapshot`
+Dla osoby, która edytuje `firmware/src/net/api_handlers.cpp`. `s` to kopia `StatusSnapshot`
 z `diagGetStatus()` (`firmware/src/net/diag_types.h`); zadanie serwera nigdy nie dotyka obiektów
 pętli głównej. Migawkę wypełnia `firmware/src/app_status.cpp`.
 
@@ -1009,7 +1009,7 @@ pozostałe pola z `otaGetStatus()`.
 ## 9. Wymagania dla makiety (`firmware/tools/mock_device.py`) {#9-requirements-for-the-mock-firmwaretoolsmock_devicepy}
 
 Makieta odtwarza nagranie CAN i odpowiada pod tymi samymi adresami w tym samym formacie, więc nad
-panelem można pracować bez płytki. Musi zachować:
+panelem możesz pracować bez płytki. Musi zachować:
 
 - logowanie Basic z użytkownikiem `admin` (`401` i `429` w podanym formacie, bez
   `WWW-Authenticate`; zasady blokady z 1.2; opcja `--lan` „klient z sieci domowej”, w której
@@ -1033,7 +1033,7 @@ panelem można pracować bez płytki. Musi zachować:
   w programie: `lib/car_psa_aee2010/psa_frames.*` (`0E1`, `0F6`, wsteczny, zapłon, światła `036`),
   `lib/car_psa_aee2010/psa_signals.cpp` (drzwi `1A1`), `lib/core/power_policy.cpp` (ACC, limity
   świeżości), `psa_signals.cpp` z `lib/radio_xp/xp_signals.cpp` (`car.settings.raw260`, `ageMs`,
-  `state38`; makieta bez `--demo-radio` nie ma radia, więc `last` = `null`, a liczniki są 0). Stałe mogą być:
+  `state38`; makieta bez `--demo-radio` nie ma radia, więc `last` = `null`, a liczniki są 0). Stałe mogą pozostać:
   `sys.*` oprócz `uptimeMs` i `boot`, `radio.*`, `audio.*`, `wifi.*`;
 - **VIN:** przy wczytaniu nagrania makieta nadpisuje dane ramek `336`, `3B6`, `2B6` (na przykład
   zerami) i nigdy nie pokazuje ich prawdziwej treści. Nagrania dodawane do repozytorium jako dane
@@ -1049,11 +1049,11 @@ panelem można pracować bez płytki. Musi zachować:
 - **ustawienia:** `POST /api/lang`, `GET` / `POST /api/settings` z tymi samymi sprawdzeniami
   i szczegółami błędów co program (parser to uproszczona kopia w Pythonie);
 - `--demo-radio`: radio, które odpowiada, z przykładowymi wartościami `GET /api/status` z rozdziału 3; tylko do zrzutów ekranu;
-- `--screenshot`, `--supply-v V`, `--password-stdin`: stała data zbudowania i skrót, nazwa sieci jak w urządzeniu, odczyt napięcia 12 V i hasło ze standardowego wejścia; używa ich `tools/make_screenshots.py`.
+- `--screenshot`, `--supply-v V`, `--password-stdin`: stały napis kompilacji i skrót, nazwa sieci jak w urządzeniu, odczyt napięcia 12 V i hasło ze standardowego wejścia; używa ich `tools/make_screenshots.py`.
 
 Nie musi odtwarzać czasów blokady, zapisów do flash ani odmów `car_busy`.
 
-Uruchom ją poleceniem `python -I tools/mock_device.py <recording.log>` w `firmware/` i otwórz
+Uruchom ją w `firmware/` poleceniem `python -I tools/mock_device.py <recording.log>` i otwórz
 `http://127.0.0.1:8080/`. Przy starcie wypisuje swoje hasło (albo użyj `--password`). Inne opcje:
 `--port`, `--host`, `--speed`, `--mode decoder`, `--lan`, `--lan-admin`, `--can-tx`, `--no-loop`,
 `--verbose`. Użyj nagrania, które ma ruch od początku, na przykład
@@ -1095,8 +1095,8 @@ tabelę. Ramki po stronie auta pochodzą z auta wzorcowego; ich status opisuje
 
 Kod `16` należy do dwóch przycisków: zamiana działa dla obu naraz.
 
-To, który fizyczny przycisk wysyła ramkę `0A2` (SRC albo ten między SRC a LIST), notatki projektu
-opisują na dwa różne sposoby: do sprawdzenia w aucie.
+Notatki projektu opisują na dwa różne sposoby, który fizyczny przycisk wysyła ramkę `0A2` (SRC
+albo ten między SRC a LIST): do sprawdzenia w aucie.
 
 **Funkcje radia** (`TO` w tabeli zamian; wypróbowane w aucie wzorcowym przy radiu ustawionym na
 profil CAN „XP Simple Soft → 508 → Type 2”, zmierzone przez obserwację radia):

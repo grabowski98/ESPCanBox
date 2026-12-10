@@ -12,8 +12,8 @@ Auto wzorcowe tego projektu: auto, na którym program powstał i był testowany.
 > [!NOTE]
 > **Bez powiązań**
 >
-> Ten projekt nie jest powiązany z Peugeot, Stellantis, Simple Soft, Raise, Junsun ani FYT. Nazwy
-> służą tylko do tego, żeby powiedzieć, co było testowane.
+> Ten projekt nie jest powiązany z firmami Peugeot, Stellantis, Simple Soft, Raise, Junsun ani FYT.
+> Nazwy podajemy tylko po to, żeby powiedzieć, co sprawdzono.
 
 Szczegółowe, wiążące pliki tego auta są w repozytorium w `vehicles/peugeot-508-sw-2015/`:
 
@@ -21,7 +21,7 @@ Szczegółowe, wiążące pliki tego auta są w repozytorium w `vehicles/peugeot
 - `508.dbc`: ramki i sygnały z komentarzem o statusie przy każdym (otwórz w SavvyCAN albo dowolnym
   narzędziu DBC);
 - `settings-map.md`: ustawienia pojazdu z ekranu radia;
-- `wiring.md`: piny Quadlocka, wtyk skrzynki CAN, wtyki radia i jak zmierzyć własne.
+- `wiring.md`: piny Quadlocka, wtyk skrzynki CAN, wtyki radia oraz opis, jak zmierzyć własne.
 
 ## Słowa statusu {#status-words}
 
@@ -42,8 +42,8 @@ Numeracja bajtów i bitów: bajty CAN od 1 (bajt 1 = pierwszy bajt danych), bity
 | Pozycja | Wartość | Status |
 |---|---|---|
 | Model | Peugeot 508 SW, początek gwarancji 31 marca 2015, 1.6 e-HDi, ręczna skrzynia biegów | dokumenty auta (dokument VIN, narzędzie diagnostyczne) |
-| Architektura elektryczna | PSA AEE2010 | narzędzie diagnostyczne serwisu wymienia moduły BSI2010, COM2008P, ESP81; 66 z 70 ID ramek przy radiu zgadza się nazwą i okresem z PSA-RE dla AEE2010 |
-| Radio fabryczne | zastąpione radiem Android z rynku wtórnego (platforma FYT). Fabrycznie: radio z nawigacją, bez wzmacniacza, 8 głośników | autor |
+| Architektura elektryczna | PSA AEE2010 | narzędzie diagnostyczne serwisu wymienia moduły BSI2010, COM2008P, ESP81; 66 z 70 ID ramek przy radiu zgadza się z PSA-RE dla AEE2010 pod względem nazwy i okresu |
+| Radio fabryczne | zastąpione radiem z Androidem z rynku wtórnego (platforma FYT). Fabrycznie: radio z nawigacją, bez wzmacniacza, 8 głośników | autor |
 | Wyposażenie ważne tutaj | czujniki parkowania przód i tył, wyświetlacz przezierny (HUD), Stop and Start z przyciskiem ECO OFF, monitorowanie martwego pola | autor, narzędzie serwisowe |
 | Wypróbowane skrzynki CAN z rynku wtórnego | Simple Soft RP5-PA-001 (protokół „XP”), Raise RZ-PSA15 | autor |
 
@@ -57,7 +57,7 @@ BSI to moduł nadwozia auta. Odbiera żądania personalizacji opisane niżej.
 | około 218 ramek/s przy włączonym zapłonie, 70 ID, z tego 58 okresowych | zmierzone (`can_20261110_190421.log`) |
 | 66 z 70 ID ma nazwę i okres podane przez PSA-RE dla INFO-DIV; nieznane: `2E3`, `323`, `363` | zmierzone, porównane z PSA-RE |
 | Quadlock pin 10 = CANH, pin 13 = CANL | zmierzone: ciągłość od transceivera skrzynki CAN do Quadlocka oraz bezbłędny odbiór (17 169 ramek) przy takim przypisaniu |
-| CANH 0,65 V, CANL 4,5 V średnio względem masy, zapłon włączony, multimetr DC | zmierzone; tak samo z podłączonym urządzeniem i bez niego |
+| CANH 0,65 V, CANL 4,5 V średnio, względem masy, zapłon włączony, multimetr DC | zmierzone; tak samo z podłączonym urządzeniem i bez niego |
 | typ magistrali | **niezweryfikowane.** Napięcia wyglądają na CAN low-speed fault-tolerant (ISO 11898-3), a nie high-speed CAN (obie linie w spoczynku około 2,5 V). Do potwierdzenia potrzebny jest oscyloskop |
 | transceiver high-speed (3,3 V) mimo to odbiera ją bez błędów | zmierzone |
 | kluczyk wyjęty: brak ramek | zmierzone |
@@ -77,7 +77,7 @@ Wszystkie wiersze są zmierzone w tym aucie, chyba że wiersz mówi inaczej.
 | kierunkowskazy | `0F6` 8.1-8.0 | krok w nagraniu |
 | temperatura zewnętrzna | `0F6` bajt 7: wartość / 2 - 40 °C | zgadza się z ramką skrzynki do radia w 21 z 21 ramek |
 | światła włączone | `036` 4.5 | kroki włączenia / wyłączenia świateł |
-| tryb ekonomiczny BSI (to nie po prostu „zapłon włączony, silnik wyłączony”: bit został 0 przez 104 s włączonego zapłonu z wyłączonym silnikiem po postoju, zapis autora, 20.11.2026) | `036` 3.7 | 10 z 10 ramek |
+| tryb ekonomiczny BSI (to nie jest po prostu „zapłon włączony, silnik wyłączony”: bit pozostał 0 przez 104 s przy włączonym zapłonie i wyłączonym silniku po zatrzymaniu, zapis autora, 20.11.2026) | `036` 3.7 | 10 z 10 ramek |
 | wciśnięte pokrętło zasilania na panelu | `036` bajt 7: `01` spoczynek, `02` wciśnięte | nagranie CAN + UART |
 | czujniki parkowania | `0E1`, zobacz [niżej](#parking-sensors-0e1) | wiele podjazdów przodem i tyłem; ramka skrzynki do radia zgadza się w 394 z 396 ramek |
 | czujniki zablokowane | `126` bajt 1 = `18` | 4 naciśnięcia przycisku na ekranie |
@@ -112,7 +112,7 @@ Ramka `0E1` przychodzi z modułu czujników parkowania co 100 ms (zmierzone:
 
 Przednie czujniki zaczynają żądać dźwięku przy odstępie `18` (zmierzone tym urządzeniem w aucie).
 
-Przy wyłączonym silniku `0E1` bajt 1 nie mówi, czy czujniki są włączone: przez cały czas był `D8`
+Przy wyłączonym silniku `0E1` bajt 1 nie mówi, czy czujniki są włączone: przez cały czas miał wartość `D8`
 (zapis autora, 20.11.2026, zapłon wyłączony, a potem zapłon włączony bez silnika). Stan włączone / wyłączone
 czytaj tylko z `126` bajt 1.
 
@@ -131,12 +131,12 @@ wysyła `80 nn vv` -> około 6 ms później idzie jedna `15B` -> BSI pokazuje no
 `260`, 0,15-0,55 s później. Powtórzonej `15B` nie widziano.
 
 `15B` jest zbudowana tak: bajt 1 = `00`; bajty 2-5 = bajty 2-5 ostatniej `260` z jednym zmienionym
-polem; bajt 6 = bajt 6 z `260` z wyzerowanymi bitami 3, 1 i 0; bajty 7-8 = `00`. Bit 6.3 to w
-PSA-RE żądanie kalibracji ciśnienia w oponach (niezweryfikowane) i zawsze jest wysyłany jako 0.
+polem; bajt 6 = bajt 6 z `260` z wyzerowanymi bitami 3, 1 i 0; bajty 7-8 = `00`. Bit 6.3 to według
+PSA-RE żądanie kalibracji ciśnienia w oponach (niezweryfikowane); zawsze jest wysyłany jako 0.
 
 **BSI przyjmuje pojedynczą `15B` od tego urządzenia**, bez ramek okresowych, które normalnie
 wysyła moduł telematyki (zmierzone: konsola wcześniejszej kompilacji tego programu z nadawaniem, w
-aucie; zapis nieopublikowany). Każda pozycja niżej została przyjęta w obie strony:
+aucie; zapis nieopublikowany). BSI przyjęło każdą pozycję poniżej w obie strony:
 
 | Polecenie radia | Pozycja | Pole w `260` / `15B` | Wysłana `15B` (przed: `260` = `A4 1C 8F BB C5 50 00`) | Status |
 |---|---|---|---|---|
@@ -153,14 +153,14 @@ bajtach 2-6.
 > [!WARNING]
 > **Przyjęte to nie to samo co działające**
 >
-> Zmierzone jest **przyjęcie** każdego żądania przez BSI: nowa wartość pojawia się w `260`.
+> Zmierzono **przyjęcie** każdego żądania przez BSI: nowa wartość pojawia się w `260`.
 > Widocznego skutku w aucie (wycieraczka, światła, dźwięki, odblokowanie) nie sprawdzano.
 
 Pozostałe wiersze ekranu radia (odblokowanie bagażnika, jednostki paliwa, język, Stop and Start,
 kalibracja ciśnienia w oponach, opóźnienie reflektorów, kontrola trakcji, wykrywanie zmęczenia,
 kolor zestawu wskaźników, automatyczne światła, automatyczne ryglowanie, reflektory adaptacyjne i
 wiersze `80 1B`-`80 1F`) **nie mają zmierzonej ramki**. Program je odrzuca. Kalibracji ciśnienia
-w oponach nie wolno wysyłać nigdy. Numer polecenia każdego wiersza nagrano 19.11.2026, przechodząc
+w oponach nie wolno nigdy wysyłać. Numer polecenia każdego wiersza nagrano 19.11.2026, przechodząc
 ekran wiersz po wierszu (tabela w `vehicles/peugeot-508-sw-2015/settings-map.md`); radio nie wysłało
 `80 04`, `80 08` ani `80 0E`, więc program traktuje te numery jako nieznane.
 
@@ -173,29 +173,29 @@ trzeba odczytać stan z magistrali i nic nie wysyłać, gdy auto ma już żądan
 | Polecenie radia | Pozycja | Treść `1A9` | Skąd czytany stan | Nagrane ze skrzynki z rynku wtórnego | Wysłane przez to urządzenie (pojedyncza ramka) |
 |---|---|---|---|---|---|
 | `80 05 v` | czujniki parkowania wł. / wył. | `00 7F FF 04 FF 00 10 00` | `126` 1.4-1.3 (`18` = wyłączone, `00` = włączone); do 2.0.0-beta.1 `227` 1.6 (dioda „czujniki wyłączone”) | zmierzone: 4 naciśnięcia, 4 reakcje (`can_20261110_190421.log`) | zmierzone: **przyjęte w obie strony**; `227` zmieniła się po 286 ms i 236 ms, stan w `0E1` przeszedł 6 -> 2 -> 6 |
-| `80 0C v` | monitorowanie martwego pola | `00 7F FF 20 FF 00 10 00` | `227` 3.0 | zmierzone: 4 naciśnięcia, 4 reakcje (`can_20261110_190421.log`) | zmierzone: wyłączenie **przyjęte** (76 ms); włączenie 1,2 s później **nieprzyjęte** (brak zmiany w `227` przez 2,5 s). Jedna próba, przyczyna nieznana |
+| `80 0C v` | monitorowanie martwego pola | `00 7F FF 20 FF 00 10 00` | `227` 3.0 | zmierzone: 4 naciśnięcia, 4 reakcje (`can_20261110_190421.log`) | zmierzone: wyłączenie **przyjęte** (76 ms); włączenie 1,2 s później **nie zostało przyjęte** (brak zmiany w `227` przez 2,5 s). Jedna próba, przyczyna nieznana |
 
 Stop and Start (`80 0D`) nie jest pozycją przycisku: pojedyncza `1A9` `00 7F FF 00 FF 00 90 00`
 (bit 7.7, z opisów publicznych, nigdy nienagrana w tym aucie) **nie została przyjęta** (dwie próby,
-`3E1` bez zmian), a program nie ma już tej treści: odrzuca `80 0D` (brak znanej ramki).
+`3E1` bez zmian), a program nie zawiera już tej treści: odrzuca `80 0D` (brak znanej ramki).
 
 Skrzynka z rynku wtórnego wysyłała w tle `1A9` co 204 ms. Urządzenie wysyła tylko pojedynczą ramkę
 naciśnięcia; kompilacja z `-DCAN_TX_1A9_RELEASE=1` dodaje po potwierdzonym naciśnięciu jedną ramkę
-puszczenia `20 7F FF 00 FF 00 50 00`. To okresowa `1A9` skrzynki przy włączonym zapłonie (4189 ramek
+puszczenia `20 7F FF 00 FF 00 50 00`. To okresowa ramka `1A9` skrzynki przy włączonym zapłonie (4189 ramek
 w `can_20261110_190421.log`): skrzynka nie wysyłała osobnego puszczenia, naciśnięcie zastępowało
 jedną ramkę okresową (np. 1207,859 s), a po nim szła następna ramka okresowa (1208,066 s).
-`00 7F FF 00 FF 00 10 00` wystąpiła tylko przy zapłonie `80` i raz przy starcie skrzynki; nie jest
-nigdy wysyłana. Że naciśnięcie bez następnej ramki z bajtem 4 = `00` powoduje późniejsze
-przełączenie, to hipoteza, niezmierzona.
+`00 7F FF 00 FF 00 10 00` wystąpiła tylko przy zapłonie `80` i raz przy starcie skrzynki; urządzenie
+nigdy jej nie wysyła. To, czy naciśnięcie bez następnej ramki z bajtem 4 = `00` powoduje późniejsze
+przełączenie, to hipoteza; nie zmierzono tego.
 
-Stan czujników parkowania pochodzi z `126` bajt 1 (wyciszenie dźwięku i obrazu): został `18` przez
-wyłączenie i włączenie zapłonu, a `227` 1.6 przez ok. 95 ms po włączeniu zapłonu pokazywał wartość
-sprzed zapłonu, a test lampek w `227` trwa 3,0 s (`centralka_can_20261119_150048.log` 487,68 s).
+Stan czujników parkowania pochodzi z `126` bajt 1 (blokada dźwięku i obrazu): wartość `18` przetrwała
+wyłączenie i włączenie zapłonu, natomiast `227` 1.6 przez ok. 95 ms po włączeniu zapłonu pokazywał
+wartość sprzed włączenia, a test lampek w `227` trwa 3,0 s (`centralka_can_20261119_150048.log` 487,68 s).
 Program odrzuca obie pozycje przycisków przez pierwsze 3,5 s po włączeniu zapłonu. Wyniki urządzenia pochodzą z konsoli wcześniejszej kompilacji tego programu z
 nadawaniem, w aucie (zapis nieopublikowany).
 
 Bit `227` 3.0 przełącza się przyciskiem martwego pola, a zeruje się też na wstecznym i po
-wyłączeniu silnika; jego dokładne znaczenie w tym aucie nie jest ustalone. Na wstecznym zeruje się
+wyłączeniu silnika; jego dokładnego znaczenia w tym aucie nie ustalono. Na wstecznym zeruje się
 ok. 40 ms po wrzuceniu biegu i wraca ok. 40 ms po jego wyrzuceniu (`can_20261111_151209.log`,
 wszystkie 20 cykli wstecznego), dlatego program traktuje stan martwego pola jako nieznany (`80 0C`
 odrzucone, nic nie wysłane) przy włączonym wstecznym i przez 500 ms po jego wyłączeniu.
@@ -208,7 +208,8 @@ odrzucone, nic nie wysłane) przy włączonym wstecznym i przez 500 ms po jego w
 
 ## Przyciski ECO OFF i ASR {#eco-off-and-asr-buttons}
 
-Zmierzone tym urządzeniem w trybie tylko nasłuchu, silnik pracuje, nagranie 36 s (nieopublikowane).
+Zmierzono tym urządzeniem w trybie tylko nasłuchu, przy pracującym silniku; nagranie 36 s
+(nieopublikowane).
 
 | Przycisk | Co zmienia się na magistrali | Status |
 |---|---|---|
@@ -218,7 +219,7 @@ Zmierzone tym urządzeniem w trybie tylko nasłuchu, silnik pracuje, nagranie 36
 W tym samym nagraniu `128` 6.4 zmienił się 8 razy, w czasie naciśnięć ECO OFF. Przyczyna nie jest
 znana.
 
-Dwa przyciski dołożone przez autora na konsoli środkowej (nie części fabryczne) nie wysyłają
+Dwa przyciski dodane przez autora na konsoli środkowej (nie części fabryczne) nie wysyłają
 na tę magistralę **nic**: podczas ich naciskania nie zmieniła się żadna ramka poza licznikami i
 temperaturą (zmierzone). W tym aucie nie ma przycisku wyłączania czujników parkowania.
 
@@ -235,16 +236,16 @@ klimatyzacji tego auta.**
 | to urządzenie, ramka 6-bajtowa | `80`, `40`, `04` w bajcie 1, cztery naciśnięcia z puszczeniem, potwierdzone po 4-7 ms | brak reakcji | zmierzone (konsola, nieopublikowane) |
 
 W próbie ze skrzynką na magistrali były też okresowe ramki radia / telematyki (`1A9`, `167`,
-`165`), więc one same nie wystarczają. Autor widział, jak ta sama skrzynka z nowszym programem
-sterowała klimatyzacją dzień wcześniej; tego nie nagrano.
+`165`), więc one same nie wystarczają. Dzień wcześniej autor widział, jak ta sama skrzynka
+z nowszym programem steruje klimatyzacją; tego nie nagrano.
 
-PSA-RE opisuje `364` jako ramkę 6-bajtową, z okresem 1000 ms plus przy zmianie, i z treścią
-spoczynkową `00 00 1E 78 E0 00` (niezweryfikowane: PSA-RE `LS.INFO-DIV/364.yml`). Ta postać
-spoczynkowa nie była testowana w tym aucie jako ramka okresowa. Pozostałe nazwy bitów z PSA-RE (AUTO,
+PSA-RE opisuje `364` jako ramkę 6-bajtową, wysyłaną co 1000 ms oraz przy zmianie, z treścią
+spoczynkową `00 00 1E 78 E0 00` (niezweryfikowane: PSA-RE `LS.INFO-DIV/364.yml`). Tej postaci
+spoczynkowej nie testowano w tym aucie jako ramki okresowej. Pozostałe nazwy bitów z PSA-RE (AUTO,
 A/C, MAX, rozdział powietrza, MONO i inne) są niezweryfikowane.
 
-**Wniosek: pojedyncze ramki `364` od urządzenia nie sterują klimatyzacją.** Program nie ma ścieżki
-`364` od 19.11.2026 (próbę usunięto). Numery przycisków ekranu klimatyzacji w radiu (`8A 01`-`8A 0C`)
+**Wniosek: pojedyncze ramki `364` od urządzenia nie sterują klimatyzacją.** Od 19.11.2026 program nie ma
+ścieżki `364` (próbę usunięto). Numery przycisków ekranu klimatyzacji w radiu (`8A 01`-`8A 0C`)
 nagrano tego dnia ze znacznikami właściciela; program tylko je wypisuje.
 
 ## Ramka XP 38 {#xp-frame-38}
@@ -259,11 +260,11 @@ ukrywa wiersze według ramki XP `3C`. Zobacz też [Protokół radia XP](../xp-pr
 | `DATA[2]` bit 4 | asystent parkowania | `260` 5.7 | zmierzone (zmieniły się razem, 2 razy) |
 | `DATA[4]` bit 7 | martwe pole | `227` 3.0 | zmierzone (3 zmiany) |
 | `DATA[4]` bit 6 | Stop and Start | `3E1` bajt 4 bity 7-6 | zmierzone (1 zmiana) |
-| `DATA[4]` bity 3-0 | język | `260` 1.6-1.2 przez tabelę | zmierzony tylko polski (kod `260` 9 -> radio 8); innych kodów program nie tłumaczy (pole zachowuje wartość) |
+| `DATA[4]` bity 3-0 | język | `260` 1.6-1.2 przez tabelę | zmierzony tylko polski (kod `260` 9 -> radio 8); innych kodów program nie przekłada (pole zachowuje swoją wartość) |
 | pozostałe bity | tylna wycieraczka, wykrywanie zmęczenia, kolor zestawu wskaźników, oświetlenie nastrojowe, czasy oświetlenia, światła dzienne, zestaw dźwięków, funkcja powitalna, odblokowanie drzwi, jednostki paliwa | `260`, `217`, `227` | niezweryfikowane |
 
-Pełna reguła w programie odtwarza wszystkie 38 ramek `38` nagranych ze skrzynki, z 0 różnic (test
-na komputerze `settings_38`). Dla bitów niezweryfikowanych pokazuje to tylko zgodność z wartością,
+Pełna reguła w programie odtwarza wszystkie 38 ramek `38` nagranych ze skrzynki; liczba różnic: 0
+(test na komputerze `settings_38`). Dla bitów niezweryfikowanych pokazuje to tylko zgodność z wartością,
 która w nagraniach się nie zmieniała.
 
 `3C` jest budowana z `361`. Nagrano jedną wartość: `361` = `A0 66 C8 0A 00 00` daje `3C` = `9E 80`
@@ -272,17 +273,17 @@ która w nagraniach się nie zmieniała.
 ## Ramki wysyłane przez skrzynkę CAN z rynku wtórnego {#frames-sent-by-an-aftermarket-can-box}
 
 Skrzynka Simple Soft działała na tej magistrali jako radio fabryczne **i** jako moduł telematyki.
-Widziane w nagraniach:
+W nagraniach widać:
 
 | Ramka | Co się zmienia | Status |
 |---|---|---|
 | `165` stan radia | źródło (bajt 3 bity 6-4), wyciszenie | zmierzone |
 | `1A5` głośność | poziom z polecenia głośności radia, 4-10 ms później | zmierzone |
-| `1E5` ustawienia dźwięku | pojedyncze bajty zmieniają się z balansem / basami w radiu | zmierzone; w tym aucie nie ma wzmacniacza, który by zareagował |
+| `1E5` ustawienia dźwięku | pojedyncze bajty zmieniają się razem z balansem / basami ustawianymi w radiu | zmierzone; w tym aucie nie ma wzmacniacza, który by zareagował |
 | `15B` żądanie personalizacji | po `80 nn vv` z radia, przyjęte przez BSI | zmierzone |
 | `1A9` przyciski ekranu | czujniki wyłączone, martwe pole | zmierzone |
 | `364` przyciski klimatyzacji | impulsy po zmianach temperatury w radiu; **auto nie zareagowało** | zmierzone |
-| `2E3`, `363` | tekst / częstotliwość dla zestawu wskaźników, zmieniają się ze źródłem | zmierzone; układ niezweryfikowany |
+| `2E3`, `363` | tekst / częstotliwość dla zestawu wskaźników, zmieniają się razem ze źródłem | zmierzone; układ niezweryfikowany |
 | `3E5`, `167`, `1A3`, `323` | stałe w nagraniach | zmierzone |
 
 Istnieje jedno krótkie nagranie bez skrzynki (`firmware/test_data/captures/centralka_can_20261117_184411.log`,
@@ -293,10 +294,10 @@ tych samych czynności, więc nie wiadomo, czego autu bez nich brakuje.
 
 ## Znany problem: ton czujników parkowania nie milknie {#known-issue-parking-tone-keeps-sounding}
 
-Z zamontowaną skrzynką z rynku wtórnego ton ciągły czujników parkowania czasem grał dalej po
-wyłączeniu silnika z przeszkodą w najbliższej strefie. Przy wyłączeniu moduł czujników zawsze
-wysyłał `0E1` **bez** żądania dźwięku (zmierzone), więc zawieszony ton jest trzymany dalej w aucie,
-a nie przez ramkę na tej magistrali. Raz ton zawiesił się bez podłączonej skrzynki. Cała historia:
+Gdy w aucie była zamontowana skrzynka z rynku wtórnego, ciągły ton czujników parkowania czasem nie
+milkł po wyłączeniu silnika, jeśli przeszkoda była w najbliższej strefie. Przy wyłączaniu moduł
+czujników zawsze wysyłał `0E1` **bez** żądania dźwięku (zmierzone), więc zawieszony ton podtrzymuje
+coś dalej w aucie, a nie ramka na tej magistrali. Raz ton zawiesił się bez podłączonej skrzynki. Cała historia:
 [Błąd tonu czujników parkowania](../../case-studies/parking-tone-bug.md).
 
 ## Czego nie wiadomo {#what-is-not-known}
@@ -306,6 +307,6 @@ a nie przez ramkę na tej magistrali. Raz ton zawiesił się bez podłączonej s
 - Widoczny skutek przyjętych żądań `15B`.
 - Dlaczego włączenie monitorowania martwego pola pojedynczą `1A9` nie zostało przyjęte (jedna próba).
 - Treść `1A9` dla Stop and Start i to, czy BSI w ogóle ją przyjmuje.
-- Czy `364` w 6-bajtowej postaci spoczynkowej wysyłana okresowo cokolwiek zmienia.
+- Czy `364` w 6-bajtowej postaci spoczynkowej, wysyłana okresowo, cokolwiek zmienia.
 - Znaczenie `2E3`, `323`, `363`, wartości komputera pokładowego i skali kąta skrętu kierownicy.
 - Który przycisk panelu wysyła kod XP `22`.

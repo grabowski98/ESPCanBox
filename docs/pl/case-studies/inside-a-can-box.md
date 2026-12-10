@@ -6,7 +6,7 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-Radio Android rozmawia z autem przez małą „skrzynkę CAN”: słucha ona magistrali auta i wysyła do
+Radio z Androidem rozmawia z autem przez małą „skrzynkę CAN”: skrzynka słucha magistrali auta i wysyła do
 radia prostszy protokół szeregowy. W trakcie projektu otwarto dwie skrzynki: **Simple Soft
 RP5-PA-001** i **Raise RZ-PSA15**. Ta strona opisuje tylko to, co widać na płytkach i co zmierzono
 multimetrem albo nagraniem CAN. Nie opisuje ich oprogramowania.
@@ -16,7 +16,7 @@ publikowane w tej dokumentacji.
 
 ## Po co w ogóle otwierać skrzynkę {#why-open-a-box-at-all}
 
-Skrzynka Simple Soft była głównym podejrzanym dwóch usterek w aucie wzorcowym (patrz
+Skrzynka Simple Soft była główną podejrzaną w sprawie dwóch usterek w aucie wzorcowym (patrz
 [Zawieszony ton czujników parkowania](parking-tone-bug.md)). Żeby zrozumieć usterki, a później
 zastąpić skrzynkę, autor musiał wiedzieć trzy rzeczy: jaki ma transceiver CAN, czy terminuje
 magistralę i który pin jej złącza do czego służy.
@@ -29,9 +29,9 @@ magistralę i który pin jej złącza do czego służy.
   skrzynce bez zasilania.
 - **Nagrania.** Sniffer w trybie tylko do nasłuchu na magistrali, przy działającej skrzynce i radiu.
 
-Oznaczenie odczytane z płytki to fakt o płytce. To, czym jest dany element, wynika z karty
-katalogowej producenta dla tego oznaczenia. Tam, gdzie oznaczenia nie znaleziono w żadnej karcie
-katalogowej, tabela to mówi.
+Oznaczenie odczytane z płytki to fakt o płytce. Czym element *jest*, mówi karta katalogowa
+producenta dla tego oznaczenia. Tam, gdzie oznaczenia nie znaleziono w żadnej karcie
+katalogowej, tabela to zaznacza.
 
 ## Simple Soft RP5-PA-001 {#simple-soft-rp5-pa-001}
 
@@ -45,13 +45,13 @@ katalogowej, tabela to mówi.
 | U10 | rodzina BY25D40ES, SO-8 | pamięć flash SPI 4 Mbit | odczytane; typ z karty katalogowej producenta |
 | U15 | LM4890S | wzmacniacz audio 1 W, prawdopodobnie do zewnętrznego głośnika z zestawu | odczytane; zastosowanie to wniosek |
 | — | 78D05 (TO-252) | stabilizator 5 V | odczytane |
-| U7, U9 | 6118A, 6203A | stabilizatory; napięcia wyjściowe **niezmierzone** | odczytane; typ niezweryfikowany (unverified) |
+| U7, U9 | 6118A, 6203A | stabilizatory; napięcia wyjściowe **niezmierzone** | odczytane; typ niezweryfikowany |
 | U3, U4, U5, U12 | 3407 (SOT-23) | tranzystory MOSFET z kanałem P | odczytane; typ niezweryfikowany |
 | F1 | JK 110 | bezpiecznik polimerowy | odczytane |
 | D10 | SS14 | dioda Schottky'ego | odczytane |
 | B2 | puste pole z oznaczeniem „+” | miejsce na brzęczyk, **nieobsadzone** | odczytane |
 
-Zasilanie 5 V na 3,3 V działa (zmierzone: multimetr).
+Zasilanie 3,3 V z 5 V działa (zmierzone: multimetr).
 
 ### Pomiary {#measurements}
 
@@ -91,14 +91,14 @@ przewodach).
 
 ### Jedna przeróbka i jej wynik {#one-modification-and-its-result}
 
-Żeby sprawdzić pomysł, że usterki powoduje pin czuwania, pin 8 transceivera odcięto od pola
-lutowniczego i połączono z masą, więc transceiver zawsze zostaje w trybie normalnym. Ton dalej się
+Żeby sprawdzić przypuszczenie, że usterki powoduje pin czuwania, pin 8 transceivera odcięto od pola
+lutowniczego i połączono z masą, więc transceiver pracuje zawsze w trybie normalnym. Ton dalej się
 zawieszał, tylko na krócej; pilot dalej nie działał. Patrz
 [próba 2 w historii tonu czujników](parking-tone-bug.md#attempt-2-the-standby-pin).
 
 ## Raise RZ-PSA15 {#raise-rz-psa15}
 
-Tę skrzynkę odczytano tylko z jednego filmu, a potem zmierzono przez jej wiązkę. Dalej jej nie
+Tę skrzynkę odczytano tylko z jednego filmu, a potem zmierzono przez wiązkę. Dalej jej nie
 rozbierano.
 
 ### Elementy (odczytane z filmu) {#parts-read-from-the-video}
@@ -114,7 +114,7 @@ rozbierano.
 | Przy złączu | dwa rezystory 560 Ω i diody (prawdopodobnie linie szeregowe), dzielnik 47 k / 18 k (prawdopodobnie pomiar 12 V) | odczytane; zastosowanie to wniosek |
 | Złącze | 2x8, tego samego typu co w skrzynce Simple Soft | odczytane |
 
-Pola lutownicze złącza zakrywa nadruk i obudowa, więc rozkładu pinów nie dało się odczytać z
+Pola lutownicze złącza zakrywają nadruk i obudowa, więc rozkładu pinów nie dało się odczytać z
 płytki.
 
 ### Pomiary (bez zasilania, przez jej wiązkę na wtyku Quadlock auta) {#measurements-unpowered-through-its-harness-at-the-cars-quadlock-plug}
@@ -142,7 +142,7 @@ Raise (zmierzone: w aucie, przez autora):
 
 ## Co to oznaczało dla urządzenia {#what-this-meant-for-the-device}
 
-- Żadna ze skrzynek nie terminuje magistrali, więc urządzenie też nie może. Podłącza się
+- Żadna ze skrzynek nie terminuje magistrali, więc urządzenie też nie może jej terminować. Podłącza się
   równolegle do istniejącej magistrali, bez rezystora 120 Ω.
 - Skrzynka Simple Soft używa transceivera CAN high-speed (jego oznaczenie i rozkład pinów
   odczytano z układu). Transceiver w Raise ma oznaczenie `P1040`, co wygląda na tę samą rodzinę
@@ -150,8 +150,8 @@ Raise (zmierzone: w aucie, przez autora):
   magistrali wyglądają na CAN low-speed fault-tolerant. Obie skrzynki działają; działa też
   transceiver high-speed tego urządzenia. Dlaczego to działa, nie udowodniono: brakuje jeszcze
   pomiaru oscyloskopem.
-- Rozkład pinów złącza 2x8 zmierzony na skrzynce Simple Soft (GND, +12 V, CANH, CANL) to ten,
-  którego prototyp używa, żeby wpiąć się w istniejącą wiązkę, przez gniazdo wyjęte z tej skrzynki.
+- Rozkładu pinów złącza 2x8 zmierzonego na skrzynce Simple Soft (GND, +12 V, CANH, CANL) używa
+  prototyp, żeby wpiąć się w istniejącą wiązkę przez gniazdo wyjęte z tej skrzynki.
 - Skrzynka Simple Soft udaje na magistrali fabryczne radio i moduł telematyki. Urządzenie, które ją
-  zastępuje i **nie** nadaje, zostawia te ramki brakujące. Co auto robi bez nich, wiadomo tylko
+  zastępuje i **nie** nadaje, sprawia, że tych ramek brakuje. Co auto robi bez nich, wiadomo tylko
   częściowo.

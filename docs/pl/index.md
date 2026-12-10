@@ -12,7 +12,7 @@ Ten projekt to otwarte urządzenie na ESP32-S3, które pracuje między magistral
 na Androidzie. Może zastąpić skrzynkę CAN („skrzynkę”) sprzedawaną razem z radiem.
 
 > [!CAUTION]
-> **Projekt hobbystyczny, udostępniony w obecnym stanie**
+> **Projekt hobbystyczny, udostępniony „tak jak jest”**
 >
 > Używasz go na własne ryzyko, we własnym aucie. Domyślnie urządzenie **tylko słucha**
 > magistrali auta. Nadawanie wymaga osobnej kompilacji i ręcznego uzbrojenia. Nie używaj go do
@@ -22,15 +22,15 @@ na Androidzie. Może zastąpić skrzynkę CAN („skrzynkę”) sprzedawaną raz
 > [!NOTE]
 > **Bez powiązań**
 >
-> Projekt nie jest związany z firmami Peugeot, Stellantis, Simple Soft, Raise, Junsun ani FYT,
-> nie jest przez nie wspierany ani z nimi połączony. Ich nazwy służą tylko do opisu tego, na czym
-> go sprawdzono.
+> Projekt nie jest powiązany z firmami Peugeot, Stellantis, Simple Soft, Raise, Junsun ani FYT,
+> nie jest przez nie popierany ani z nimi związany. Ich nazwy podajemy tylko po to, żeby
+> powiedzieć, na czym go sprawdzono.
 
 ## Co robi urządzenie {#what-the-device-does}
 
-- **Słucha magistrali CAN auta** w trybie tylko do nasłuchu, z wyciszonym transceiverem. Żadne
-  środowisko kompilacji poza `decoder_tx_wifi` nie zawiera w ogóle kodu nadawania.
-- **Pika przy czujnikach parkowania** z własnego głośnika, według ramki `0E1`.
+- **Słucha magistrali CAN auta** w trybie tylko nasłuchu, z wyciszonym transceiverem. Żadne
+  środowisko kompilacji poza `decoder_tx_wifi` w ogóle nie zawiera kodu nadawania.
+- **Pika przy czujnikach parkowania** z własnego głośnika, na podstawie ramki `0E1`.
 - **Rozmawia z radiem** w trybie dekoder, przez UART, w protokole „XP” skrzynki Simple Soft:
   przyciski, wykres czujników parkowania, komputer pokładowy, temperatura zewnętrzna, stan
   klimatyzacji, drzwi i ustawienia pojazdu.
@@ -57,9 +57,9 @@ W aucie wzorcowym magistrala przy radiu pracuje z prędkością 125 kbit/s (zmie
 błędów). Jej napięcia wyglądają na CAN low-speed fault-tolerant; potwierdzić to może dopiero
 oscyloskop. Szczegóły: [Peugeot 508 SW](reference/vehicles/peugeot-508.md).
 
-Drzewo programu w tym repozytorium zostało przeorganizowane z wersji, która wcześniej pracowała w aucie
-wzorcowym. Wydanie 2.0.0 kompiluje się, przechodzi testy na komputerze, było sprawdzone na stole
-na płytce ESP32-S3-WROOM-1-N16R8 i 20.11.2026 przeszło próbę w jednym aucie.
+Drzewo źródeł programu w tym repozytorium to przebudowana wersja tej, która wcześniej pracowała
+w aucie wzorcowym. Wydanie 2.0.0 kompiluje się, przechodzi testy na komputerze, przeszło test na
+stole na płytce ESP32-S3-WROOM-1-N16R8, a 20.11.2026 wypróbowano je w jednym aucie.
 
 ## Od czego zacząć {#where-to-start}
 
@@ -75,11 +75,11 @@ Czytaj strony w tej kolejności:
     - **Masz auto wzorcowe i to samo radio:** [Montaż w aucie](install-in-car/checklist.md).
 5. [Udostępnij](make-it-yours/contribute.md) swoje nagrania albo opis swojego auta.
 
-Nie masz jeszcze płytki? Makieta urządzenia uruchamia panel WWW na komputerze z nagraniem z auta,
-zobacz [Pierwsze uruchomienie](quick-start/first-boot.md).
+Nie masz jeszcze płytki? Makieta urządzenia uruchamia na komputerze panel WWW z nagraniem
+z auta; zobacz [Pierwsze uruchomienie](quick-start/first-boot.md).
 
 ## Licencje {#licences}
 
 Kod Apache-2.0, dokumentacja CC BY 4.0, sprzęt CERN-OHL-S-2.0. Która licencja obejmuje które
-pliki i jakie części innych projektów są w obrazach programu: `README.md` i `NOTICE`
+pliki i jakie fragmenty innych projektów są w obrazach programu: `README.md` i `NOTICE`
 w repozytorium. Autor: grabowski98.

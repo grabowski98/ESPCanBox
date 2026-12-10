@@ -7,7 +7,7 @@
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
 Krótkie sprawdzenie zmontowanej płytki **na biurku, nie w aucie**. Zrób je po zmontowaniu płytki i
-po każdej wersji programu, którą chcesz wgrać do auta. Obejmuje to, czego nie sięgają
+po każdej wersji programu, którą chcesz wgrać do auta. Obejmuje to, czego nie sprawdzą
 [testy na komputerze](host-tests.md): sterownik CAN, UART, wyjścia 12 V, Wi-Fi i aktualizacje.
 
 Wydrukuj tę stronę albo skopiuj tabele i wypełnij ostatnią kolumnę: `pass`, `fail` albo to, co
@@ -16,7 +16,7 @@ zobaczyłeś.
 > [!CAUTION]
 > **Nie podłączaj płytki do auta w trakcie tego protokołu**
 >
-> Każdy krok odbywa się na biurku. Zostaw zaciski CAN wolne albo podłączone tylko do magistrali
+> Wszystkie kroki robisz na biurku. Zostaw zaciski CAN wolne albo podłączone tylko do magistrali
 > testowej, którą sam zbudowałeś. Na żadnym kroku nie uzbrajaj nadawania (`cantx on`).
 
 ## Co jest potrzebne {#what-you-need}
@@ -56,7 +56,7 @@ uvx platformio device monitor -b 115200
 | 1.1 | Wgrywanie się kończy | PlatformIO kończy na `SUCCESS` | |
 | 1.2 | Linie startowe na USB | linia z `LISTEN ONLY. Mode: alongside the box (sends nothing).` | |
 | 1.3 | Linia profilu | `# profile: car=psa_aee2010 radio=xp board=proto_v1` | |
-| 1.4 | Linia sterowników | `# can=ok audio=ok radio=ok` (jakikolwiek `FAIL` = stop, patrz [Rozwiązywanie problemów](../troubleshooting/index.md#the-device-reports-fail-at-start)) | |
+| 1.4 | Linia sterowników | `# can=ok audio=ok radio=ok` (jakikolwiek `FAIL` = stop, zobacz [Rozwiązywanie problemów](../troubleshooting/index.md#the-device-reports-fail-at-start)) | |
 | 1.5 | Wpisz `ver` | `[ver] <product> <version> listen, built <date time>` | |
 | 1.6 | Wpisz `help` | lista poleceń | |
 | 1.7 | Wpisz `test` | 1,5 s piknięć z głośnika | |
@@ -74,16 +74,16 @@ Wpisz `stat`. Pierwsze linie wyglądają tak:
 |---|---|---|---|
 | 2.1 | `stat`, nic na CAN | `rx=0 lost=0 errors=0 bus=quiet`, dioda zgaszona | |
 | 2.2 | Ostatnia linia `stat` | `[stat] can-tx=none sent=0 acked=0 failed=0 refused=0` | |
-| 2.3 | Wklej `0E1#B0F000FCFC1EC200` i naciśnij Enter | logika przyjmuje to jak ramkę z auta; linia `[park]` następnego `stat` się zmienia | |
+| 2.3 | Wklej `0E1#B0F000FCFC1EC200` i naciśnij Enter | logika traktuje ją jak ramkę z auta; linia `[park]` następnego `stat` się zmienia | |
 | 2.4 | Opcjonalnie, z magistralą CAN, na której jest inny działający węzeł z właściwą prędkością: podłącz CANH i CANL, odczekaj 10 s, `stat` | `rx` rośnie, `lost=0`, `errors=0`, `bus=active`, dioda zielona | |
-| 2.5 | Opcjonalnie: wpisz `dump`, potem jeszcze raz `dump` | ramki wypisywane jako `(s.ms) can0 ID#DATA`, potem koniec | |
+| 2.5 | Opcjonalnie: wpisz `dump`, potem jeszcze raz `dump` | ramki wypisywane jako `(s.ms) can0 ID#DATA`, potem wypisywanie się kończy | |
 
 > [!NOTE]
 > **Urządzenie w trybie tylko do nasłuchu nigdy nie potwierdza ramki**
 >
 > Na magistrali testowej, na której jest tylko jeden nadajnik i to urządzenie, nikt nie
-> potwierdza ramek i nadajnik powtarza je z błędami. Potrzebny jest drugi węzeł, który potwierdza,
-> tak jak w aucie.
+> potwierdza ramek, a nadajnik powtarza je z błędami. Potrzebujesz drugiego węzła, który potwierdza
+> ramki, tak jak w aucie.
 
 ## 3. UART do radia jest wyłączony w `listen` {#3-uart-to-the-radio-is-off-in-listen}
 
@@ -93,7 +93,7 @@ Wpisz `stat`. Pierwsze linie wyglądają tak:
 | 3.2 | Wpisz `key A5` | `[key] trial code A5: not sent (listen mode)` | |
 | 3.3 | Opcjonalnie: RX przejściówki na polu idącym do radia (w prototypie v1: J4 „radio RX”), 38400 8N1, wspólna masa | żadnych bajtów, także po 3.2 | |
 
-W `listen` program nie przydziela pinu wyjściu UART, więc linia nie może być wysterowana (z kodu,
+W `listen` program nie przydziela pinu wyjściu UART, więc program nie może wysterować tej linii (z kodu,
 `firmware/src/radio_uart.cpp`).
 
 ## 4. Wyjścia 12 V zostają wyłączone w `listen` {#4-the-12-v-outputs-stay-off-in-listen}
@@ -101,7 +101,7 @@ W `listen` program nie przydziela pinu wyjściu UART, więc linia nie może być
 > [!WARNING]
 > **Użyj zasilacza z ograniczeniem prądu**
 >
-> Podłącz zasilacz laboratoryjny do zacisków +12 V i GND z ustawionym ograniczeniem prądu. Jeśli
+> Ustaw ograniczenie prądu i podłącz zasilacz laboratoryjny do zacisków +12 V i GND. Jeśli
 > prąd skoczy do ograniczenia, wyłącz zasilanie i poszukaj zwarcia, zanim pójdziesz dalej.
 
 | # | Krok | Oczekiwane | Wynik |
@@ -127,7 +127,7 @@ W `listen` pętla główna zawsze wyłącza wyjścia (z kodu, `firmware/src/main
 | 5.1 | W `listen`: wpisz `cantx` | `[cantx] built=0: no CAN transmit in this build (CAN listen only)` | |
 | 5.2 | Wpisz `cantx on` | `[cantx] REFUSED: this program cannot transmit on CAN` | |
 
-Tylko jeśli celowo budujesz środowisko z nadawaniem (najpierw przeczytaj [Nadawanie na magistralę CAN](../safety/transmit.md)).
+Dalej tylko wtedy, gdy celowo budujesz środowisko z nadawaniem (najpierw przeczytaj [Nadawanie na magistralę CAN](../safety/transmit.md)).
 
 > [!CAUTION]
 > **decoder_tx_wifi to środowisko dekodera**
@@ -197,7 +197,7 @@ Plik do wysłania to `firmware/.pio/build/listen_wifi/firmware.bin`, nie obraz p
 > **Nowa nazwa projektu blokuje aktualizacje ze starszych obrazów**
 >
 > Aktualizacja sprawdza nazwę produktu w obrazie. Obraz z inną nazwą produktu jest odrzucany
-> (`wrong_product`). Po zmianie nazwy projektu pierwsze wgranie z nową nazwą musi pójść przez USB.
+> (`wrong_product`). Po zmianie nazwy projektu pierwsze wgranie programu z nową nazwą musi się odbyć przez USB.
 
 ## 8. Po protokole {#8-after-the-protocol}
 
@@ -205,4 +205,4 @@ Plik do wysłania to `firmware/.pio/build/listen_wifi/firmware.bin`, nie obraz p
 - Zachowaj wypełnioną kartę razem z wersją programu. Dołącz ją do pull requestu, jeśli zmieniłeś
   cokolwiek w `firmware/src/` albo `firmware/boards/`.
 
-Dalej: zanim pójdziesz do auta, zobacz [Lista kontrolna montażu](../install-in-car/checklist.md).
+Dalej: zanim pójdziesz do auta, przejdź [Listę kontrolną montażu](../install-in-car/checklist.md).

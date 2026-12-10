@@ -29,12 +29,13 @@ Pierwszy ekran. Hasło to klucz sieci Wi-Fi urządzenia; język można wybrać p
 
 [![Logowanie odrzucone: złe hasło](../../assets/screenshots/panel-login-wrong-password.png)](../../assets/screenshots/panel-login-wrong-password.png)
 
-Złe hasło daje czerwoną linię pod przyciskiem. Pole hasła jest czyszczone do następnej próby.
+Po złym haśle pod przyciskiem pojawia się czerwona linia. Panel czyści pole hasła przed następną
+próbą.
 
 [![Logowanie z zaznaczonym „Zapamiętaj na tym urządzeniu”](../../assets/screenshots/panel-login-remember.png)](../../assets/screenshots/panel-login-remember.png)
 
 „Zapamiętaj na tym urządzeniu” zapisuje hasło w tej przeglądarce, więc telefon w aucie nie pyta za
-każdym razem. Zaznaczaj tylko na własnym urządzeniu: panel działa po nieszyfrowanym HTTP.
+każdym razem. Zaznacz to tylko na własnym urządzeniu: panel działa po nieszyfrowanym HTTP.
 
 [![Blokada logowania po pięciu złych hasłach z sieci domowej](../../assets/screenshots/panel-login-locked-out.png)](../../assets/screenshots/panel-login-locked-out.png)
 
@@ -47,11 +48,11 @@ czas; każda kolejna seria wydłuża blokadę.
 
 Ekran główny programu tylko do nasłuchu. Nagłówek pokazuje tryb („obok skrzynki”), a kafel
 Nadawanie na pasku stanu mówi „program tylko słucha”: ten program nie może nic wysłać na magistralę
-auta. (Zrzuty ekranu na tej stronie zrobiono przed dodaniem paska stanu i karty Nadawanie na CAN.)
+auta. (Zrzuty ekranu na tej stronie zrobiono przed dodaniem paska stanu.)
 
-[![Pulpit w jasnym schemacie](../../assets/screenshots/panel-dashboard-light.png)](../../assets/screenshots/panel-dashboard-light.png)
+[![Pulpit w jasnym motywie](../../assets/screenshots/panel-dashboard-light.png)](../../assets/screenshots/panel-dashboard-light.png)
 
-Panel idzie za jasnym albo ciemnym schematem telefonu lub komputera.
+Panel dopasowuje się do jasnego albo ciemnego motywu telefonu lub komputera.
 
 [![Pulpit programu dekodera](../../assets/screenshots/panel-dashboard-decoder.png)](../../assets/screenshots/panel-dashboard-decoder.png)
 
@@ -60,59 +61,60 @@ fabryczną skrzynkę CAN.
 
 [![Program dekodera z radiem, które odpowiada: wypełniona karta Radio](../../assets/screenshots/panel-dashboard-radio-linked.png)](../../assets/screenshots/panel-dashboard-radio-linked.png)
 
-Gdy radio odpowiada, karta Radio pokazuje włączenie, głośność, źródło i zegar (radio, które
+Gdy radio odpowiada, karta Radio pokazuje stan włączenia, głośność, źródło i zegar (radio, które
 odpowiada).
 
 ## Stany auta
 
 [![Brak ruchu na CAN: każda wartość auta to „brak ramki”, kropka magistrali jest żółta](../../assets/screenshots/panel-dashboard-bus-silent.png)](../../assets/screenshots/panel-dashboard-bus-silent.png)
 
-Na magistrali nic: kropka obok „Auto” robi się żółta (bursztynowa), a każda wartość auta to „brak
-ramki”. Tak wygląda panel na stole, przed podłączeniem przewodów albo przy uśpionym aucie; przy
-zasilaniu z USB wiersz 12 V to mówi.
+Na magistrali cisza: kropka magistrali obok „Auto” robi się żółta (bursztynowa), a każda wartość
+auta to „brak ramki”. Tak wygląda panel na stole, przed podłączeniem przewodów albo przy uśpionym
+aucie; przy zasilaniu z USB mówi o tym wiersz 12 V.
 
 [![Zapłon wyłączony: ACC zgasło, auto dalej nadaje na magistrali](../../assets/screenshots/panel-dashboard-ignition-off.png)](../../assets/screenshots/panel-dashboard-ignition-off.png)
 
-Zapłon wyłączony: bajt zapłonu `80`, ACC gaśnie 2,5 s później. Magistrala nie zasypia od razu po
+Zapłon wyłączony: bajt zapłonu ma wartość `80`, a ACC gaśnie 2,5 s później. Magistrala nie zasypia od razu po
 wyjęciu kluczyka, więc kropka jest dalej zielona.
 
 [![Zapłon włączony, silnik nie pracuje](../../assets/screenshots/panel-dashboard-ignition-on.png)](../../assets/screenshots/panel-dashboard-ignition-on.png)
 
-Zapłon bez silnika: bajt `88`, ACC włączone. Z tego stanu radio dostaje ACC. Wiersz 12 V pokazuje
+Zapłon bez silnika: bajt `88`, ACC włączone. To od tego stanu radio dostaje ACC. Wiersz 12 V pokazuje
 akumulator za diodą urządzenia.
 
 [![Silnik pracuje, czujniki czekają](../../assets/screenshots/panel-dashboard-engine-running.png)](../../assets/screenshots/panel-dashboard-engine-running.png)
 
-Silnik pracuje: bajt `8E`, napis „silnik pracuje”, a napięcie 12 V rośnie od alternatora.
+Silnik pracuje: bajt `8E`, znacznik mówi „silnik pracuje”, a napięcie w wierszu 12 V rośnie dzięki
+alternatorowi.
 
-[![Światła włączone](../../assets/screenshots/panel-dashboard-lights-on.png)](../../assets/screenshots/panel-dashboard-lights-on.png)
+[![Światła włączone: znacznik Światła świeci](../../assets/screenshots/panel-dashboard-lights-on.png)](../../assets/screenshots/panel-dashboard-lights-on.png)
 
-Światła: znacznik Światła idzie za ramką oświetlenia `036`, gdy zapłon jest włączony.
+Światła włączone: znacznik Światła śledzi ramkę oświetlenia `036`, gdy zapłon jest włączony.
 
 [![Otwarte drzwi kierowcy i bagażnik](../../assets/screenshots/panel-dashboard-doors-open.png)](../../assets/screenshots/panel-dashboard-doors-open.png)
 
-Otwarte drzwi są niebieskie na widoku z góry i wypisane z nazwy.
+Otwarte drzwi robią się niebieskie na widoku z góry, a panel wypisuje je z nazwy.
 
 [![Wiersz Ustawienia pojazdu: ostatnia komenda radia odrzucona przez program bez nadawania](../../assets/screenshots/panel-dashboard-vehicle-settings.png)](../../assets/screenshots/panel-dashboard-vehicle-settings.png)
 
 Wiersz Ustawienia pojazdu pokazuje ostatnią ramkę `260`, stan wysłany do radia i ostatnie
-ustawienie, o które prosiło radio. Program bez nadawania na CAN je odrzuca i to mówi (radio, które
-odpowiada).
+ustawienie, o które prosiło radio. Program bez nadawania na CAN odrzuca to ustawienie i o tym informuje
+(radio, które odpowiada).
 
 ## Czujniki parkowania
 
 [![Wsteczny: tylne czujniki aktywne i pikają](../../assets/screenshots/panel-dashboard-park-rear.png)](../../assets/screenshots/panel-dashboard-park-rear.png)
 
-Wsteczny: tylne strefy świecą od daleko (zielony) do blisko (żółty), a urządzenie pika w odstępie,
+Wsteczny: tylne strefy świecą od zielonego (daleko) do żółtego (blisko), a urządzenie pika w odstępie,
 o który prosi auto.
 
 [![Przednie i tylne czujniki aktywne jednocześnie](../../assets/screenshots/pl/panel-dashboard-park-front-rear.png)](../../assets/screenshots/pl/panel-dashboard-park-front-rear.png)
 
-Przód i tył aktywne razem; dźwięk idzie za stroną, którą auto podaje w ramce.
+Przód i tył aktywne razem; dźwięk odpowiada stronie, którą auto wskazuje w ramce.
 
 [![Przeszkoda bardzo blisko: ton ciągły](../../assets/screenshots/panel-dashboard-park-continuous.png)](../../assets/screenshots/panel-dashboard-park-continuous.png)
 
-Strefa 0 jest czerwona, a odstęp 0 oznacza ton ciągły.
+Strefa o wartości 0 jest czerwona, a odstęp 0 oznacza ton ciągły.
 
 [![Czujniki parkowania wyłączone przyciskiem w aucie](../../assets/screenshots/panel-dashboard-park-off.png)](../../assets/screenshots/panel-dashboard-park-off.png)
 
@@ -120,11 +122,11 @@ Czujniki wyłączone w aucie: obie strony „wyłączone”, urządzenie milczy.
 
 [![Próbne pikanie z karty czujników](../../assets/screenshots/panel-dashboard-test-beep.png)](../../assets/screenshots/panel-dashboard-test-beep.png)
 
-Przycisk próby pika przez 1,5 s, więc głośność da się ustawić bez przeszkody.
+Przycisk próby pika przez 1,5 s, więc możesz ustawić głośność bez przeszkody.
 
 [![Głośność poniżej 15 %: tylko do restartu](../../assets/screenshots/panel-dashboard-volume-low.png)](../../assets/screenshots/panel-dashboard-volume-low.png)
 
-Poniżej 15 % głośność nie jest zapisywana: zbyt cicha wartość zapisana przez pomyłkę wyciszyłaby
+Poniżej 15 % głośność nie jest zapisywana: bardzo niska wartość zapisana przez pomyłkę wyciszyłaby
 czujniki.
 
 ## Nadawanie na CAN (decoder_tx_wifi)
@@ -137,18 +139,19 @@ dwóch końcach wiersza.
 
 [![Uzbrajanie nadawania: okno z ostrzeżeniami](../../assets/screenshots/pl/panel-dashboard-cantx-arm-dialog.png)](../../assets/screenshots/pl/panel-dashboard-cantx-arm-dialog.png)
 
-Uzbrojenie pyta jeszcze raz i mówi, co będzie wysyłane, jak to sprawdzono i jak rozbroić.
+Przy uzbrajaniu panel pyta jeszcze raz i mówi, co będzie wysyłane, jak to przetestowano i jak
+rozbroić nadawanie.
 
 [![Uzbrojenie zapisane: działa po restarcie](../../assets/screenshots/panel-dashboard-cantx-arm-stored.png)](../../assets/screenshots/panel-dashboard-cantx-arm-stored.png)
 
 Uzbrojenie jest zapisane, ale urządzenie słucha dalej aż do restartu albo wybudzenia: wiersz „Po
 restarcie lub wybudzeniu” mówi „uzbrojone”, kafel Nadawanie mówi „czeka na restart”, a karta pokazuje
-stały wiersz z przyciskami „Zleć restart” i „Cofnij uzbrojenie”. Restart z panelu wykona się dopiero
-przy zgaszonym zapłonie.
+stały wiersz z przyciskami „Zleć restart” i „Cofnij uzbrojenie”. Restart zlecony z panelu
+wykona się dopiero przy wyłączonym zapłonie.
 
 [![Uzbrojone po restarcie](../../assets/screenshots/panel-dashboard-cantx-armed.png)](../../assets/screenshots/panel-dashboard-cantx-armed.png)
 
-Po restarcie kafel Nadawanie na pasku stanu mówi „uzbrojone” (niebieski), a bramka jest gotowa.
+Po restarcie kafel Nadawanie na pasku stanu mówi „uzbrojone” (niebieski), a brama jest gotowa.
 
 [![Program z nadawaniem otwarty z sieci domowej](../../assets/screenshots/panel-dashboard-cantx-home-network.png)](../../assets/screenshots/panel-dashboard-cantx-home-network.png)
 
@@ -163,12 +166,12 @@ Jeden wiersz na identyfikator: okres, liczba, wiek i ostatnie dane; zmienione ba
 
 [![Zakładka CAN z filtrem jednego identyfikatora](../../assets/screenshots/panel-can-filter.png)](../../assets/screenshots/panel-can-filter.png)
 
-Wpisz identyfikator albo dotknij wiersza, a podgląd pokaże tylko tę ramkę.
+Wpisz identyfikator albo dotknij wiersza, a podgląd na żywo pokaże tylko tę ramkę.
 
 [![Podgląd CAN wstrzymany; ramki z numerem VIN pokazują kropki](../../assets/screenshots/panel-can-paused.png)](../../assets/screenshots/panel-can-paused.png)
 
 Pauza zatrzymuje tabelę i podgląd, żeby dało się je przeczytać; przycisk zmienia się na Wznów. Ramki
-z numerem VIN (`336` w podglądzie) pokazują kropki, dopóki zaznaczone jest „maskuj VIN”.
+z numerem VIN (`336` w podglądzie) pokazują kropki, dopóki „maskuj VIN” jest zaznaczone.
 
 [![Nagrywanie ramek CAN w przeglądarce](../../assets/screenshots/panel-can-recording.png)](../../assets/screenshots/panel-can-recording.png)
 
@@ -184,16 +187,16 @@ jest wyłączone.
 [![Zakładka Radio programu dekodera z radiem, które odpowiada](../../assets/screenshots/panel-radio-decoder.png)](../../assets/screenshots/panel-radio-decoder.png)
 
 W programie dekodera liczniki łącza UART pokazują ramki w obie strony i potwierdzenia każdej
-strony. Złe sumy, zgubione ramki i pełne miejsca są czerwone: tu dwie złe sumy (radio, które
+strony. Złe sumy kontrolne, zgubione ramki i pełne miejsca są czerwone: tu dwie złe sumy (radio, które
 odpowiada).
 
 [![Próba przycisku w programie tylko do nasłuchu](../../assets/screenshots/panel-radio-key-test-beside.png)](../../assets/screenshots/panel-radio-key-test-beside.png)
 
-Próba przycisku wysyła kod do radia; obok skrzynki trafia on tylko do konsoli.
+Próba przycisku wysyła kod przycisku do radia; w trybie obok skrzynki kod trafia tylko do konsoli.
 
 [![Próba przycisku w programie dekodera: wysłano do radia](../../assets/screenshots/panel-radio-key-test-decoder.png)](../../assets/screenshots/panel-radio-key-test-decoder.png)
 
-W programie dekodera ten sam przycisk idzie do radia (radio, które odpowiada).
+W programie dekodera ten sam przycisk trafia do radia (radio, które odpowiada).
 
 [![Edytor zamiany przycisków z ostatnio naciśniętym przyciskiem](../../assets/screenshots/panel-radio-keymap.png)](../../assets/screenshots/panel-radio-keymap.png)
 
@@ -202,15 +205,15 @@ naciśnięty przycisk (radio, które odpowiada).
 
 [![Edytor zamiany przycisków z nowym, niezapisanym wierszem](../../assets/screenshots/panel-radio-keymap-edit.png)](../../assets/screenshots/panel-radio-keymap-edit.png)
 
-Zmieniona tabela ma znacznik „niezapisane zmiany” aż do naciśnięcia Zapisz.
+Zmieniona tabela ma znacznik „niezapisane zmiany”, dopóki nie naciśniesz Zapisz.
 
 [![Powrót do wbudowanej tabeli: potwierdzenie](../../assets/screenshots/panel-radio-keymap-reset-dialog.png)](../../assets/screenshots/panel-radio-keymap-reset-dialog.png)
 
-Powrót do wbudowanej tabeli najpierw pyta.
+Przed powrotem do wbudowanej tabeli panel pyta o potwierdzenie.
 
 [![Tabela przycisków zapisana w urządzeniu](../../assets/screenshots/panel-radio-keymap-saved.png)](../../assets/screenshots/panel-radio-keymap-saved.png)
 
-Zapis trafia do pamięci, gdy auto nie potrzebuje urządzenia.
+Urządzenie zapisuje tabelę w pamięci, gdy auto go nie potrzebuje.
 
 ## Konsola
 
@@ -220,12 +223,12 @@ Ta sama konsola co na USB, z przyciskami częstych poleceń. Linie mają czas ur
 
 [![Nieznane polecenie: konsola wypisuje listę poleceń](../../assets/screenshots/panel-console-unknown-command.png)](../../assets/screenshots/panel-console-unknown-command.png)
 
-Nieznane polecenie wypisuje listę poleceń, które panel przyjmuje. Linia w panelu ma najwyżej 200
+Po nieznanym poleceniu konsola wypisuje listę poleceń, które panel przyjmuje. Linia w panelu ma najwyżej 200
 znaków, więc koniec listy (przykładowa ramka) jest tu ucięty; konsola USB pokazuje całość.
 
 [![Polecenie tylko z konsoli USB](../../assets/screenshots/panel-console-usb-only.png)](../../assets/screenshots/panel-console-usb-only.png)
 
-Niektóre polecenia, np. `set NN VV`, działają tylko z USB; panel to mówi zamiast „złe dane”.
+Niektóre polecenia, np. `set NN VV`, działają tylko z USB; panel mówi o tym zamiast pokazać „złe dane”.
 
 [![Polecenia wifi odrzucone w panelu](../../assets/screenshots/panel-console-wifi-refused.png)](../../assets/screenshots/panel-console-wifi-refused.png)
 
@@ -233,7 +236,7 @@ Polecenia `wifi` dotyczą haseł, więc panel ich w ogóle nie wysyła.
 
 [![Polecenie cantx w programie z nadawaniem](../../assets/screenshots/panel-console-cantx-status.png)](../../assets/screenshots/panel-console-cantx-status.png)
 
-`cantx` wypisuje stan bramki: wbudowana, uzbrojona, tryb kontrolera, włączone pozycje i liczniki.
+`cantx` wypisuje stan bramy: wbudowana, uzbrojona, tryb kontrolera, włączone pozycje i liczniki.
 
 [![Pozycja ustawień pojazdu odrzucana na stałe przez program](../../assets/screenshots/panel-console-vset-refused.png)](../../assets/screenshots/panel-console-vset-refused.png)
 
@@ -246,7 +249,7 @@ Filtr pokazuje tylko linie z danym tekstem, tu raporty czujników parkowania.
 [![Z sieci domowej panel tylko czyta](../../assets/screenshots/panel-console-home-network-read-only.png)](../../assets/screenshots/panel-console-home-network-read-only.png)
 
 Z sieci domowej, bez `wifi lan on`, każde polecenie jest odrzucane (tu `vol 50`), a żółty pasek
-mówi dlaczego.
+mówi, dlaczego.
 
 ## Zakładka System
 
@@ -259,9 +262,9 @@ aktualizacja programu są dalej i mają na tej stronie własne rozdziały.
 
 Oba formularze w pełnym rozmiarze: sieć domowa (nieobowiązkowa) i hasło urządzenia.
 
-[![Zakładka System w jasnym schemacie](../../assets/screenshots/panel-system-light.png)](../../assets/screenshots/panel-system-light.png)
+[![Zakładka System w jasnym motywie](../../assets/screenshots/panel-system-light.png)](../../assets/screenshots/panel-system-light.png)
 
-Ta sama zakładka w jasnym schemacie.
+Ta sama zakładka w jasnym motywie.
 
 [![Karty Urządzenie, Obciążenie i Wi-Fi](../../assets/screenshots/panel-system-device-cards.png)](../../assets/screenshots/panel-system-device-cards.png)
 
@@ -295,13 +298,13 @@ jest rozwinięta.
 
 [![Panel po niemiecku, z uwagą o tłumaczeniu maszynowym](../../assets/screenshots/panel-system-language-de.png)](../../assets/screenshots/panel-system-language-de.png)
 
-Język tłumaczony maszynowo pokazuje uwagę na dole zakładki System.
+Przy języku tłumaczonym maszynowo na dole zakładki System pojawia się uwaga.
 
 ## Kopia ustawień
 
 [![Karta Kopia ustawień](../../assets/screenshots/pl/panel-system-settings-backup.png)](../../assets/screenshots/pl/panel-system-settings-backup.png)
 
-Plik kopii ma język, głośność pikania i tabelę przycisków, nigdy hasła ani sieci.
+Plik kopii zawiera język, głośność pikania i tabelę przycisków, nigdy haseł ani sieci.
 
 [![Ustawienia zapisane do pliku](../../assets/screenshots/panel-system-backup-exported.png)](../../assets/screenshots/panel-system-backup-exported.png)
 
@@ -309,7 +312,7 @@ Zapis do pliku nadaje plikowi nazwę z datą i godziną.
 
 [![Wczytanie pliku ustawień: potwierdzenie](../../assets/screenshots/panel-system-backup-import-dialog.png)](../../assets/screenshots/panel-system-backup-import-dialog.png)
 
-Wczytanie pliku najpierw pyta i mówi, które pola zostaną zastąpione.
+Przed wczytaniem pliku panel pyta i mówi, które pola zostaną zastąpione.
 
 [![Ustawienia wczytane](../../assets/screenshots/panel-system-backup-imported.png)](../../assets/screenshots/panel-system-backup-imported.png)
 
@@ -328,30 +331,30 @@ Plik, który nie jest obiektem JSON, odrzuca już przeglądarka.
 
 [![Kreator aktualizacji przed wyborem pliku](../../assets/screenshots/panel-ota-empty.png)](../../assets/screenshots/panel-ota-empty.png)
 
-Trzy kroki: wybierz plik, pozwól panelowi go sprawdzić, wgraj i poczekaj. Góra karty pokazuje oba
+Trzy kroki: wybierz plik, pozwól panelowi go sprawdzić, wgraj i poczekaj. U góry karty widać oba
 miejsca na program.
 
 [![Krok 2: plik nie jest obrazem programu](../../assets/screenshots/panel-ota-not-firmware.png)](../../assets/screenshots/panel-ota-not-firmware.png)
 
-Plik bez nagłówka obrazu ESP32 zatrzymuje się w kroku 2, więc `-merged.bin` ani zdjęcie nie trafią
-do urządzenia.
+Panel zatrzymuje plik bez nagłówka obrazu ESP32 w kroku 2, więc ani `-merged.bin`, ani zdjęcie nie
+trafi do urządzenia.
 
 [![Krok 2: program innego produktu](../../assets/screenshots/panel-ota-wrong-product.png)](../../assets/screenshots/panel-ota-wrong-product.png)
 
-Obraz ESP32 bez znacznika tego projektu też jest odrzucany.
+Panel odrzuca też obraz ESP32 bez znacznika tego projektu.
 
 [![Krok 2: plik za krótki](../../assets/screenshots/panel-ota-too-short.png)](../../assets/screenshots/panel-ota-too-short.png)
 
-Przerwane pobieranie daje za krótki plik i jest odrzucane.
+Plik z przerwanego pobierania jest za krótki i panel go odrzuca.
 
 [![Kreator: plik sprawdzony, ten sam tryb, gotowy do wysłania](../../assets/screenshots/panel-ota-ready.png)](../../assets/screenshots/panel-ota-ready.png)
 
-Plik tego samego rodzaju co działający przechodzi od razu do kroku 3.
+Plik tego samego rodzaju co działający program przechodzi od razu do kroku 3.
 
 [![Kreator: plik dekodera dla urządzenia do nasłuchu wymaga zaznaczenia](../../assets/screenshots/pl/panel-system-firmware-wizard.png)](../../assets/screenshots/pl/panel-system-firmware-wizard.png)
 
-Inny tryb pracy jest zaznaczony na czerwono i wymaga osobnego potwierdzenia, zanim przycisk się
-odblokuje.
+Inny tryb pracy panel pokazuje na czerwono; przycisk odblokuje się dopiero po osobnym zaznaczeniu
+potwierdzenia.
 
 [![Kreator: plik z nadawaniem na CAN wymaga osobnego zaznaczenia](../../assets/screenshots/panel-ota-cantx-ack.png)](../../assets/screenshots/panel-ota-cantx-ack.png)
 
@@ -359,7 +362,7 @@ Tak samo dla pliku, który może nadawać na magistralę auta.
 
 [![Kreator: plik bez panelu sieciowego](../../assets/screenshots/panel-ota-nonet-ack.png)](../../assets/screenshots/panel-ota-nonet-ack.png)
 
-Plik bez panelu sieciowego oznacza, że następna aktualizacja wymaga kabla USB.
+Po wgraniu pliku bez panelu sieciowego następna aktualizacja wymaga kabla USB.
 
 [![Krok 3: ostatnie potwierdzenie przed wysłaniem](../../assets/screenshots/panel-ota-confirm-dialog.png)](../../assets/screenshots/panel-ota-confirm-dialog.png)
 
@@ -367,7 +370,7 @@ Ostatnie pytanie powtarza wersję i tryb i prosi o wgrywanie na postoju.
 
 [![Nowy program działa i czeka na potwierdzenie](../../assets/screenshots/panel-ota-pending.png)](../../assets/screenshots/panel-ota-pending.png)
 
-Po restarcie nowy program działa próbnie; sam się potwierdza po około 20 s pracy.
+Po restarcie nowy program działa próbnie; sam się potwierdza po około 20 s normalnej pracy.
 
 [![Aktualizacja zakończona i potwierdzona; dostępny powrót](../../assets/screenshots/panel-ota-done.png)](../../assets/screenshots/panel-ota-done.png)
 
@@ -375,7 +378,7 @@ Gotowe: drugie miejsce ma teraz poprzedni program, a „Wróć do poprzedniego�
 
 [![Powrót do poprzedniego programu: potwierdzenie](../../assets/screenshots/panel-ota-rollback-dialog.png)](../../assets/screenshots/panel-ota-rollback-dialog.png)
 
-Powrót podaje wersję, datę zbudowania i skrót programu, który uruchomi.
+Przed powrotem panel podaje wersję, datę zbudowania i skrót programu, który się uruchomi.
 
 ## Restart i utrata połączenia
 
@@ -389,13 +392,13 @@ Panel liczy sekundy, aż urządzenie znów odpowie.
 
 [![Urządzenie wróciło po restarcie: konsola to zaznacza](../../assets/screenshots/panel-system-restarted.png)](../../assets/screenshots/panel-system-restarted.png)
 
-Wróciło: konsola zaznacza restart osobną linią, a po niej idą linie startowe nowego uruchomienia z
+Urządzenie wróciło: konsola zaznacza restart osobną linią, a po niej idą linie startowe nowego uruchomienia z
 czasem urządzenia od zera.
 
 [![Brak połączenia z urządzeniem](../../assets/screenshots/pl/panel-offline.png)](../../assets/screenshots/pl/panel-offline.png)
 
-Gdy urządzenie przestaje odpowiadać, pojawia się czerwony pasek, a panel trzyma ostatnie wartości do
-powrotu połączenia.
+Gdy urządzenie przestaje odpowiadać, pojawia się czerwony pasek, a panel pokazuje ostatnie wartości aż
+do powrotu połączenia.
 
 ## Na telefonie i tablecie
 
@@ -414,7 +417,7 @@ przeglądarce radia.
 
 [![Pulpit na tablecie: wsteczny, tylne czujniki pikają](../../assets/screenshots/panel-tablet-dashboard.png)](../../assets/screenshots/panel-tablet-dashboard.png)
 
-Na tablecie karty stoją w dwóch kolumnach.
+Na tablecie karty układają się w dwie kolumny.
 
 ## Jak zrobić obrazki od nowa
 

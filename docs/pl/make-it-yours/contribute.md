@@ -7,11 +7,11 @@
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
 Zmierzyłeś auto, którego nie ma w `vehicles/SUPPORTED.md`. Twoje notatki pomogą następnej osobie
-z tym samym autem, nawet bez profilu w programie. Ta strona mówi, co udostępnić, jak to najpierw
-oczyścić i gdzie trafia każdy plik. Ogólne zasady wkładu są w `CONTRIBUTING.md` w głównym katalogu
+z tym samym autem, nawet bez profilu w programie. Ta strona opisuje, co udostępnić, jak to wcześniej
+oczyścić i gdzie trafia każdy plik. Ogólne zasady współpracy są w `CONTRIBUTING.md` w głównym katalogu
 repozytorium.
 
-To projekt hobbystyczny z jednym opiekunem. Nie ma obietnicy odpowiedzi ani przeglądu w żadnym
+To projekt hobbystyczny z jednym opiekunem. Nikt nie obiecuje odpowiedzi ani przeglądu w określonym
 terminie.
 
 ## Co możesz udostępnić {#what-you-can-share}
@@ -20,15 +20,15 @@ terminie.
 |---|---|
 | Opis auta i jego magistrali | `vehicles/<make>-<model>-<year>/README.md`, na podstawie `vehicles/_template/README.md` |
 | Ramki i sygnały | `vehicles/<make>-<model>-<year>/<car>.dbc`, każdy komentarz zaczyna się od statusu |
-| Widoki złączy i tabele pinów | `vehicles/<make>-<model>-<year>/wiring.md`, ze stroną, z której patrzyłeś |
+| Widoki złączy i tabele pinów | `vehicles/<make>-<model>-<year>/wiring.md`, z informacją, z której strony patrzyłeś |
 | Nagrania używane przez test | `firmware/test_data/captures/`, z jednym wierszem w tamtejszym `README.md` |
 | Profil w programie | `firmware/lib/car_<name>/` ([Pisanie profilu auta](write-a-profile.md)) |
 | Jego test na komputerze | `firmware/test_host/<name>_car.cpp`, wzorzec w `firmware/test_host/expected/`, jeden blok w `firmware/tools/run_host_tests.sh` ([Testowanie profilu](test-your-profile.md)) |
 | Co twoje radio robi z każdym kodem przycisku | twoja strona pojazdu, sekcja „Radio side” ([Przyciski i radio](radio-mapping.md)) |
-| Wiersz na listę obsługiwanych aut | `vehicles/SUPPORTED.md`: pojazd, profil, status, co działa, link do twojej strony |
+| Wiersz do listy obsługiwanych aut | `vehicles/SUPPORTED.md`: pojazd, profil, status, co działa, link do twojej strony |
 
-Pull request z samą stroną pojazdu jest mile widziany. Tak samo zgłoszenie (issue) z szablonem
-„New vehicle”, jeśli nie używasz Gita.
+Pull request z samą stroną pojazdu jest mile widziany. Jeśli nie używasz Gita, tak samo mile
+widziane jest zgłoszenie (issue) z szablonem „New vehicle”.
 
 ## Zasady dla faktów {#the-rules-for-facts}
 
@@ -48,20 +48,20 @@ Pull request z samą stroną pojazdu jest mile widziany. Tak samo zgłoszenie (i
 Nagranie magistrali może zawierać VIN twojego auta i pokazuje, kiedy i jak jeździłeś. Oczyść każdy
 plik, zanim opuści twój komputer.
 
-### 1. Znajdź ramki, które niosą VIN {#1-find-the-frames-that-carry-the-vin}
+### 1. Znajdź ramki, które zawierają VIN {#1-find-the-frames-that-carry-the-vin}
 
 W aucie wzorcowym VIN jest w ramkach `336`, `3B6` i `2B6` (zmierzone: nagrania auta
 wzorcowego). Te trzy ID to wartości domyślne narzędzia do czyszczenia i `record.py`. **W innej
-marce VIN może być w innych ramkach albo w ogóle nie na tej magistrali.** Sprawdź to, zanim
+marce VIN może być w innych ramkach albo wcale nie być na tej magistrali.** Sprawdź to, zanim
 cokolwiek udostępnisz:
 
 1. Weź VIN z dowodu rejestracyjnego. Nie wpisuj go do żadnego pliku, który udostępnisz.
 2. VIN ma 17 liter i cyfr. Zamień pierwsze trzy znaki na szesnastkowe kody ASCII: na przykład
    `V` = `56`, `F` = `46`, `3` = `33`.
-3. Wyszukaj te bajty w nagraniu w edytorze tekstu, a potem kody szesnastkowe pozostałych znaków.
+3. Otwórz nagranie w edytorze tekstu i wyszukaj te bajty, a potem kody szesnastkowe pozostałych znaków.
    Każda ramka, której dane układają się w część VIN, to ramka VIN. VIN zapisany jako tekst (17 znaków)
-   nie zmieści się w jednej 8-bajtowej ramce, więc spodziewaj się więcej niż jednej. Jeśli nic nie
-   pasuje, auto może nie wysyłać VIN jako tekstu na tej magistrali; napisz to na stronie pojazdu.
+   nie zmieści się w jednej 8-bajtowej ramce, więc spodziewaj się kilku ramek. Jeśli nic nie
+   pasuje, auto może nie wysyłać VIN jako tekstu na tej magistrali; napisz o tym na stronie pojazdu.
 4. Zapisz ID. Jeśli żadnego nie znajdziesz, napisz na stronie pojazdu „VIN frames: none found”.
 
 ### 2. Nadpisz je {#2-overwrite-them}
@@ -75,7 +75,7 @@ python -I tools/sanitize_capture.py --check my_drive_clean.log --ids 336,3B6,2B6
 
 Zastąp `ABC` ID swoich ramek VIN (zostaw trzy domyślne; nie szkodzą). Narzędzie nadpisuje dane
 tych ramek zerami o tej samej długości: liczba linii, czasy, ID i długości zostają bez zmian, więc
-testy dalej działają. Zastępuje też linię nagłówka z nazwą twojego portu szeregowego przez
+testy dalej działają. Zamienia też linię nagłówka z nazwą twojego portu szeregowego na
 `# capture`. `--check` musi zgłosić `0 problem(s)`.
 
 ### 3. Sam przeczytaj komentarze {#3-read-the-comments-yourself}
@@ -90,17 +90,17 @@ python -I tools/scan_private.py .
 ```
 
 Szuka numerów VIN, ramek VIN z danymi, adresów e-mail, ścieżek użytkownika Windows, adresów MAC
-i nazw sieci urządzenia z prawdziwym przyrostkiem. Musi zakończyć się bez błędów.
+i nazw sieci urządzenia z prawdziwym przyrostkiem. Skaner musi zakończyć pracę bez błędów.
 
 > [!WARNING]
 > **Skaner zna tylko format VIN auta wzorcowego**
 >
 > `scan_private.py` rozpoznaje VIN grupy PSA (`VF3` + 14 znaków) i ramki VIN PSA. Nie zna VIN
-> innej marki ani twoich własnych ramek VIN. Kroki 1 do 3 nadal należą do ciebie.
+> innej marki ani twoich własnych ramek VIN. Kroki 1–3 nadal musisz wykonać sam.
 
 ## Zanim otworzysz pull request {#before-you-open-a-pull-request}
 
-Szablon pull requestu ma listę kontrolną. Dla nowego auta liczą się te części:
+Szablon pull requestu ma listę kontrolną. Przy nowym aucie liczą się te punkty:
 
 | Sprawdzenie | Polecenie | Oczekiwany wynik |
 |---|---|---|
@@ -112,7 +112,7 @@ Szablon pull requestu ma listę kontrolną. Dla nowego auta liczą się te czę�
 | Linki dokumentacji, jeśli zmieniałeś `docs/` | `python -I tools/check_doc_links.py` | brak martwych linków |
 
 Twój `platformio_override.ini` zostaje na twoim komputerze: nie jest śledzony. Napisz w pull
-requeście, którego środowiska kompilacji użyłeś dla swojego auta i czy próbowałeś programu na
+requeście, którego środowiska kompilacji użyłeś dla swojego auta i czy sprawdziłeś program na
 płytce i w aucie.
 
 W pull requeście, który dodaje auto, nie zmieniaj istniejących wzorców testów
@@ -121,8 +121,8 @@ w porządku.
 
 ## Nadawanie nie jest częścią wkładu z autem {#transmission-is-not-part-of-a-car-contribution}
 
-Profil zbudowany z `-DCAR_PROFILE=CUSTOM` nie może nadawać, a program nie ma sposobu, żeby dodać
-ramkę nadawania w czasie pracy. Ramka, którą urządzenie może wysłać, wymaga własnego pomiaru,
+Profil zbudowany z `-DCAR_PROFILE=CUSTOM` nie może nadawać, a program nie pozwala dodać ramki do
+nadawania w czasie pracy. Ramka, którą urządzenie może wysyłać, wymaga osobnego pomiaru,
 sprawdzenia treści napisanego w C++, testu na komputerze i nazwanego profilu
 w `firmware/src/config.h`. To osobna dyskusja, nie część dodawania auta: przeczytaj
 [Nadawanie na magistralę CAN](../safety/transmit.md) i najpierw otwórz zgłoszenie.
@@ -133,5 +133,5 @@ Wysyłając wkład, zgadzasz się na jego publikację na licencjach tego repozyt
 dokumentacja CC BY 4.0, sprzęt CERN-OHL-S-2.0. Która licencja obejmuje które pliki,
 podaje `README.md`, rozdział „Licencje”.
 
-Ten projekt nie jest związany z żadnym producentem aut, radiów ani skrzynek CAN. Wymieniaj ich
+Ten projekt nie jest powiązany z żadnym producentem aut, radiów ani skrzynek CAN. Wymieniaj ich
 tylko po to, żeby powiedzieć, co testowałeś.

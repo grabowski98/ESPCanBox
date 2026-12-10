@@ -6,12 +6,12 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-To historia usterki w aucie wzorcowym (Peugeot 508 SW, 2015) z radiem Android z rynku wtórnego i
-jego skrzynką CAN. Opowiadamy ją razem ze ślepymi uliczkami, bo to one są najbardziej przydatne.
-**Przyczyny nigdy nie znaleziono.** Znaleziono za to sposób wywołania usterki, to, co ją kasuje, i
-to, że jeden z wczesnych wniosków był błędny.
+To historia usterki w aucie wzorcowym (Peugeot 508 SW, 2015) z radiem z Androidem z rynku wtórnego
+i jego skrzynką CAN. Opowiadamy ją razem ze ślepymi uliczkami, bo to one są najbardziej przydatne.
+**Przyczyny nigdy nie znaleziono.** Udało się za to ustalić, jak ją wywołać, co ją kasuje i że jeden
+z wczesnych wniosków był błędny.
 
-Wszystkie obserwacje zrobił autor w aucie, chyba że podano nagranie. „Zmierzone” („measured”)
+Wszystkie obserwacje zrobił autor w aucie, chyba że podano nagranie. „Zmierzone”
 oznacza tu: zaobserwowane w aucie; większość prób powtórzono tylko kilka razy.
 
 ## Tło {#background}
@@ -23,8 +23,8 @@ zamontowanej skrzynce; kiedy się zaczął, nie zapisano.
 
 ## Objawy {#the-symptoms}
 
-**Ton, który nie milknie.** Z przeszkodą przed autem włączenie albo wyłączenie zapłonu czasem
-zostawiało grający ciągły ton czujników:
+**Ton, który nie milknie.** Gdy przed autem była przeszkoda, włączenie albo wyłączenie zapłonu
+czasem zostawiało włączony ciągły ton czujników:
 
 - wykres czujników w radiu znikał, ale ton zostawał;
 - zostawał powyżej 10 km/h, przy wyłączonych czujnikach, przy wyłączonym zapłonie, przy
@@ -41,19 +41,19 @@ znowu działał.
 Z odłączoną skrzynką CAN ton się nie zawieszał, a pilot działał (zmierzone: kilka prób). Wniosek
 z tamtej chwili: **skrzynka powoduje oba problemy.**
 
-Ten wniosek był pochopny. Opierał się na małej liczbie prób, a część z niego okazała się później
+Ten wniosek był pochopny. Opierał się na małej liczbie prób, a jego część okazała się później
 błędna (próba 6).
 
 ## Próba 2: pin czuwania {#attempt-2-the-standby-pin}
 
 Skrzynka ma jeden transceiver CAN z wejściem czuwania (standby). Pomysł: może skrzynka wprowadza
 swój transceiver w stan, który zakłóca magistralę. Pin czuwania odcięto od pola lutowniczego i
-połączono z masą, więc transceiver zawsze zostaje w trybie normalnym. Patrz
+połączono z masą, więc transceiver pracuje zawsze w trybie normalnym. Patrz
 [Wnętrze skrzynki CAN z rynku wtórnego](inside-a-can-box.md).
 
 Wynik (zmierzone: po jednej próbie):
 
-- ton dalej się zawieszał, powtarzalnie: przeszkoda z przodu, szybko wsteczny, zgaszenie silnika;
+- ton dalej się zawieszał, powtarzalnie: przeszkoda z przodu, szybko bieg wsteczny, zgaszenie silnika;
 - teraz milkł około **1 minuty** po wyłączeniu zapłonu, a nie po 10-15 minutach;
 - pilot dalej nie działał po 15 minutach postoju.
 
@@ -69,9 +69,9 @@ Ton ucichł dopiero po ponownym podłączeniu skrzynki i ponownym uruchomieniu s
 
 ## Próba 4: zawężanie wyzwalacza {#attempt-4-narrowing-down-the-trigger}
 
-Aktualizacja programu skrzynki dała szczęśliwą obserwację. Gdy skrzynka siedziała w swoim
+Przy aktualizacji programu skrzynki trafiła się szczęśliwa obserwacja. Gdy skrzynka była w swoim
 bootloaderze (poza magistralą), autor podjechał do przeszkody i ton się zawiesił **przy włączonym
-zapłonie**. Wyłączenie nie było potrzebne.
+zapłonie**. Wyłączanie zapłonu nie było potrzebne.
 
 Potem były kolejne próby. Większość wierszy poniżej to pojedyncze próby, więc pokazują, co może się
 zdarzyć, a nie jak często:
@@ -100,14 +100,14 @@ Co z tego wynikło:
 Znaleziono dwa sposoby (zmierzone):
 
 - **Nowy ton ciągły, który kończy się normalnie.** Przy zawieszonym tonie podjedź do najbliższej
-  strefy na około 2 sekundy i odjedź: ton milknie. Powtórzone dwa razy w jednej sesji.
+  strefy na około 2 sekundy i odjedź: ton milknie. Powtórzono to dwa razy w jednej sesji.
 - **Czekanie.** W jednej próbie przy wyłączonym zapłonie ton ucichł sam po około 1-1,5 minuty, w
-  chwili gdy auto wyłączyło akcesoria.
+  chwili, gdy auto wyłączyło akcesoria.
 
 ## Próba 6: ton zawiesił się bez żadnej skrzynki {#attempt-6-the-tone-got-stuck-without-any-box}
 
 Skrzynka była odłączona od około godziny, a radio wyłączone. Autor podjechał do przeszkody,
-odjechał, znowu podjechał do tonu ciągłego i szybko zgasił. **Ton został.** Ucichł sam po około
+odjechał, znowu podjechał aż do tonu ciągłego i szybko zgasił silnik. **Ton został.** Ucichł sam po około
 1 minucie.
 
 To obaliło wniosek z próby 1 w części dotyczącej tonu. **Auto potrafi zawiesić ton samo**, bez
@@ -126,7 +126,7 @@ We **wszystkich pięciu**, w chwili wyłączenia, moduł czujników parkowania w
 Czyli zawieszonego tonu nie żąda żadna ramka na tej magistrali. Trzyma go coś głębiej w aucie: BSI
 (moduł nadwozia) albo moduł pod kierownicą. Według publicznego opisu (PSA-RE) BSI mówi temu
 modułowi, jaki dźwięk zagrać, ramką `102` na innej magistrali, wysyłaną tylko przy zmianie dźwięku
-(niezweryfikowane (unverified): PSA-RE `LS.CAR`). Ta magistrala nie dochodzi do złącza radia, więc
+(niezweryfikowane: PSA-RE `LS.CAR`). Ta magistrala nie dochodzi do złącza radia, więc
 ten projekt jej nie widzi.
 
 Ton został tylko w próbach, w których silnik pracował przed wyłączeniem dłużej niż 30 sekund. Pięć
@@ -150,11 +150,11 @@ znaczenie miało naładowanie akumulatora, jest **niezweryfikowane**. Przyczyna 
 ## Na czym stoimy {#where-it-stands}
 
 - **Przyczyna: nieznana**, zarówno dla tonu, jak i dla pilota.
-- Ustawienie, które gra piknięcia czujników przez moduł pod kierownicą, zostało w narzędziu
-  dealerskim z powrotem wyłączone. Czy w tym stanie ton nadal może się zawiesić, nie testowano.
+- Ustawienie, przy którym auto gra piknięcia czujników przez moduł pod kierownicą, wyłączono
+  z powrotem w narzędziu dealerskim. Czy w tym stanie ton nadal może się zawiesić, nie sprawdzono.
 - To urządzenie gra własne piknięcia czujników z ramki `0E1` przez własny głośnik. Jego brzęczyk
   milknie 400 ms po ostatniej ramce `0E1` (test na komputerze `beeper_scale`), więc nie może
-  trzymać tonu, gdy auto ucichnie. Nie naprawia własnej usterki auta.
+  trzymać tonu, gdy auto ucichnie. Nie usuwa jednak usterki samego auta.
 
 ## Czego się nauczyliśmy {#what-we-learned}
 

@@ -1,6 +1,6 @@
 # Obudowa
 
-> **Płytka v2:** obudowa nowej płytki 4-warstwowej jest w `hardware/board-v2/enclosure/` (opis w README, po angielsku). Ta strona opisuje obudowę prototypu.
+> **Płytka v2:** obudowa nowej płytki 4-warstwowej jest w `hardware/board-v2/enclosure/` (opis w tamtejszym README). Ta strona opisuje obudowę prototypu.
 
 > [!NOTE]
 > **Tłumaczenie maszynowe, wymaga sprawdzenia**
@@ -33,17 +33,17 @@ Wymiary zewnętrzne: 107,8 x 84,8 x 45,0 mm, albo 121,8 x 98,8 mm z uszami na ś
 
 ## Jak jest zbudowana {#how-it-is-built}
 
-- Płytka leży na trzech słupkach pod swoimi otworami M3 i na jednej podporze w rogu przy polu REV,
-  z 14,5 mm miejsca pod płytką. Najwyższy kondensator pod płytką ma 13 mm.
-- Obudowa dzieli się 5 mm nad płytką. Wypust 2 mm górnej części wchodzi w dolną i trzyma obie
-  w osi.
+- Płytka leży na trzech słupkach pod swoimi otworami M3 i na jednej podporze w rogu przy polu REV;
+  pod płytką zostaje 14,5 mm miejsca. Najwyższy kondensator pod płytką ma 13 mm.
+- Obudowa dzieli się 5 mm nad płytką. Wypust 2 mm górnej części wchodzi w dolną i utrzymuje obie
+  części w osi.
 - Wszystkie wycięcia leżą na linii podziału, więc przewody wkładasz od góry zamiast je
   przewlekać:
     - lewa ścianka przy J5 (CANH, CANL, GND, +12V): szerokość 22 mm;
     - lewa ścianka przy J4 (przewody do radia, też przewód głośnika): 37 mm;
     - ścianka od strony USB płytki ESP32: 27 x 12 mm, miejsce na wtyczkę z obudową.
 - Cztery śruby w uszach na rogach łączą połówki. Każde ucho górnej części to pełny narożnik
-  połączony z obiema ściankami na długości 14 mm i 14 mm w górę (zwykły pierścień miał za mały
+  połączony z obiema ściankami na długości 14 mm i na wysokości 14 mm (zwykły pierścień miał za mały
   styk ze ścianką).
 
 ## Śruby {#screws}
@@ -80,7 +80,7 @@ Grubość płytki: niecałe 2 mm (zmierzone, measured), w generatorze 2,0 mm.
 Sprawdź też, czy zaciski J5 nie wystają więcej niż 1,5 mm poza krawędź płytki: tyle jest luzu do
 ścianki.
 
-Jeśli twoja płytka ESP32 albo twoje elementy są inne, zmień wartości na początku
+Jeśli masz inną płytkę ESP32 albo inne elementy, zmień wartości na początku
 `gen_enclosure.py` i wygeneruj pliki STL od nowa.
 
 ## Czego nie ma {#not-included}
@@ -91,8 +91,8 @@ Jeśli twoja płytka ESP32 albo twoje elementy są inne, zmień wartości na poc
 
 ## Wygeneruj pliki STL {#generate-the-stl-files}
 
-Generator potrzebuje Pythona z `manifold3d`, `numpy` i `matplotlib`. Z zainstalowanym
-[uv](https://docs.astral.sh/uv/), w katalogu głównym repozytorium:
+Generator potrzebuje Pythona z `manifold3d`, `numpy` i `matplotlib`. Jeśli masz zainstalowane
+[uv](https://docs.astral.sh/uv/), uruchom w głównym katalogu repozytorium:
 
 ```
 cd hardware/prototype-v1/enclosure

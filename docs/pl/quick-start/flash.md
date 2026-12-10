@@ -6,29 +6,29 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-Ta strona prowadzi od świeżego komputera do płytki, na której działa program i jego panel WWW.
+Ta strona prowadzi cię od czystego komputera do płytki, na której działa program i otwiera się jego panel WWW.
 Kroki 1-3 działają bez płytki.
 
 > [!NOTE]
 > **Stan tego drzewa programu**
 >
-> Ten program kompiluje się i przechodzi testy na PC (wszystkie środowiska się kompilują, testy
+> Ten program kompiluje się i przechodzi testy na komputerze (wszystkie środowiska się kompilują, testy
 > na komputerze zgadzają się ze wzorcami). Wersję 2.0.0 sprawdzono na stole na płytce ESP32-S3-WROOM-1-N16R8
 > ([protokół testu na stole](../testing/bench-test-protocol.md)) i wypróbowano w jednym aucie 20.11.2026.
 
-**Gdzie wpisywać polecenia.** W Windows wpisuj wszystkie polecenia z tej strony w **PowerShell**
+**Gdzie wpisywać polecenia.** W Windowsie wpisuj wszystkie polecenia z tej strony w **PowerShellu**
 (albo w Terminalu Windows). Git Bash nie jest potrzebny do wgrania programu, tylko do testów na
 komputerze i do stron działu [Dostosuj do siebie](../make-it-yours/porting-checklist.md). W Linuksie i macOS używaj zwykłego terminala.
 
 ## Najszybciej: gotowy obraz w przeglądarce {#ready-image-in-the-browser}
 
-To zalecany sposób na pierwszą instalację. Nie potrzeba PlatformIO, pakietu Pythona do
-wgrywania ani zwykle dodatkowego sterownika: tylko Chrome albo Edge i plik obrazu. Działa też tam,
-gdzie `pip install esptool` się nie udaje (na bardzo nowej wersji Pythona instalacja potrafi
-przerwać się błędem kompilacji jednej z zależności).
+To zalecany sposób na pierwszą instalację. Nie potrzebujesz PlatformIO ani pakietu Pythona do
+wgrywania, a zwykle też dodatkowego sterownika: wystarczy Chrome albo Edge i plik obrazu. Ten sposób
+działa też tam, gdzie `pip install esptool` kończy się błędem (na bardzo nowej wersji Pythona
+instalacja może się przerwać na błędzie kompilacji jednej z zależności).
 
-1. Pobierz obraz. Gotowe obrazy są na stronie projektu w dziale **Releases**, po parze na każde
-   środowisko bez nadawania na CAN (`listen`, `decoder`, `listen_wifi`, `decoder_wifi`,
+1. Pobierz obraz. Gotowe obrazy są na stronie projektu w dziale **Releases**, po parze plików dla każdego
+   środowiska bez nadawania na CAN (`listen`, `decoder`, `listen_wifi`, `decoder_wifi`,
    `listen_generic_wifi`; przeczytaj [Które środowisko](#which-environment)). Obrazu z nadawaniem
    nigdy nie ma w gotowej postaci. Wybierz plik według tego, co robisz:
 
@@ -38,14 +38,14 @@ przerwać się błędem kompilacji jednej z zależności).
     | `<environment>-<version>.bin` | `0x10000` | aktualizacja urządzenia, na którym już działa ten program; zapisane ustawienia zostają |
 
     Własna kompilacja (kroki 1-3 niżej) daje obraz aplikacji
-    `.pio/build/<environment>/firmware.bin`: tak jak plik bez `-merged` idzie pod `0x10000` i tylko
+    `.pio/build/<environment>/firmware.bin`: tak jak plik bez `-merged`, trafia pod `0x10000` i tylko
     aktualizuje urządzenie, na którym już działa ten program.
 
 2. Podłącz płytkę do komputera kablem USB do danych, do natywnego gniazda USB układu ESP32-S3
    (zobacz [Podłącz płytkę](#4-connect-the-board)).
 3. Otwórz <https://espressif.github.io/esptool-js/> w Chrome albo Edge.
 4. Kliknij **Connect** i wybierz port płytki z listy, którą pokaże przeglądarka.
-5. Wpisz adres z tabeli w pole adresu, obok wybierz plik obrazu i kliknij **Program**. Przyciski
+5. Wpisz adres z tabeli do pola adresu, obok wybierz plik obrazu i kliknij **Program**. Przyciski
    na module nie są potrzebne: płytka resetuje się sama.
 6. Oczekiwane: dziennik na stronie kończy się linią `Hash of data verified.` Jeśli nowy program nie
    ruszy, naciśnij RESET albo podłącz kabel ponownie.
@@ -59,18 +59,18 @@ python -m pip install pyserial
 python -m serial.tools.miniterm - 115200
 ```
 
-`-` sprawia, że wypisze listę portów; wybierz płytkę. Wpisywanych znaków nie widać: wpisz
-polecenie na ślepo i zakończ je Enterem. Z terminala wychodzi się przez Ctrl+].
+Dzięki `-` terminal wypisze listę portów; wybierz płytkę. Wpisywanych znaków nie widać: wpisz
+polecenie na ślepo i zakończ je Enterem. Terminal zamkniesz skrótem Ctrl+].
 
 Po pierwszej instalacji `ver` pokazuje wersję. Kompilacja z siecią otwiera wtedy własną sieć Wi-Fi
 `<project name>-XXXX` z panelem pod `http://10.50.8.1`, najwyżej dla czterech urządzeń naraz.
-Dalej przejdź do [Pierwsze uruchomienie](first-boot.md#2-read-the-password-from-the-usb-console),
+Dalej przejdź do strony [Pierwsze uruchomienie](first-boot.md#2-read-the-password-from-the-usb-console),
 żeby odczytać hasło.
 
 <details class="note" markdown="1">
 <summary>Inna droga: esptool w wierszu poleceń</summary>
 
-Jeśli `esptool` instaluje się na Twoim komputerze, zapisze te same pliki pod te same adresy.
+Jeśli `esptool` da się zainstalować na twoim komputerze, zapisze te same pliki pod tymi samymi adresami.
 Użyj jednego z dwóch poleceń zapisu:
 
 ```text
@@ -88,7 +88,7 @@ zmieniasz kod.
 ## 1. Zainstaluj uv {#1-install-uv}
 
 Program kompiluje się w [PlatformIO](https://platformio.org/). Nie instalujesz go sam:
-`uvx platformio ...` pobiera je i uruchamia przez [uv](https://docs.astral.sh/uv/), małe narzędzie
+`uvx platformio ...` pobiera go i uruchamia przez [uv](https://docs.astral.sh/uv/), małe narzędzie
 do uruchamiania programów.
 
 ### Windows {#windows}
@@ -101,7 +101,7 @@ do uruchamiania programów.
 
 2. Zamknij PowerShell i otwórz go ponownie, żeby znalazł `uv`.
 
-Niepotrzebne do wgrania programu; potrzebne do testów na komputerze i do działu „Dostosuj do
+Do wgrania programu niepotrzebny, ale potrzebny do testów na komputerze i do działu „Dostosuj do
 siebie”: [Git for Windows](https://git-scm.com/download/win). W pakiecie jest **Git Bash**, który
 uruchamia skrypty testów i polecenia z tych stron.
 
@@ -111,7 +111,7 @@ uruchamia skrypty testów i polecenia z tych stron.
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Żeby używać portu USB bez roota, dodaj siebie do grupy portów szeregowych (`dialout` w Debianie
+Żeby używać portu USB bez roota, dodaj swoje konto do grupy portów szeregowych (`dialout` w Debianie
 i Ubuntu, `uucp` w Archu) i zainstaluj reguły udev PlatformIO, jak opisuje
 [dokumentacja PlatformIO](https://docs.platformio.org/en/latest/core/installation/udev-rules.html).
 Wyloguj się i zaloguj ponownie.
@@ -145,12 +145,12 @@ ciebie.
 
 1. Otwórz stronę projektu (repozytorium, w którym znalazłeś ten poradnik) i wybierz
    **Code → Download ZIP**. Jeśli używasz Gita, działa też `git clone`.
-2. Rozpakuj ZIP. W Windows: prawy klik na pliku → **Wyodrębnij wszystkie**.
+2. Rozpakuj ZIP. W Windowsie: kliknij plik prawym przyciskiem → **Wyodrębnij wszystkie**.
 3. Otwórz rozpakowany folder, w którym widać obok siebie `firmware`, `docs` i `README.md`. Po
    rozpakowaniu bywa on o jeden poziom głębiej, w folderze o tej samej nazwie.
-4. Otwórz terminal w folderze `firmware` w jego środku:
+4. Otwórz terminal w folderze `firmware`, który jest w środku:
     - **Windows:** otwórz `firmware` w Eksploratorze plików, kliknij pasek adresu, wpisz
-      `powershell` i naciśnij Enter. (W Windows 11 działa też prawy klik na pustym miejscu →
+      `powershell` i naciśnij Enter. (W Windows 11 możesz też kliknąć prawym przyciskiem puste miejsce →
       **Otwórz w terminalu**.)
     - **Linux i macOS:** otwórz terminal, wpisz `cd ` (ze spacją), przeciągnij folder `firmware`
       do okna i naciśnij Enter.
@@ -163,11 +163,11 @@ Wszystkie polecenia poniżej uruchamiasz w tym terminalu, w folderze `firmware`.
 uvx platformio run -e listen_wifi
 ```
 
-Ten program tylko słucha auta i ma panel WWW. Bez panelu użyj tu i w kroku 5 `-e listen`.
+Ten program tylko słucha auta i ma panel WWW. Jeśli nie chcesz panelu, użyj tu i w kroku 5 `-e listen`.
 
 Pierwsza kompilacja pobiera platformę ESP32 (`espressif32@8.0.0`, przypiętą w `platformio.ini`)
-i kompilator. To dużo danych i może potrwać wiele minut; nie przerywaj. Kolejne kompilacje używają
-ich ponownie.
+i kompilator. Pobiera się przy tym dużo danych i może to potrwać wiele minut; nie przerywaj. Kolejne kompilacje używają
+już pobranych plików.
 
 Oczekiwany wynik: na końcu PlatformIO wypisuje `SUCCESS`. Program jest w
 `.pio/build/listen_wifi/firmware.bin`. Jeśli zamiast tego widzisz `Error`, przeczytaj pierwszą
@@ -176,7 +176,7 @@ linię błędu: błąd sieci oznacza przerwane pobieranie, więc uruchom polecen
 ### Które środowisko {#which-environment}
 
 **Środowisko** to nazwany zestaw opcji kompilacji w `firmware/platformio.ini`. Decyduje, co
-urządzeniu wolno robić. Na biurko wystarczy `listen_wifi`. Do innego auta niż wzorcowe użyj
+urządzeniu wolno robić. Na biurku wystarczy `listen_wifi`. Do innego auta niż wzorcowe użyj
 później `listen_generic_wifi`.
 
 <details class="note" markdown="1">
@@ -202,8 +202,8 @@ Samo `uvx platformio run` (bez `-e`) kompiluje `listen`, bezpieczny tryb bez sie
 (potrzebny jest `make`, którego Git Bash nie zawiera; zwykłe polecenia
 `uvx platformio run -e ...` działają zawsze).
 
-Opcjonalne ustawienia, które zostają na twoim komputerze, wpisuje się do
-`firmware/platformio_override.ini` (skopiuj `platformio_override.sample.ini`). Przykład
+Opcjonalne ustawienia, które zostają na twoim komputerze, wpisz do
+`firmware/platformio_override.ini` (skopiuj `platformio_override.sample.ini`). Plik przykładowy
 pokazuje własną płytkę (`listen_mine`) i własny profil auta (`listen_mycar`). Ramka próbna
 `1A9` istnieje tylko wtedy, gdy celowo dodasz tam `-DCAN_TX_EXPERIMENTAL=1` do
 kompilacji z nadawaniem.
@@ -237,7 +237,7 @@ potrzebują dodatkowego sterownika do tego portu.
 | Linux | `/dev/ttyACM0` |
 | macOS | `/dev/cu.usbmodem1101` (dowolny numer) |
 
-Nic nowego na liście? Spróbuj innego kabla. Jeśli dalej nic, uruchom bootloader ręcznie, patrz
+Nic nowego na liście? Spróbuj innego kabla. Jeśli nadal nic się nie pojawia, uruchom bootloader ręcznie, zobacz
 [Jeśli wgrywanie nie rusza](#if-the-upload-does-not-start-bootloader-mode).
 
 ## 5. Wgraj {#5-upload}
@@ -253,13 +253,13 @@ Oczekiwany wynik: wgrywanie kończy się `[SUCCESS]`.
 
 - „could not open port” albo „Access is denied”: port jest zajęty. Zamknij monitor (Ctrl+C)
   w drugim oknie i uruchom wgrywanie jeszcze raz.
-- Port nie znaleziony: spróbuj innego kabla, potem trybu bootloadera poniżej.
+- Nie znaleziono portu: spróbuj innego kabla, potem trybu bootloadera poniżej.
 
 Wgranie przez USB zachowuje zapisane ustawienia (głośność, tabelę przycisków, hasło Wi-Fi).
 
 ### Jeśli wgrywanie nie rusza: tryb bootloadera {#if-the-upload-does-not-start-bootloader-mode}
 
-Zwykle narzędzie do wgrywania samo restartuje ESP32-S3 do wbudowanego bootloadera przez USB. Jeśli
+Zwykle narzędzie do wgrywania samo przełącza ESP32-S3 przez USB do wbudowanego bootloadera. Jeśli
 port się nie pojawia albo wgrywanie kończy się błędem połączenia (na przykład po programie, który
 pada przy starcie), uruchom bootloader ręcznie:
 
@@ -297,8 +297,8 @@ startowych, uruchom monitor ponownie i wpisz `ver`.
 > Litery, które wpisujesz, nie pojawiają się na ekranie. To normalne: program ich nie odsyła.
 > Wpisz polecenie na ślepo i naciśnij Enter; odpowiedź pojawi się w nowej linii.
 
-Wpisz `help` i Enter, żeby zobaczyć listę poleceń, `ver`, żeby zobaczyć wersję, `stat`, żeby
-zobaczyć stan. Z monitora wychodzisz przez Ctrl+C.
+Wpisz `help` i naciśnij Enter, a zobaczysz listę poleceń. `ver` pokazuje wersję, a `stat` stan.
+Monitor zamkniesz skrótem Ctrl+C.
 
 `FAIL` w linii `can=... audio=... radio=...` oznacza, że jakiś sterownik nie wystartował.
 Urządzenie zostaje wtedy w stanie bezpiecznym (wyjścia 12 V wyłączone, nic nie wysyła), a dioda
