@@ -10,8 +10,8 @@
 > **Jeszcze nie uruchomione na GitHubie**
 >
 > Opisane niżej pliki procesów (workflow) istnieją i przechodzą `actionlint`, a
-> `tools/release_check.sh` przechodzi na komputerze z Windows (Git Bash). Nie działały jeszcze na
-> maszynie GitHuba (runner): stanie się to przy pierwszym pushu. W szczególności testy na
+> `tools/release_check.sh` przechodzi na komputerze z Windows (Git Bash). Nie uruchomiono ich jeszcze
+> na maszynie GitHuba (runnerze): stanie się to przy pierwszym pushu. W szczególności testy na
 > komputerze z `g++` są na razie tylko zaplanowane.
 
 Repozytorium ma trzy pliki dla GitHuba:
@@ -37,12 +37,12 @@ bash tools/release_check.sh --skip-build    # quick run without the PlatformIO b
 make release-check                          # the same as the first line
 ```
 
-Każdy krok działa także po błędzie, a podsumowanie na końcu wymienia kroki zaliczone, pominięte i
-nieudane. Kod wyjścia to 1, gdy którykolwiek krok się nie udał.
+Każdy krok uruchamia się nawet po błędzie, a podsumowanie na końcu wymienia kroki zaliczone,
+pominięte i nieudane. Kod wyjścia wynosi 1, jeśli którykolwiek krok się nie powiódł.
 
 | Krok | Polecenie | Po co |
 |---|---|---|
-| `host_tests` | `bash tools/run_host_tests.sh` (w `firmware/`) | logika `lib/` względem wzorców testowych; kompilator z `CXX`, domyślnie zig przez `uvx` |
+| `host_tests` | `bash tools/run_host_tests.sh` (w `firmware/`) | logika `lib/` porównana z wzorcami testowymi; kompilator z `CXX`, domyślnie zig przez `uvx` |
 | `can_diff_selftest` | `python -I tools/can_diff.py test_data/synthetic/marker_demo.log --selftest` (w `firmware/`) | wyszukiwarka bitów ze strony [Dekodowanie ramek](../make-it-yours/decode.md) nadal znajduje znane bity |
 | `build_envs` | `uvx platformio run -e …` dla wszystkich dziewięciu środowisk (w `firmware/`) | każde środowisko się kompiluje; nic nie jest wgrywane |
 | `check_no_can_tx` | `bash tools/check_no_can_tx.sh` (w `firmware/`, po budowaniu) | `twai_transmit` istnieje tylko w `decoder_tx_wifi` |
@@ -56,7 +56,7 @@ nieudane. Kod wyjścia to 1, gdy którykolwiek krok się nie udał.
 | `check_provenance` | `python -I tools/check_provenance.py --root .` | każda stała protokołu w kodzie ma wiersz i źródło w `radios/xp-simple-soft/provenance.md` |
 | `check_doc_links` | `python -I tools/check_doc_links.py` | brak martwych linków względnych i kotwic |
 | `check_translations` | `python -I tools/check_translations.py` | każda przetłumaczona strona ma stronę angielską i baner; tyle samo nagłówków, bloków kodu i wierszy tabel co po angielsku |
-| `mkdocs_strict` | `mkdocs build --strict` (mkdocs-material, mkdocs-static-i18n) do katalogu tymczasowego | strona dokumentacji buduje się bez ostrzeżeń; nie zostaje katalog `site/` |
+| `mkdocs_strict` | `mkdocs build --strict` (mkdocs-material, mkdocs-static-i18n) do katalogu tymczasowego | strona dokumentacji buduje się bez ostrzeżeń; nie zostawia katalogu `site/` |
 | `actionlint` | `actionlint .github/workflows/*.yml` (z shellcheck) | same pliki procesów są poprawne |
 
 `--binaries DIR` dodaje jeszcze jeden krok: `scan_private.py` na obrazach w `DIR`.
@@ -70,24 +70,24 @@ komputerze), `MKDOCS` i `ACTIONLINT` (inne polecenia dla tych dwóch narzędzi).
 2. `bash tools/release_check.sh` (wszystkie kroki powyżej, z kompilatorem zig dla testów na
    komputerze).
 3. `CXX=g++ bash tools/run_host_tests.sh` w `firmware/`: testy na komputerze drugi raz, z `g++`
-   maszyny GitHuba. Każde ostrzeżenie kompilatora oblewa test, więc wychodzą ostrzeżenia, które
-   zgłasza tylko jeden z kompilatorów.
+   maszyny GitHuba. Każde ostrzeżenie kompilatora kończy test błędem, więc wychwycone zostają
+   też ostrzeżenia, które zgłasza tylko jeden z kompilatorów.
 
 ## `release.yml` {#releaseyml}
 
 > [!WARNING]
 > **Test na stole przed znacznikiem wersji**
 >
-> Przed znacznikiem wersji przejdź [protokół testu na stole](bench-test-protocol.md) z obrazem z
-> ręcznego uruchomienia tego procesu i wypchnij znacznik dopiero po zaliczeniu. Ręczne uruchomienie z wejściem
+> Przed znacznikiem wersji przeprowadź [protokół testu na stole](bench-test-protocol.md) z obrazem z
+> ręcznego uruchomienia tego procesu i wypchnij znacznik dopiero po zaliczeniu testu. Ręczne uruchomienie z wejściem
 > `bench_tested` pozostawionym na `false` nadaje każdemu obrazowi nazwę `…-NOT-BENCH-TESTED`.
 
-1. Czyta `FW_VERSION` z `firmware/src/version.h`; przy znaczniku musi on być równy `v` + ta wersja.
+1. Czyta `FW_VERSION` z `firmware/src/version.h`; przy znaczniku sam znacznik musi mieć postać `v` + ta wersja.
 2. Ustawia `PLATFORMIO_BUILD_FLAGS` na opcje `-ffile-prefix-map`, żeby kod projektu w obrazach
    zawierał `.` i `~/.platformio` zamiast ścieżek maszyny GitHuba. Obrazy są budowane **tylko w
-   CI**: lokalne budowanie zawiera ścieżki twojego komputera.
+   CI**: obraz zbudowany lokalnie zawiera ścieżki twojego komputera.
 3. `bash tools/release_check.sh`: każde sprawdzenie i budowanie wszystkich dziewięciu środowisk.
-   Wersja z nadawaniem `decoder_tx_wifi` jest budowana tylko po to, by `check_no_can_tx.sh` mógł
+   Kompilacja z nadawaniem `decoder_tx_wifi` powstaje tylko po to, żeby `check_no_can_tx.sh` mógł
    potwierdzić, że to jedyny program z `twai_transmit`.
 4. Pakuje siedem środowisk **bez nadawania na CAN** (`listen`, `decoder`, `listen_wifi`,
    `decoder_wifi`, `listen_generic_wifi`, a dla płytki v2 `listen_wifi_v2`, `decoder_wifi_v2`) do `dist/`:
@@ -98,11 +98,11 @@ komputerze), `MKDOCS` i `ACTIONLINT` (inne polecenia dla tych dwóch narzędzi).
       który odrzuca każde środowisko z nadawaniem.
 5. Sprawdza `dist/`: żadna nazwa pliku nie zawiera `tx`, `scan_private.py dist`, potem zapisuje
    `SHA256SUMS`.
-6. Wysyła `dist/` jako artefakt procesu (przechowywany 30 dni). Zrobienie z niego wydania na
+6. Wysyła `dist/` jako artefakt procesu (przechowywany 30 dni). Utworzenie z niego wydania na
    GitHubie to krok ręczny.
 
-Żaden obraz, który może nadawać na CAN, nigdy nie jest pakowany. Kto chce nadawać, buduje
-`decoder_tx_wifi` celowo (patrz [Nadawanie na magistralę CAN](../safety/transmit.md)).
+Obraz, który może nadawać na CAN, nigdy nie trafia do paczki. Kto chce nadawać, świadomie buduje
+`decoder_tx_wifi` (patrz [Nadawanie na magistralę CAN](../safety/transmit.md)).
 
 ## Zanim otworzysz pull request {#before-you-open-a-pull-request}
 
@@ -110,5 +110,5 @@ komputerze), `MKDOCS` i `ACTIONLINT` (inne polecenia dla tych dwóch narzędzi).
 bash tools/release_check.sh
 ```
 
-Bez kompilatora C++ na komputerze testy na komputerze używają zig przez `uvx`; CI dokłada
-uruchomienie z `g++`.
+Jeśli na komputerze nie ma kompilatora C++, testy na komputerze używają ziga przez `uvx`; CI
+dodatkowo uruchamia je z `g++`.

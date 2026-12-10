@@ -10,7 +10,7 @@ Ta strona pokazuje, jak odczytać hasło urządzenia i otworzyć panel WWW na te
 laptopie.
 
 Dotyczy kompilacji z siecią (`listen_wifi`, `decoder_wifi`, `decoder_tx_wifi`,
-`listen_generic_wifi`). Otwierają one własną sieć Wi-Fi z panelem WWW. Kompilacje bez sieci
+`listen_generic_wifi`). Tworzą własną sieć Wi-Fi z panelem WWW. Kompilacje bez sieci
 (`listen`, `decoder`) w ogóle nie zawierają kodu Wi-Fi; dla nich jest tylko konsola USB.
 
 Nie masz jeszcze płytki? Przejdź do [Wypróbuj panel bez płytki](#try-the-panel-without-a-board).
@@ -26,27 +26,27 @@ uvx platformio run -e listen_wifi -t upload
 uvx platformio device monitor
 ```
 
-Zostaw płytkę podłączoną do komputera. Dopóki na USB jest komputer, urządzenie trzyma Wi-Fi
-włączone, nawet bez ruchu na CAN.
+Zostaw płytkę podłączoną do komputera. Dopóki do USB jest podłączony komputer, urządzenie trzyma
+Wi-Fi włączone, nawet bez ruchu na CAN.
 
 ## 2. Odczytaj hasło z konsoli USB {#2-read-the-password-from-the-usb-console}
 
-Przy pierwszym starcie urządzenie generuje losowe, 12-znakowe hasło i je zapisuje. Konsola
+Przy pierwszym starcie urządzenie generuje losowe 12-znakowe hasło i je zapisuje. Konsola
 wypisuje:
 
 ```text
 [wifi] device password generated; the command wifi showpass shows it
 ```
 
-Tej linii możesz nie zobaczyć: pada przy starcie, często zanim monitor się połączy. To nie
+Tej linii możesz nie zobaczyć: pojawia się przy starcie, często zanim monitor się połączy. To nie
 szkodzi. W monitorze (wpisywanych liter nie widać; po każdym poleceniu naciśnij Enter):
 
 1. Wpisz `wifi`. Zapisz nazwę sieci z odpowiedzi.
 2. Wpisz `wifi showpass`. Hasło jest w linii `[wifi] password: <12 znaków>`.
 
-Hasło jest jednocześnie **kluczem Wi-Fi** sieci urządzenia i **hasłem panelu**. Jest wypisywane
-tylko na konsoli USB, nigdy w panelu. Zapomniane hasło zawsze pokaże ponownie `wifi showpass`
-przez USB.
+Hasło jest jednocześnie **kluczem Wi-Fi** sieci urządzenia i **hasłem panelu**. Urządzenie wypisuje
+je tylko w konsoli USB, nigdy w panelu. Jeśli zapomnisz hasła, `wifi showpass` przez USB zawsze
+pokaże je ponownie.
 
 > [!WARNING]
 > **Nie wklejaj hasła do udostępnianych logów**
@@ -70,8 +70,9 @@ Wszystkie polecenia `wifi` działają tylko z konsoli USB; panel je odrzuca.
 1. Na telefonie albo laptopie otwórz listę sieci Wi-Fi. Nazwa sieci to nazwa projektu, znak `-`
    i cztery cyfry szesnastkowe z adresu MAC układu (`<project name>-XXXX`). Dokładną nazwę
    wypisuje polecenie `wifi`.
-2. Połącz się z nią hasłem z kroku 2. To sieć WPA2.
-3. Jeśli telefon zapyta, czy pozostać w sieci bez internetu, wybierz pozostanie w sieci.
+2. Połącz się z nią, podając hasło z kroku 2. To sieć WPA2.
+3. Jeśli telefon zapyta, czy pozostać w sieci bez internetu, potwierdź, że chcesz pozostać
+   połączony.
 
 Naraz mogą być połączone najwyżej cztery urządzenia (na przykład radio, twój telefon i laptop).
 
@@ -101,15 +102,15 @@ i **System**.
 
 ## 5. Wybierz język {#5-choose-the-language}
 
-Wybór języka jest na ekranie logowania i na zakładce **System**. Panel startuje po angielsku.
-Twój wybór jest zapisywany w urządzeniu, więc inny telefon otwiera się w tym samym języku, także
-ekran logowania. W stronie panelu jest tylko angielski; inny język panel pobiera z urządzenia po
-wybraniu go, a do tego czasu pokazuje angielski.
+Wybór języka jest na ekranie logowania i w zakładce **System**. Panel startuje po angielsku.
+Urządzenie zapamiętuje twój wybór, więc inny telefon otworzy panel w tym samym języku, także
+ekran logowania. Strona panelu zawiera tylko angielski; inny język panel pobiera z urządzenia,
+gdy go wybierzesz, a do tego czasu pokazuje angielski.
 
 Dostępne: angielski, polski, niemiecki, hiszpański, rosyjski i ukraiński. Niemiecki, hiszpański,
 rosyjski i ukraiński to tłumaczenia maszynowe; zakładka System o tym informuje, dopóki czekają na
-sprawdzenie. Linie konsoli, identyfikatory ramek i format `can0 ID#DATA` nigdy nie są
-tłumaczone.
+sprawdzenie. Linii konsoli, identyfikatorów ramek i formatu `can0 ID#DATA` nigdy się nie
+tłumaczy.
 
 ## Kiedy Wi-Fi jest włączone {#when-wi-fi-is-on}
 
@@ -145,14 +146,14 @@ szesnastkowe jako gotowy klucz WPA2). `wifi sta off` zapomina sieć. Urządzenie
 połączyć co 30 s (co 5 minut, gdy ktoś jest połączony z jego własną siecią) i nigdy, gdy pracuje
 silnik.
 
-Z sieci domowej panel jest domyślnie **tylko do odczytu**. `wifi lan on` pozwala na zmiany także
-z sieci domowej; `wifi lan off` znowu je blokuje. Uzbrojenie kompilacji z nadawaniem CAN nigdy nie
-jest dozwolone z sieci domowej, tylko z własnej sieci urządzenia albo przez USB.
+Z sieci domowej panel jest domyślnie **tylko do odczytu**. `wifi lan on` odblokowuje zmiany także
+z sieci domowej; `wifi lan off` znowu je blokuje. Kompilacji z nadawaniem CAN nigdy nie uzbroisz
+z sieci domowej, tylko z własnej sieci urządzenia albo przez USB.
 
 ## Wypróbuj panel bez płytki {#try-the-panel-without-a-board}
 
 `firmware/tools/mock_device.py` to makieta urządzenia: odtwarza nagranie CAN i odpowiada na te
-same zapytania HTTP co program, z tą samą stroną panelu. Potrzebuje tylko Pythona 3.
+same zapytania HTTP co program, z tą samą stroną panelu. Wymaga tylko Pythona 3.
 
 W terminalu otwartym w folderze `firmware` uruchom (w Linuksie i macOS wpisz `python3` zamiast
 `python`):
@@ -161,7 +162,7 @@ W terminalu otwartym w folderze `firmware` uruchom (w Linuksie i macOS wpisz `py
 python -I tools/mock_device.py test_data/captures/can_20261111_191045.log
 ```
 
-Wypisuje adres i losowe hasło makiety:
+Skrypt wypisuje adres i losowe hasło makiety:
 
 ```text
 Device mock: http://127.0.0.1:8080/  (frames in the capture: ..., VIN masked)
@@ -170,7 +171,7 @@ mock password: ...
 
 1. Otwórz `http://127.0.0.1:8080/`. Oczekiwany wynik: ekran logowania.
 2. Zaloguj się hasłem makiety. Oczekiwany wynik: Pulpit z ruchem z nagrania.
-3. Nie zamykaj okna terminala, póki używasz panelu. Makietę zatrzymujesz przez Ctrl+C.
+3. Nie zamykaj okna terminala, póki używasz panelu. Makietę zatrzymasz klawiszami Ctrl+C.
 
 Użyj nagrania, w którym ruch jest od początku, takiego jak `can_20261111_191045.log`; nagranie,
 które zaczyna się od cichej magistrali, przez ten czas nie pokazuje żadnego ruchu.

@@ -9,8 +9,8 @@
 Do przetłumaczenia są dwie rzeczy: **panel WWW** urządzenia i ta **dokumentacja**. Mają wspólny
 [słowniczek](glossary.md), żeby jedna rzecz miała wszędzie jedną nazwę.
 
-Angielski jest źródłem i tekstem wiążącym. Tłumaczenie idzie za stroną angielską; jeśli się
-różnią, rację ma angielska.
+Angielski jest źródłem i tekstem wiążącym. Tłumaczenie trzyma się strony angielskiej; jeśli się
+różnią, rację ma strona angielska.
 
 ## Co jest teraz przetłumaczone {#what-is-translated-now}
 
@@ -44,7 +44,7 @@ w aucie (`SRC`, `LIST`). Czytają je narzędzia, więc muszą być takie same w 
 Zasady dla plików słowników są w `firmware/web/i18n/README.md`. W skrócie (polecenia wpisuj
 w głównym katalogu repozytorium):
 
-1. Otwórz `firmware/web/i18n/<code>.json` albo, dla nowego języka, skopiuj do niego `en.json`
+1. Otwórz `firmware/web/i18n/<code>.json` albo, dla nowego języka, skopiuj `en.json` pod tą nazwą
    (kod ISO 639-1: `de`, `es`, `ru`, `uk`...).
 2. Tłumacz wartości, nigdy klucze. Zachowaj każdy symbol zastępczy, na przykład `{n}` albo `{from}`.
 3. Wypisz klucze, których jeszcze brakuje:
@@ -53,13 +53,13 @@ w głównym katalogu repozytorium):
     python -I firmware/tools/check_i18n.py --todo <code>
     ```
 
-4. Sprawdź pliki. Musi wypisać `0 errors`:
+4. Sprawdź pliki. Polecenie musi wypisać `0 errors`:
 
     ```
     python -I firmware/tools/check_i18n.py
     ```
 
-5. Obejrzyj panel w szerokości telefonu w makiecie urządzenia, patrz [Pierwsze uruchomienie](../quick-start/first-boot.md).
+5. Obejrzyj panel przy szerokości ekranu telefonu w makiecie urządzenia, zobacz [Pierwsze uruchomienie](../quick-start/first-boot.md).
 
 Tłumaczenie maszynowe ma na początku pliku `"_meta": {"status": "machine translation, needs native review"}`.
 Panel pokazuje wtedy krótką informację, że tłumaczenie wymaga sprawdzenia. Usuń tę linię dopiero
@@ -71,18 +71,18 @@ Zasady pisania są w `docs/STYLE.md`. W skrócie:
 
 - Umieść stronę w `docs/<code>/` z **tą samą nazwą pliku i ścieżką** co w `docs/en/`. Strona,
   której jeszcze nie przetłumaczyłeś, po prostu nie istnieje: serwis pokazuje angielską. Inne
-  strony twojego języka linkują do niej wprost po angielsku (`../en/...`), więc link działa też na
-  GitHubie; gdy dodasz tłumaczenie, przestaw te linki na nie (`check_doc_links.py` je wypisze).
+  strony twojego języka linkują wprost do jej wersji angielskiej (`../en/...`), więc link działa też
+  na GitHubie; gdy dodasz tłumaczenie, przestaw te linki na nie (`check_doc_links.py` je wypisze).
 - Zachowaj układ nagłówków, bloków kodu i tabel. Przetłumaczonemu nagłówkowi daj angielską
   kotwicę przez `{#id}`, na przykład `## Wyślij swoją pracę {#send-your-work}`, żeby linki z
   innych języków dalej działały.
-- Bloki kodu przepisz bez zmian: polecenia, wyjście konsoli i nagrania są takie same w każdym
+- Bloki kodu skopiuj bez zmian: polecenia, wyjście konsoli i nagrania są takie same w każdym
   języku.
 - Zachowaj słowa statusu każdego faktu (**zmierzone** / **niezweryfikowane**, w oryginale
   **measured** / **unverified**) i ich szczegóły. Nie dodawaj faktów, których nie ma na stronie
   angielskiej.
 - W tekście linku do strony użyj jej przetłumaczonego tytułu.
-- Tłumaczenie maszynowe zaczyna się od tego banera, zaraz pod tytułem strony, i zachowuje go,
+- Tłumaczenie maszynowe zaczyna się od tego banera, zaraz pod tytułem strony, i zostawia go,
   dopóki rodzimy użytkownik języka nie sprawdzi strony. Ostatnie zdanie prowadzi do sekcji
   [Wyślij swoją pracę](#send-your-work) w twoim języku (w języku bez przetłumaczonej strony
   `contributing/translations.md` link prowadzi do strony angielskiej, jak niżej):
@@ -112,7 +112,7 @@ python -I tools/check_doc_links.py
 uvx --from mkdocs-material==9.8.1 --with mkdocs-static-i18n==1.3.1 mkdocs build --strict
 ```
 
-Oczekiwane: `check_translations.py` kończy się na `... 0 with problems`, `check_doc_links.py`
+Oczekiwany wynik: `check_translations.py` kończy się na `... 0 with problems`, `check_doc_links.py`
 wypisuje `0 dead links ...`, a MkDocs wypisuje `Documentation built` bez ostrzeżeń. Linia `FAIL`
 podaje stronę i to, czym różni się od angielskiej.
 
@@ -121,7 +121,7 @@ podaje stronę i to, czym różni się od angielskiej.
 [Słowniczek](glossary.md) wymienia terminy panelu z ich zalecanymi tłumaczeniami. Jeśli znajdziesz
 lepsze słowo, zmień słowniczek i pliki słowników w tym samym pull requeście.
 
-W każdym języku trzymaj osobno trzy nazwy:
+W każdym języku wyraźnie rozróżniaj trzy nazwy:
 
 - **urządzenie** (the device): płytka ESP32-S3 tego projektu;
 - **skrzynka** (the box, skrzynka CAN): kupowana osobno skrzynka pośrednicząca, sprzedawana z
@@ -141,4 +141,4 @@ Sprawdzenie istniejącego tłumaczenia maszynowego przez rodzimego użytkownika 
 przydatne jak nowe tłumaczenie. Gdy sprawdzisz całą stronę, usuń jej baner w tym samym pull
 requeście. Pozostałe sprawdzenia do uruchomienia opisuje `CONTRIBUTING.md`.
 
-Dalej: zobacz [Słowniczek dla tłumaczy](glossary.md) ze słowami, których należy używać.
+Dalej: słowa, których należy używać, znajdziesz na stronie [Słowniczek dla tłumaczy](glossary.md).

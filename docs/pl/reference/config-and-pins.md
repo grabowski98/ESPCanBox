@@ -7,19 +7,19 @@
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
 Wszystko, co decyduje o tym, co urządzenie może robić, wybierasz **przy kompilacji** programu, a nie
-w czasie pracy. Ta strona wymienia środowiska kompilacji, flagi kompilacji, stałe w
-`firmware/src/config.h` i piny płytek z `firmware/boards/`.
+w czasie pracy. Na tej stronie znajdziesz środowiska kompilacji, flagi kompilacji, stałe
+w `firmware/src/config.h` i piny płytek z `firmware/boards/`.
 
-Jeśli tylko używasz urządzenia, potrzebujesz dwóch części: tabeli
-[środowisk kompilacji](#build-environments) (które wgrać) i kolorów [diody stanu](#status-led).
+Jeśli tylko używasz urządzenia, wystarczą ci dwie części: tabela
+[środowisk kompilacji](#build-environments) (które wgrać) i kolory [diody stanu](#status-led).
 Reszta jest dla osób, które budują własną płytkę albo dodają środowisko.
 
 Zasada: wszystko, co może coś wysłać (UART do radia, wyjścia 12 V, CAN), ma jawny tryb i jest
-**domyślnie wyłączone**. Włączasz to, wybierając inne środowisko, nigdy przez edycję `config.h`.
+**domyślnie wyłączone**. Włączasz to, wybierając inne środowisko, nigdy edytując `config.h`.
 
 ## Środowiska kompilacji {#build-environments}
 
-Zdefiniowane w `firmware/platformio.ini`. Samo `uvx platformio run -d firmware -t upload` bez `-e`
+Środowiska są zdefiniowane w `firmware/platformio.ini`. Samo `uvx platformio run -d firmware -t upload` bez `-e`
 wgrywa `listen`, najbezpieczniejsze środowisko.
 
 | Środowisko | Tryb | Sieć (panel, aktualizacja przez Wi-Fi) | Profil auta / radio | Nadawanie na CAN |
@@ -47,19 +47,20 @@ wgrywa `listen`, najbezpieczniejsze środowisko.
 > [!CAUTION]
 > **decoder_tx_wifi może nadawać na magistralę auta**
 >
-> To jedyne środowisko, które kompiluje `firmware/src/can_tx/`. Po `cantx on` i restarcie może
+> To jedyne środowisko (razem z `decoder_tx_wifi_v2`, tym samym programem dla płytki v2), które
+> kompiluje `firmware/src/can_tx/`. Po `cantx on` i restarcie może
 > wysłać ramkę `15B` (sprawdzaną tylko po ID i długości). Zanim je zbudujesz, przeczytaj
 > [Nadawanie na magistralę CAN](../safety/transmit.md).
 
 We wszystkich środowiskach poza `decoder_tx_wifi` kontroler CAN pracuje w trybie tylko nasłuchu:
 nie wysyła ramek, potwierdzeń ani ramek błędu. Skrypt `firmware/tools/check_no_can_tx.sh`
-sprawdza po kompilacji, że te programy nie zawierają `twai_transmit`.
+sprawdza po kompilacji, czy te programy nie zawierają `twai_transmit`.
 
 Starsze nazwy środowisk są zapisane w komentarzach przy każdej sekcji `platformio.ini`.
 
 ## Flagi kompilacji {#build-flags}
 
-Te flagi ustawiają środowiska. Potrzebujesz ich tylko wtedy, gdy dodajesz własne środowisko,
+Środowiska same ustawiają te flagi. Potrzebujesz ich tylko wtedy, gdy dodajesz własne środowisko,
 najlepiej w `firmware/platformio_override.ini` (skopiuj `platformio_override.sample.ini`; plik nie
 jest śledzony w repozytorium).
 
@@ -79,21 +80,22 @@ jest śledzony w repozytorium).
 
 `-DCAN_TX_1A9_RELEASE=` (domyślnie `0`, nie ustawia go żadne środowisko): `1`, tylko razem
 z `CAN_TX_EXPERIMENTAL=1`, wysyła jedną ramkę puszczenia `1A9 20 7F FF 00 FF 00 50 00` ok. 200 ms po
-potwierdzonym naciśnięciu `1A9` (w praktyce, gdy skończy się 500 ms przerwy bramy). To okresowa `1A9`,
-którą skrzynka z rynku wtórnego wysyłała co ok. 204 ms przy włączonym zapłonie; naciśnięcie skrzynki
-zastępowało jedną ramkę okresową, a po nim szła następna ramka okresowa (osobnego puszczenia skrzynka
-nie wysyłała). Że naciśnięcie bez takiej następnej ramki powoduje późniejsze przełączenie, to
-hipoteza, niezmierzona.
+potwierdzonym naciśnięciu `1A9` (w praktyce, gdy kończy się przerwa bramy trwająca 500 ms). To okresowa ramka `1A9`,
+którą skrzynka z rynku wtórnego wysyłała co ok. 204 ms przy włączonym zapłonie; naciśnięcie wysłane
+przez skrzynkę zastępowało jedną ramkę okresową, a po nim szła następna ramka okresowa (osobnego
+puszczenia skrzynka nie wysyłała). To, czy naciśnięcie bez takiej następnej ramki powoduje
+późniejsze przełączenie, to hipoteza; nie zmierzono tego.
 
-Resztę robi `build_src_filter`: bez sieci katalog `src/net/` w ogóle nie jest kompilowany; poza
-`decoder_tx_wifi` w ogóle nie jest kompilowany katalog `src/can_tx/`.
+Resztę robi `build_src_filter`: bez sieci katalog `src/net/` w ogóle nie jest kompilowany, a poza
+`decoder_tx_wifi` to samo dotyczy katalogu `src/can_tx/`.
 
 > [!WARNING]
 > **CAN_TX_EXPERIMENTAL=1 służy do pomiarów**
 >
-> Ustawiaj go tylko we własnym `platformio_override.ini`, świadomie. Ramka `1A9` wysłana raz przez
-> urządzenie została w aucie wzorcowym przyjęta dla części przycisków, a dla innych nie (zmierzone
-> (measured): konsola urządzenia w aucie). Ramki klimatyzacji nie ma w żadnej wersji: pojedyncze
+> Ustawiaj tę flagę tylko świadomie, we własnym `platformio_override.ini`. W aucie wzorcowym
+> pojedyncza ramka `1A9` wysłana przez urządzenie została przyjęta dla części przycisków, a dla
+> innych nie (zmierzone (measured): konsola urządzenia w aucie). Ramki klimatyzacji nie ma w żadnej
+> kompilacji: pojedyncze
 > ramki `364` nie zmieniły klimatyzacji. Zobacz [Nadawanie na magistralę CAN](../safety/transmit.md).
 
 ### Co zatrzymuje kompilację {#what-stops-the-build}
@@ -117,7 +119,7 @@ Kontrole w `config.h` i `boards/board_common.h` zatrzymują kompilację z czytel
 
 Profil auta to jedna struktura `const` (`firmware/lib/core/car_profile.h`): prędkość magistrali,
 tabela przycisków, pokrętła, lista dozwolonych ramek do nadawania, ID maskowane w udostępnianych
-nagraniach oraz funkcje dekodujące czujniki parkowania, zapłon i bieg wsteczny oraz światła.
+nagraniach, a także funkcje dekodujące czujniki parkowania, zapłon i bieg wsteczny oraz światła.
 Profil mówi też, czy program może sterować wyjściami 12 V.
 
 | Profil | Biblioteka | Prędkość CAN | Wyjścia 12 V | Lista dozwolonych ramek |
@@ -137,22 +139,22 @@ Jak napisać własny profil: [Pisanie profilu auta](../make-it-yours/write-a-pro
 
 ## Stałe w config.h {#constants-in-configh}
 
-To wartości, które warto znać. Zmieniaj je tylko z konkretnego powodu i zostaw komentarz, który
-wyjaśnia wartość.
+To wartości, które warto znać. Zmieniaj je tylko wtedy, gdy masz powód, i nie usuwaj komentarza,
+który wyjaśnia wartość.
 
 | Stała | Wartość | Znaczenie |
 |---|---|---|
 | `AUDIO_SAMPLE_RATE` | 22050 Hz | wyjście dźwięku (MAX98357A przez I2S) |
 | `AUDIO_VOLUME_DEFAULT` | 40 % | głośność, gdy nic nie jest zapisane |
 | `AUDIO_VOLUME_MAX` | 80 % | górna granica, chroni głośnik 8 Ω / 0,5 W |
-| `AUDIO_VOLUME_MIN_SAVED` | 15 % | najniższa zapisywana głośność; niższa zapisana wartość jest przy starcie podnoszona do tej |
-| `SLEEP_ENABLED`, `SLEEP_AFTER_MS` | 1, 30000 ms | głęboki sen po 30 s ciszy na magistrali (i bez komputera na USB); nigdy bez 12 V na płytce z dzielnikiem zasilania (samo zasilanie z USB: biurko, tablet jako host USB) |
+| `AUDIO_VOLUME_MIN_SAVED` | 15 % | najniższa głośność, jaką urządzenie zapisuje; niższą zapisaną wartość podnosi do niej przy starcie |
+| `SLEEP_ENABLED`, `SLEEP_AFTER_MS` | 1, 30000 ms | głęboki sen po 30 s ciszy na magistrali (i bez komputera na USB); nigdy bez 12 V na płytce z dzielnikiem zasilania (samo zasilanie z USB: stół, tablet jako host USB) |
 | `CAN_TX_HW_WINDOW_US` | 25000 µs | sprzętowy licznik czasu, który zamyka nadajnik CAN nawet wtedy, gdy pętla główna się zawiesi (brama zamyka go po 20 ms) |
 | `NET_AP_IP` | 10.50.8.1 | adres urządzenia w jego własnej sieci (/24) |
 | `NET_AP_CHANNEL` | 1 | kanał Wi-Fi sieci urządzenia (przy sieci domowej przechodzi na kanał routera) |
 | `NET_AP_MAX_STATIONS` | 4 | liczba telefonów lub komputerów naraz w sieci urządzenia |
 | `NET_TX_POWER_QDBM` | 44 (11 dBm) | moc nadawania Wi-Fi, w jednostkach 0,25 dBm |
-| `NET_MIN_RAIL_V` | 11,0 V (proto_v1, za diodą wejściową) / 11,8 V (v2, na wejściu) | urządzenie czuwa dla klienta panelu tylko powyżej tego napięcia; zależy od `BOARD_VBAT_AFTER_DIODE` (`boards/board_common.h`) |
+| `NET_MIN_RAIL_V` | 11,0 V (proto_v1, za diodą wejściową) / 11,8 V (v2, na wejściu) | urządzenie czuwa dla klienta panelu tylko powyżej tego napięcia; wartość wynika z `BOARD_VBAT_AFTER_DIODE` (`boards/board_common.h`) |
 | `NET_VBAT_VALID_MIN_V` | 6,0 V | poniżej tej wartości urządzenie uznaje, że nie ma 12 V (tylko zasilanie z USB) |
 | `NET_AP_SSID_PREFIX`, `NET_HOSTNAME` | z `project.json` | nazwa sieci urządzenia i nazwa `.local` |
 
@@ -160,7 +162,7 @@ Skąd wzięła się granica głośnika (zmierzone: miernik AC na zaciskach gło�
 ton ciągły przy 50 % dał 0,753 V na głośniku, więc pełna skala to około 3,0 V (1,2 W). Przy 80 %
 ton ciągły daje około 1,2 V (0,18 W), a szczyt piknięcia około 2,2 V przez kilka ms.
 
-Urządzenie zasypia, gdy auto ucichnie. W aucie wzorcowym magistrala nadaje jeszcze przez około
+Urządzenie zasypia, gdy auto ucichnie. W aucie wzorcowym na magistrali jest jeszcze ruch przez około
 100 s po wyjęciu kluczyka (zmierzone: nagranie CAN na postoju), potem milknie.
 
 ## Ustawienia zapisane w urządzeniu {#settings-stored-on-the-device}
@@ -179,7 +181,7 @@ Kilka ustawień jest zapisanych w pamięci flash urządzenia (NVS, przestrzeń n
 | `cantx` | uzbrojenie nadawania na CAN: napis kompilacji programu, w którym wpisano `cantx on` | `cantx on`, `cantx off`; każdy inny program kasuje go przy starcie |
 | `vsetmask` | maska pozycji ustawień pojazdu | `vset on NN`, `vset off NN` |
 
-Zapis do flash zatrzymuje odbiór CAN na kilka milisekund. Dlatego urządzenie opóźnia albo odrzuca
+Zapis do pamięci flash zatrzymuje odbiór CAN na kilka milisekund. Dlatego urządzenie opóźnia albo odrzuca
 te zapisy, gdy włączony jest bieg wsteczny albo działają czujniki parkowania.
 
 > [!WARNING]
@@ -190,29 +192,29 @@ te zapisy, gdy włączony jest bieg wsteczny albo działają czujniki parkowania
 
 ## Płytki {#boards}
 
-Piny są wyłącznie w nagłówku płytki w `firmware/boards/`. `config.h` bierze z niego wartości.
+Piny są zdefiniowane wyłącznie w nagłówku płytki w `firmware/boards/`. `config.h` bierze z niego wartości.
 
 | Plik | Zastosowanie |
 |---|---|
 | `board_proto_v1.h` | domowy prototyp v1 (`hardware/prototype-v1/`) z modułem Waveshare ESP32-S3-DEV-KIT-N16R8 |
-| `board_v2.h` | płytka v2 (`hardware/board-v2/`), ten sam moduł w dwóch gniazdach; każdy GPIO używany przez program jak w v1, dzielnik 12 V mierzy na wejściu (`BOARD_VBAT_AFTER_DIODE 0`). Środowiska `listen_wifi_v2`, `decoder_wifi_v2`, `decoder_tx_wifi_v2`. Sprawdzone z netlistą zamówionej płytki, jeszcze nie na prawdziwej płytce |
+| `board_v2.h` | płytka v2 (`hardware/board-v2/`), ten sam moduł w dwóch gniazdach; wszystkie GPIO używane przez program są takie same jak w v1, dzielnik 12 V mierzy na wejściu (`BOARD_VBAT_AFTER_DIODE 0`). Środowiska `listen_wifi_v2`, `decoder_wifi_v2`, `decoder_tx_wifi_v2`. Sprawdzone z netlistą zamówionej płytki, ale jeszcze nie na fizycznej płytce |
 | `board_template.h` | punkt wyjścia dla własnej płytki; zatrzymuje kompilację, dopóki go nie wypełnisz |
 | `board_common.h` | kontrole wspólne dla każdej płytki |
-| `board_proto_v1.snapshot.txt` | rozwiązane wartości pinów i płytki v1; `python -I tools/check_board_macros.py` (w `firmware/`) porównuje z nim bieżącą kompilację, więc zmiana nagłówka nie przesunie pinu niezauważenie |
+| `board_proto_v1.snapshot.txt` | wyliczone wartości pinów i płytki v1; `python -I tools/check_board_macros.py` (w `firmware/`) porównuje z nim bieżącą kompilację, więc zmiana nagłówka nie przesunie niepostrzeżenie żadnego pinu |
 
 ### Piny prototypu v1 {#pins-of-prototype-v1}
 
 | Funkcja | Makro | GPIO | Uwagi |
 |---|---|---|---|
 | CAN RX (z transceivera) | `BOARD_PIN_CAN_RX` | 4 | moduł Adafruit CAN Pal, TJA1051T/3 |
-| CAN TX (do transceivera) | `BOARD_PIN_CAN_TX` | 5 | przez zworkę JP1. Otwarta JP1 = nadawanie niemożliwe: do codziennej pracy zostaw ją otwartą, zewrzyj tylko do celowego nadawania. W prototypie autora JP1 jest zwarta |
+| CAN TX (do transceivera) | `BOARD_PIN_CAN_TX` | 5 | przez zworkę JP1. Otwarta JP1 = nadawanie niemożliwe: do codziennej pracy zostaw ją otwartą, zewrzyj ją tylko wtedy, gdy celowo chcesz nadawać. W prototypie autora JP1 jest zwarta |
 | CAN SLNT (silent) | `BOARD_PIN_CAN_SILENT` | 6 | stan wysoki = nadajnik wyłączony. R3 10 kΩ do 3,3 V na płytce |
 | I2S BCLK | `BOARD_PIN_I2S_BCLK` | 15 | moduł MAX98357A |
 | I2S LRC | `BOARD_PIN_I2S_LRC` | 16 | |
 | I2S DIN | `BOARD_PIN_I2S_DIN` | 17 | |
 | SD wzmacniacza | `BOARD_PIN_AMP_SD` | 18 | stan niski = wzmacniacz wyłączony; rezystor 10 kΩ do masy, cisza przed startem programu |
 | wyjście 12 V ACC | `BOARD_PIN_OUT_ACC` | 12 | klucz na P-MOSFET, stan wysoki = włączone; złącze skrzynki „dolny 3” |
-| wyjście 12 V podświetlenie | `BOARD_PIN_OUT_ILL` | 13 | „górny 3”; idzie za bitem świateł ramki `036` |
+| wyjście 12 V podświetlenie | `BOARD_PIN_OUT_ILL` | 13 | „górny 3”; podąża za bitem świateł z ramki `036` |
 | wyjście 12 V bieg wsteczny | `BOARD_PIN_OUT_REV` | 14 | „dolny 4” |
 | wyjście 12 V zapasowe | `BOARD_PIN_OUT_4` | 21 | „górny 4”, przewód „BRAKE” |
 | UART do radia, TX | `BOARD_PIN_RADIO_TX` | 10 | pole J4 „radio RX”; nieużywany w trybie obok |
@@ -225,9 +227,9 @@ Piny są wyłącznie w nagłówku płytki w `firmware/boards/`. `config.h` bierz
 
 „Dolny 3”, „górny 7” i tak dalej to pozycje złącza 2×8 wiązki skrzynki CAN z rynku wtórnego. Kierunki
 UART (zmierzone: rejestrator na obu liniach danych): skrzynka nadaje na „dolny 8”, radio nadaje na
-„górny 7”. Zworki JP_UART łączą `BOARD_PIN_RADIO_TX` z „dolny 8”, a `BOARD_PIN_RADIO_RX` z
+„górny 7”. Zworki JP_UART łączą `BOARD_PIN_RADIO_TX` z pozycją „dolny 8”, a `BOARD_PIN_RADIO_RX` z pozycją
 „górny 7”. Prototyp ma na tych liniach rezystory szeregowe 1 kΩ i 4,7 kΩ (zmierzone miernikiem);
-który jest na której linii, jeszcze nie sprawdzono.
+nie sprawdzono jeszcze, który rezystor jest na której linii.
 
 > [!NOTE]
 > **Pin SLNT ma wewnętrzne ściąganie do masy**
@@ -236,12 +238,12 @@ który jest na której linii, jeszcze nie sprawdzono.
 > „nadajnik aktywny” (niezweryfikowane (unverified): karta katalogowa NXP TJA1051, Rev. 9,
 > sekcja 7.2.2). Na płytce stan wysoki utrzymują tylko R3 i przewód SLNT. Sprawdź ten przewód
 > miernikiem. Karta katalogowa nie podaje czasu, którego układ potrzebuje na wyjście z trybu
-> silent: jeszcze niezmierzone.
+> silent: tego jeszcze nie zmierzono.
 
-GPIO 3 jest pinem startowym ESP32-S3. Według karty katalogowej ESP32-S3 jest on próbkowany przy
+GPIO 3 jest pinem startowym ESP32-S3. Według karty katalogowej ESP32-S3 ten pin jest próbkowany przy
 resecie tylko wtedy, gdy przepalony jest eFuse `STRAP_JTAG_SEL`, więc przy domyślnych eFuse przycisk
-nie wpływa na start (niezweryfikowane w tym egzemplarzu: zanim na tym polegniesz, odczytaj eFuse
-poleceniem `espefuse.py summary`).
+nie wpływa na start (niezweryfikowane w tym egzemplarzu: zanim zaczniesz na tym polegać, odczytaj
+eFuse poleceniem `espefuse.py summary`).
 
 Napięcie na GPIO 7 pokazuje zasilanie **za** diodą wejściową D1, około 0,8 V (0,7-0,9 V) poniżej napięcia
 akumulatora (niezmierzone dokładnie). Przy samym zasilaniu z USB pokazuje szum od 0 do około 1,5 V;
@@ -259,8 +261,8 @@ poniżej 6 V konsola i panel podają „no 12 V”.
 
 „Aplikacja połączona” = linia z USB (aplikacja ESPCanBox wysyła `car watch` co 2 s; liczą się też linie
 `api` i polecenia konsoli) albo zapytanie panelu z hasłem przez Wi-Fi w ostatnich 5 s. Pierwszeństwo:
-czerwony, żółty, potem reszta (`statusLedState` w `lib/core/loop_policy.h`). Przed 2.0.1 zielony oznaczał
-same ramki.
+czerwony, żółty, potem reszta (`statusLedState` w `lib/core/loop_policy.h`). Przed wersją 2.0.1 zielony oznaczał
+samo przychodzenie ramek.
 | czerwony | sterownik nie wystartował (wyjścia zostają wyłączone) albo kontroler CAN nie jest w stanie pracy (przy każdej zmianie pojawia się linia `[can] controller: ...`) |
 
 ### Zasady pinów dla każdej płytki {#pin-rules-for-any-board}
@@ -280,13 +282,13 @@ Dla modułu ESP32-S3 N16R8, sprawdzane przy kompilacji przez `board_common.h`:
 2. Usuń linię `#error`.
 3. Dla transceivera CAN wybierz pin silent / standby, na którym **stan wysoki oznacza „nadajnik
    wyłączony”**. Jeśli pin ma wewnętrzne ściąganie do masy, dodaj zewnętrzny rezystor podciągający.
-4. Kompiluj bez edycji `src/`: w `platformio_override.ini` użyj `-DBOARD=CUSTOM` i
+4. Kompiluj bez zmieniania `src/`: w `platformio_override.ini` użyj `-DBOARD=CUSTOM` i
    `'-DBOARD_CUSTOM_HEADER="board_<name>.h"'` (zobacz `platformio_override.sample.ini`, środowisko
    `listen_mine`).
 5. Zacznij od środowiska tylko do nasłuchu i sprawdź je na stole:
    [Test na stole](../quick-start/bench-test.md).
 
-Plik przykładowy ma też `board_template_check`, środowisko, którego kompilacja musi się nie udać:
+Plik przykładowy ma też `board_template_check`, środowisko, którego kompilacja musi zakończyć się błędem:
 pokazuje, że niewypełniony szablon zatrzymuje kompilację.
 
 ## Platforma {#platform}
@@ -297,5 +299,5 @@ między wersjami platformy: zanim przejdziesz na inną wersję, sprawdź, czy fu
 w niej istnieją. Numer wersji programu jest w `firmware/src/version.h`, a nie w `platformio.ini`,
 bo każda zmiana `platformio.ini` przebudowuje wszystko od zera.
 
-Dalej: sprawdź nową płytkę, zobacz [Test na stole](../quick-start/bench-test.md), potem wgraj
+Dalej: sprawdź nową płytkę ([Test na stole](../quick-start/bench-test.md)), a potem wgraj
 potrzebne środowisko: [Wgraj program](../quick-start/flash.md).

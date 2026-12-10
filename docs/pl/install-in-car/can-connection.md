@@ -14,15 +14,15 @@ przewodów i wspólnej masy.
 
 1. **Równolegle.** Urządzenie dołącza do istniejącej pary. Nigdy nie przecinaj przewodów CAN
    i nigdy nie wstawiaj urządzenia „szeregowo” między auto a inny moduł.
-2. **Bez terminatora.** Magistrala CAN ma już swoje rezystory terminujące (120 omów), w modułach
-   auta. Urządzenie nie może dokładać własnego. Na module CAN Pal prototypu v1 przełącznik
-   terminatora jest na OFF.
-3. **Najpierw tylko nasłuch.** Pierwsza instalacja zawsze z wersją tylko do nasłuchu, a na
-   prototypie v1 z otwartą JP1. Zobacz [Nadawanie na magistralę CAN](../safety/transmit.md).
+2. **Bez terminatora.** Magistrala CAN ma już rezystory terminujące (120 omów) w modułach
+   auta. Urządzenie nie może dokładać własnego. W module CAN Pal prototypu v1 przełącznik
+   terminatora jest w pozycji OFF.
+3. **Najpierw tylko nasłuch.** Pierwszy montaż rób zawsze z programem tylko do nasłuchu, a w
+   prototypie v1 z otwartą zworką JP1. Zobacz [Nadawanie na magistralę CAN](../safety/transmit.md).
 4. **Zmierz, zanim podłączysz.** Znajdź parę próbnikiem ciągłości i sprawdź ją woltomierzem.
    Nigdy nie ufaj samemu kolorowi przewodu ani rysunkowi sprzedawcy.
 
-Pełna lista sprawdzeń przed autem jest na stronie [Lista kontrolna montażu](checklist.md).
+Pełna lista sprawdzeń przed montażem w aucie jest na stronie [Lista kontrolna montażu](checklist.md).
 
 > [!CAUTION]
 > **Nie zamieniaj CANH z CANL i nigdy nie podłączaj ich do +12 V**
@@ -41,12 +41,12 @@ wtyczki skrzynki CAN**. Samo radio nie ma przewodów CAN.
 3. Zapisz oba końce każdego przewodu i widok, którego użyłeś (strona przewodów czy strona styków,
    gdzie jest zatrzask).
 
-Jak rozpisać całą wiązkę: [Szukanie i sprawdzanie przewodów](../hardware/wiring.md).
+Jak prześledzić całą wiązkę: [Szukanie i sprawdzanie przewodów](../hardware/wiring.md).
 
 ## Krok 2: zmierz napięcia {#step-2-measure-the-voltages}
 
 1. Wepnij wiązkę z powrotem. Zapłon włączony.
-2. Miernik na napięciu stałym, minus na masie.
+2. Ustaw miernik na napięcie stałe, sondę minus przyłóż do masy.
 3. Dotknij sondą plus po kolei każdego przewodu CAN. Przy wpiętej wiązce dotknij przewodu od tyłu
    złącza cienką sondą albo użyj rozgałęźnika (T-adaptera). Nie przekłuwaj przewodów CAN.
 4. Porównaj z tabelą.
@@ -72,14 +72,14 @@ Jak ustalić prędkość transmisji urządzeniem w trybie tylko do nasłuchu:
 
 | Fakt | Status |
 |---|---|
-| pin 10 Quadlocka = CANH, pin 13 = CANL | zmierzone (measured): ciągłość od transceivera skrzynki CAN do pinu 10, potem potwierdzone odbiorem bez błędów przy tym przypisaniu (17 169 ramek, bez błędów, bez zgubionych) |
+| pin 10 Quadlocka = CANH, pin 13 = CANL | zmierzone: ciągłość od transceivera skrzynki CAN do pinu 10, potem potwierdzone odbiorem bez błędów przy tym przypisaniu (17 169 ramek, bez błędów, bez zgubionych) |
 | napięcie stałe względem masy, zapłon włączony, średnia: pin 10 = 0,65 V, pin 13 = 4,5 V; tak samo z podłączonym urządzeniem i bez niego | zmierzone: miernik |
 | te poziomy wyglądają na **CAN low-speed fault-tolerant**, nie high-speed | wniosek z napięć, niepotwierdzony: potrzebny oscyloskop (poziomy spoczynkowy i dominujący) |
 | prędkość 125 kbit/s | zmierzone: ramki odebrane bez błędów przy tej prędkości |
 | transceiver high-speed 3,3 V (SN65HVD230, TJA1051) odbiera tę magistralę | zmierzone: wszystkie nagrania w `firmware/test_data/captures/` powstały w ten sposób |
-| opór CANH-CANL dwóch skrzynek CAN z zestawów radia, bez zasilania: 48 kOhm i 59 kOhm | zmierzone: omomierz; skrzynki nie mają terminatora |
+| rezystancja CANH-CANL dwóch skrzynek CAN z zestawów radia, bez zasilania: 48 kOhm i 59 kOhm | zmierzone: omomierz; skrzynki nie mają terminatora |
 
-Opór z ostatniego wiersza to powód zasady 2: skrzynki CAN, które działały w tym aucie, nie miały
+Rezystancja z ostatniego wiersza jest powodem zasady 2: skrzynki CAN, które działały w tym aucie, nie miały
 terminatora, więc urządzenie też nie może go mieć.
 
 > [!WARNING]
@@ -95,31 +95,31 @@ terminatora, więc urządzenie też nie może go mieć.
 
 Bez zasilania:
 
-1. Opór między zaciskami CANH i CANL urządzenia: kilkadziesiąt kiloomów. Około 120 omów oznacza,
+1. Rezystancja między zaciskami CANH i CANL urządzenia: kilkadziesiąt kiloomów. Około 120 omów oznacza,
    że terminator jest włączony: wyłącz go.
 2. Brak ciągłości z CANH lub CANL do masy albo do +12 V.
 
-Na prototypie v1 zacisk śrubowy J5 ma od góry: CANH, CANL, GND, +12V.
+W prototypie v1 zacisk śrubowy J5 ma, licząc od góry: CANH, CANL, GND, +12V.
 
 ## Krok 4: podłącz {#step-4-connect}
 
 1. Zapłon wyłączony, kluczyk wyjęty.
 2. Najpierw podłącz masę, potem +12 V, potem CANH i CANL do tych samych przewodów, które idą do
    skrzynki CAN (albo do jej pustej wtyczki w trybie dekoder). Krótka para przewodów do zapasowej
-   wtyczki albo rozgałęźnik (T-adapter) zostawia wiązkę auta nienaruszoną.
-3. Podłącz komputer przez USB i otwórz konsolę (jak: ramka na początku strony
+   wtyczki albo rozgałęźnik (T-adapter) nie narusza wiązki auta.
+3. Podłącz komputer przez USB i otwórz konsolę (jak to zrobić, opisuje ramka na początku strony
    [Lista kontrolna montażu](checklist.md)).
 4. Zapłon włączony. Wpisz `stat`. Oczekiwany wynik: `rx=` rośnie przy każdym wpisaniu, `lost=0`,
    `errors=0` i `bus=active`. Dioda na module ESP32 świeci na zielono, gdy przychodzą ramki. Kilka
-   błędów w chwili budzenia się magistrali może być normalne; licznik, który ciągle rośnie, nie
-   jest.
+   błędów w chwili budzenia się magistrali może być normalne; licznik, który ciągle rośnie, już
+   nie.
 
 Jeśli `errors=` ciągle rośnie albo nic nie przychodzi:
 
 1. Wyłącz zapłon.
 2. Sprawdź, czy CANH i CANL nie są zamienione.
 3. Sprawdź przewód masy.
-4. Nadal błędy: prędkość w profilu auta może być zła. Ustal ją jak na stronie
+4. Nadal są błędy: prędkość w profilu auta może być zła. Ustal ją jak na stronie
    [Znajdź swoją magistralę CAN](../make-it-yours/find-your-bus.md).
 
 Więcej na stronie [Rozwiązywanie problemów](../troubleshooting/index.md).

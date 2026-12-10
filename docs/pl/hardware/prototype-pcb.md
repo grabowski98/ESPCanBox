@@ -6,9 +6,9 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-Prototyp v1 to dwustronna płytka do wykonania w domu metodą termotransferu. Zbudowano jedną
-płytkę i pracuje ona w aucie wzorcowym. Ta strona opisuje, jak ją wykonać, jak włączyć ją pierwszy
-raz i co jest inne na płytce, która istnieje.
+Prototyp v1 to dwustronna płytka do wykonania w domu metodą termotransferu. Powstała jedna
+płytka i pracuje w aucie wzorcowym. Ta strona opisuje, jak ją wykonać, jak włączyć ją pierwszy raz
+i czym różni się od projektu płytka, która już istnieje.
 
 Wszystkie pliki są w `hardware/prototype-v1/`. Przeczytaj tam też `hardware/prototype-v1/STATUS.md`.
 
@@ -28,8 +28,8 @@ Wszystkie pliki są w `hardware/prototype-v1/`. Przeczytaj tam też `hardware/pr
 
 Opisy na obrazkach są po polsku. `hardware/prototype-v1/README.md` je tłumaczy.
 
-Nie ma plików Gerber ani plików wierceń, nie ma też modelu STEP. Płytka nigdy nie była robiona
-w fabryce PCB.
+Nie ma plików Gerber ani plików wierceń, nie ma też modelu STEP. Płytki nigdy nie wykonała
+fabryka PCB.
 
 ## Płytka w liczbach {#the-board-in-numbers}
 
@@ -38,18 +38,18 @@ w fabryce PCB.
 - 7 przelotek z drutu: 5 łączy masę od spodu z masą od góry, 2 to końce jednej zworki 5 V od
   góry.
 - Sprawdzenie reguł projektowych KiCada (DRC): 0 błędów miedzi, 0 niepołączonych elementów.
-  Zostają tylko ostrzeżenia o nachodzeniu opisu i obrysów elementów.
+  Zostają tylko ostrzeżenia o nachodzeniu na siebie nadruku i obrysów elementów.
 
 ## Wykonanie płytki {#making-the-board}
 
 1. Wydrukuj arkusze 1 i 2 w skali 100 %. Wyłącz „dopasuj do strony”. Ramka na arkuszu pozwala
    sprawdzić skalę linijką.
-2. Sprawdź odbicie: spód **nie** jest odbity, góra **jest** odbita, bo toner zawsze leży na
+2. Sprawdź odbicie: spód **nie** jest odbity, góra **jest** odbita, bo toner zawsze przylega do
    miedzi. Napisy „SPOD v1” (spód) i „GORA v1” (góra) mają być odbite na papierze i czytelne na
    miedzi.
 3. Najpierw wywierć trzy otwory M3 (u góry z lewej przy J5, prawy górny róg, prawy dolny róg)
-   i na nich wyrównaj obie strony. Masa od góry trzyma 1 mm od każdego otworu, więc przesunięcie do
-   około 1 mm nie zwiera pinu gniazda.
+   i na nich wyrównaj obie strony. Masa od góry ma 1 mm odstępu od każdego otworu, więc przesunięcie
+   do około 1 mm nie zwiera pinu gniazda.
 4. Przenieś toner (żelazkiem albo laminatorem) i wytraw płytkę tak, jak zwykle to robisz; ta
    strona nie opisuje metody.
 5. Po wytrawieniu obejrzyj płytkę pod lupą.
@@ -69,7 +69,7 @@ w fabryce PCB.
 Bez wiertła 0,8 mm użyj 1,0 mm (zostaje pierścień miedzi około 0,65 mm).
 
 > [!WARNING]
-> **Nie wierć gniazd większym wiertłem niż 1,0 mm**
+> **Nie wierć otworów gniazd wiertłem większym niż 1,0 mm**
 >
 > Wzdłuż rzędu gniazda pierścień miedzi ma tylko 0,52 mm. Większe wiertło go usunie.
 
@@ -77,7 +77,7 @@ Bez wiertła 0,8 mm użyj 1,0 mm (zostaje pierścień miedzi około 0,65 mm).
 
 1. Lutuj w tej kolejności:
     1. Elementy SMD od spodu.
-    2. 7 przelotek z drutu: drut przez otwór, lut z obu stron. Dwie z nich są 1,6 mm od listwy
+    2. 7 przelotek z drutu: drut przez otwór, przylutowany z obu stron. Dwie z nich są 1,6 mm od listwy
        ESP32: zrób je teraz, przed gniazdami.
     3. Moduł TRACO.
     4. Zaciski i diody Zenera.
@@ -87,7 +87,7 @@ Bez wiertła 0,8 mm użyj 1,0 mm (zostaje pierścień miedzi około 0,65 mm).
 2. Pola elementów przewlekanych lutuj **tylko od spodu**. Pierścienie wokół otworów od góry to
    martwa miedź.
 3. Nie pomijaj 5 przelotek masy z drutu. To jedyne połączenie masy od góry z masą od spodu. Bez
-   nich części masy od spodu wiszą w powietrzu (np. masa przetwornicy, modułu CAN i tranzystorów
+   nich części masy od spodu wiszą w powietrzu (na przykład masa przetwornicy, modułu CAN i tranzystorów
    wyjściowych).
 4. Piny masy gniazd modułów łączą się z wylewką pełną miedzią (bez odciążenia termicznego):
    przytrzymaj grot trochę dłużej. Pola gniazd są 0,5 mm od siebie: sprawdź, czy sąsiednie piny
@@ -100,15 +100,15 @@ Bez wiertła 0,8 mm użyj 1,0 mm (zostaje pierścień miedzi około 0,65 mm).
 > [!WARNING]
 > **Użyj zasilacza z ograniczeniem prądu**
 >
-> Zasil gołą płytkę z zasilacza laboratoryjnego z ograniczeniem do około 100 mA. Jeśli dojdzie
-> do ograniczenia, od razu wyłącz. Wyłącz zasilacz za każdym razem, zanim włożysz moduł.
+> Zasil gołą płytkę z zasilacza laboratoryjnego z ograniczeniem do około 100 mA. Jeśli zasilacz
+> wejdzie w ograniczenie, od razu go wyłącz. Wyłączaj zasilacz za każdym razem, zanim włożysz moduł.
 
 Jak znaleźć piny: na `images/esp32_socket_test_map_bottom_view.png` (widok od strony lutowania)
 M1 to wewnętrzne gniazdo 1x22, obok gniazda modułu CAN M3, a M2 to zewnętrzne, przy krawędzi
 płytki. Pin 1 obu gniazd jest od strony J5, pin 22 na drugim końcu.
 
-1. Jeszcze bez modułów. Sprawdź miernikiem: brak zwarcia +12V-GND, +5V-GND, +3V3-GND (pola przy
-   J5, C4 i C6).
+1. Jeszcze bez modułów. Sprawdź miernikiem, że nie ma zwarcia +12V-GND, +5V-GND, +3V3-GND (pola
+   przy J5, C4 i C6).
 2. Sprawdź puste gniazda ESP32 próbnikiem ciągłości, bez zasilania, jak na
    `images/esp32_socket_test_map_bottom_view.png`: sąsiednie piny nie piszczą (poza M1 piny 1-2
    i M2 piny 21-22); piny masy piszczą do GND na J5. Piny 7 i 11 M1 mają 100k / 10k do masy, więc
@@ -116,9 +116,9 @@ płytki. Pin 1 obu gniazd jest od strony J5, pin 22 na drugim końcu.
 3. Podłącz 12 V do J5 (zacisk 4 = +12V, zacisk 3 = GND). Minus miernika na GND J5. Spodziewaj się
    4,6-4,8 V na pinie 21 M1 (5 V za diodą D3), 0 V na pinach 1 i 2 M1 (3,3 V przyjdzie później
    z płytki ESP32), około 1,9-2,0 V na pinie 7 M1 (dzielnik napięcia akumulatora) i prądu kilku mA.
-4. Wyłącz zasilacz. Włóż płytkę deweloperską ESP32 (USB po stronie pinu 22). Włącz zasilacz
+4. Wyłącz zasilacz. Włóż płytkę deweloperską ESP32 (USB po stronie pinu 22). Włącz go ponownie,
    z tym samym ograniczeniem 100 mA. Teraz piny 1 i 2 M1 oraz pin VCC gniazda CAN pokazują 3,3 V.
-   Prąd: kilkadziesiąt mA. Jeśli zasilacz dojdzie do ograniczenia, od razu wyłącz.
+   Prąd: kilkadziesiąt mA. Jeśli zasilacz wejdzie w ograniczenie, od razu go wyłącz.
 5. Wyłącz zasilacz. Włóż moduł CAN (przełącznik terminatora na OFF) i wzmacniacz. Potem wgraj
    program ([Wgraj program](../quick-start/flash.md)) i zrób
    [test na stole](../quick-start/bench-test.md).
@@ -133,13 +133,13 @@ Nie ma na płytce prototypu (tylko na [schemacie](schematic.md)): złącza rozsz
 przycisku awaryjnego, czwartego wyjścia, zapasowego stabilizatora 3,3 V, zworek wyboru `JP_S`,
 `JP_UART`, `JP_3V3`.
 
-Na stałe zamiast do wyboru:
+Na stałe, bez możliwości wyboru:
 
 - **SLNT** modułu CAN jest podciągnięte do 3,3 V przez R3 (10k). Nie ma `JP_S`.
 - **3,3 V** dla modułu CAN pochodzi z płytki deweloperskiej ESP32. Nie ma `JP_3V3` ani
   zapasowego stabilizatora.
-- **UART** jest połączony w kierunku zmierzonym w aucie wzorcowym. Nie ma zworek zamiany
-  `JP_UART`: żeby zamienić, zamień dwa przewody na J4.
+- **UART** jest połączony zgodnie z kierunkiem zmierzonym w aucie wzorcowym. Nie ma zworek
+  zamiany `JP_UART`: żeby zamienić linie, zamień miejscami dwa przewody na J4.
 - **Linie CAN** idą prosto z J5 do modułu. Rezystorów 0 omów pod koraliki ferrytowe
   i opcjonalnej ochrony linii D4 ze schematu nie ma na płytce.
 - **Wzmocnienie wzmacniacza**: wejście GAIN zostaje niepodłączone (domyślne ustawienie modułu).
@@ -150,7 +150,7 @@ Na stałe zamiast do wyboru:
 
 Przeczytaj to, zanim zbudujesz albo przerobisz płytkę.
 
-Tak jak jest narysowana, płytka prototypu sprzętowo tylko słucha:
+Płytka prototypu w wersji z rysunku sprzętowo tylko słucha:
 
 - SLNT modułu CAN jest podciągnięte przez R3, więc TJA1051 zostaje w trybie cichym: nadajnik jest
   wyłączony, odbiornik działa normalnie.
@@ -158,7 +158,7 @@ Tak jak jest narysowana, płytka prototypu sprzętowo tylko słucha:
   otwartej JP1 wejście TX modułu wisi i zostaje w stanie recesywnym.
 - GPIO6, którym program steruje SLNT, **nie jest połączone** z modułem.
 
-Sama JP1 nie włącza nadawania: SLNT nadal trzyma stan wysoki przez R3. Nadawanie wymaga zarówno
+Sama JP1 nie włącza nadawania: R3 nadal trzyma SLNT w stanie wysokim. Nadawanie wymaga zarówno
 zwartej JP1, **jak i** przewodu z SLNT (pin 3 M3) do GPIO6 (pin 6 M1).
 
 Płytkę autora przerobiono w ten sposób do prób z nadawaniem: JP1 zwarta, przewód z SLNT do GPIO6,
@@ -177,7 +177,7 @@ GPIO6 zostaje w stanie wysokim, a kontroler CAN jest w trybie tylko do nasłuchu
 ściąga GPIO6 w stan niski tylko na czas jednej ramki.
 
 Na przerobionej płytce w aucie ramki wysłane przez program z nadawaniem zostały potwierdzone na
-magistrali (zmierzone (measured): konsola urządzenia). Co program może wysyłać, opisuje strona
+magistrali (zmierzone: konsola urządzenia). Co program może wysyłać, opisuje strona
 o nadawaniu.
 
 > [!NOTE]
@@ -211,8 +211,8 @@ o nadawaniu.
 > [!WARNING]
 > **Przed autem**
 >
-> Przejdź [Listę kontrolną montażu](../install-in-car/checklist.md): są na niej D2 i C1, otwarta
-> JP1, brak terminatora i sprawdzenia bez zasilania.
+> Przejdź [Listę kontrolną montażu](../install-in-car/checklist.md): obejmuje ona D2 i C1,
+> otwartą JP1, brak terminatora oraz sprawdzenia bez zasilania.
 
 ## Jeśli brakuje elementu {#if-a-part-is-missing}
 

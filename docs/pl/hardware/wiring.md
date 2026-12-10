@@ -7,13 +7,13 @@
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
 Płytka prototypu nie ma własnej wtyczki wiązki. Łączysz ją przewodami: cztery do zacisku
-śrubowego, pięć do pól lutowniczych. Ta strona pokazuje, co gdzie idzie na płytce, jak autor
+śrubowego, pięć do pól lutowniczych. Ta strona pokazuje, co gdzie podłączyć na płytce, jak autor
 połączył ją z wiązką auta wzorcowego i jak znaleźć właściwe przewody w **twojej** wiązce.
 
 > [!WARNING]
 > **Rysunek to tylko wskazówka, dopóki brzęczyk nie zapiszczy**
 >
-> Pinouty wtyczek skrzynek CAN różnią się między producentami i wiązkami. Nie ufaj rysunkowi
+> Pinouty wtyczek skrzynek CAN różnią się w zależności od producenta i wiązki. Nie ufaj rysunkowi
 > sprzedawcy, wpisowi na forum ani zdjęciu z opisami. Sprawdź każdy przewód próbnikiem
 > ciągłości, zanim cokolwiek zasilisz.
 
@@ -38,7 +38,7 @@ połączył ją z wiązką auta wzorcowego i jak znaleźć właściwe przewody w
 | 4 | wyjście ILL (podświetlenie) do radia | 13 |
 | 5 | wyjście REV (wsteczny) do radia | 14 |
 
-Nazwy pól są z punktu widzenia radia: „radio RX” to linia, na której nadaje płytka. Piny pochodzą
+Pola nazwano z punktu widzenia radia: „radio RX” to linia, na której nadaje płytka. Piny pochodzą
 z `firmware/boards/board_proto_v1.h`.
 
 > [!NOTE]
@@ -55,10 +55,10 @@ dekoder. Zobacz [Połączenie z radiem](../install-in-car/radio-connection.md).
 
 W aucie wzorcowym (Peugeot 508 SW) płytka zastępuje skrzynkę CAN z zestawu radia. Autor wylutował
 gniazdo 2x8 ze starej skrzynki CAN i połączył je z J5 i J4 krótkimi przewodami. Wtyczka wiązki
-pasuje wtedy do gniazda jak wcześniej.
+wchodzi wtedy w gniazdo tak jak wcześniej.
 
-Pozycje liczone są na wtyczce wiązki (2x8, raster około 2,0 mm, oszacowany bez suwmiarki), widok
-od strony przewodów, zatrzask u góry, 1-8 od lewej. Pełna mapa, z kolorami przewodów i pinami
+Pozycje są liczone na wtyczce wiązki (2x8, raster około 2,0 mm, oszacowany bez suwmiarki)
+w widoku od strony przewodów, z zatrzaskiem u góry, 1-8 od lewej. Pełna mapa, z kolorami przewodów i pinami
 Quadlocka, jest w `vehicles/peugeot-508-sw-2015/wiring.md` i na stronie
 [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
 
@@ -74,9 +74,9 @@ Quadlocka, jest w `vehicles/peugeot-508-sw-2015/wiring.md` i na stronie
 | dolny 3 | ACC -> radio | J4 ACC | niezweryfikowane (unverified): tylko kolor przewodu i przebieg wiązki; ciągłości nie zapisano |
 | górny 3 | podświetlenie -> radio | J4 ILL | zmierzone: ciągłość w jednej z dwóch wiązek; w drugiej tylko kolor |
 | górny 4 | „BRAKE” (hamulec ręczny) | niepodłączony, zaizolowany | zmierzone: luźny przewód w wiązce |
-| górny 6, dolny 6 | głośnik skrzynki CAN | niepodłączony (mógłby nieść wyjście wzmacniacza) | tylko opis przewodu |
+| górny 6, dolny 6 | głośnik skrzynki CAN | niepodłączony (można nim poprowadzić wyjście wzmacniacza) | tylko opis przewodu |
 
-Jeśli zasilasz przewody głośnika ze wzmacniacza, pamiętaj, że jego wyjście jest mostkowe: żaden
+Jeśli podajesz na przewody głośnika sygnał ze wzmacniacza, pamiętaj, że jego wyjście jest mostkowe: żaden
 przewód nie może dotykać masy.
 
 Wymiarów gniazda nie zmierzono, dlatego prototyp ma pola na przewody, a nie footprint gniazda.
@@ -85,31 +85,32 @@ Wymiarów gniazda nie zmierzono, dlatego prototyp ma pola na przewody, a nie foo
 > **Oznacz piny gniazda, zanim zaczniesz lutować**
 >
 > Od strony pinów gniazdo jest lustrzanym odbiciem wtyczki. Wepnij wiązkę w wylutowane gniazdo,
-> znajdź każdy pin próbnikiem ciągłości od przewodu o znanym kolorze i oznacz go, zanim
+> znajdź próbnikiem ciągłości pin każdego przewodu o znanym kolorze i oznacz go, zanim
 > przylutujesz jakikolwiek przewód.
 
 ## Jak znaleźć przewody w twojej wiązce {#how-to-find-the-wires-in-your-harness}
 
-1. **Odepnij wiązkę od auta.** Ponumeruj pozycje każdej wtyczki, patrząc z jednej strony i zapisz
-   widok (strona przewodów czy strona styków, gdzie jest zatrzask). Większość pomyłek w pinach
+1. **Odepnij wiązkę od auta.** Ponumeruj pozycje każdej wtyczki, patrząc z jednej strony, i zapisz
+   widok (od strony przewodów czy od strony styków, gdzie jest zatrzask). Większość pomyłek w pinach
    bierze się z lustrzanego widoku.
-2. **Próbnik ciągłości na stole.** Od każdego przewodu wtyczki skrzynki CAN do złącza auta i do
+2. **Próbnik ciągłości na stole.** Przedzwoń każdy przewód wtyczki skrzynki CAN do złącza auta i do
    wtyczek radia. Zapisz kolor, oba końce i jak to ustaliłeś.
 3. **Znajdź parę CAN.** To zwykle dwa przewody, które idą tylko ze złącza auta do wtyczki skrzynki
    CAN.
-4. **Znajdź zasilanie i masę.** Masa piszczy do pinu masy złącza auta. +12 V idzie do pinu
+4. **Znajdź zasilanie i masę.** Przewód masy dzwoni się z pinem masy złącza auta. +12 V idzie do pinu
    stałego plusa akumulatora, często przez odgałęzienie do wtyczki zasilania radia.
-5. **Zmierz napięcia CAN w aucie.** Zapłon włączony, miernik (DC) do masy na każdym przewodzie CAN.
-   Około 2,5 V na obu liniach sugeruje CAN high-speed. Jedna linia blisko 0 V, a druga blisko 5 V
-   sugeruje CAN low-speed fault-tolerant; potwierdź oscyloskopem. Więcej na stronie
+5. **Zmierz napięcia CAN w aucie.** Przy włączonym zapłonie zmierz miernikiem (DC)
+   napięcie każdego przewodu CAN względem masy.
+   Około 2,5 V na obu liniach sugeruje CAN high-speed. Napięcie bliskie 0 V na jednej linii i bliskie 5 V
+   na drugiej sugeruje CAN low-speed fault-tolerant; potwierdź oscyloskopem. Więcej na stronie
    [Połączenie z CAN](../install-in-car/can-connection.md).
-6. **Sprawdź, czy jest terminator.** Opór CANH-CANL skrzynki CAN bez zasilania: około 120 omów
-   oznacza, że ma terminator, kiloomy, że nie ma. Magistrala auta ma już terminatory, więc
+6. **Sprawdź, czy jest terminator.** Rezystancja CANH-CANL niezasilonej skrzynki CAN: około 120 omów
+   oznacza, że skrzynka ma terminator, kiloomy, że nie ma. Magistrala auta ma już terminatory, więc
    urządzenie nie może dokładać własnego.
 7. **Ustal kierunek danych.** Przy włączonym radiu zmierz napięcie spoczynkowe obu linii danych.
    W aucie wzorcowym linia skrzynki miała w spoczynku 3,3 V, a linia radia 2,9 V; mała różnica to
    wskazówka, nie dowód. Potem nagraj je rejestratorem tylko do nasłuchu (`extras/sniffer`,
-   środowisko `recorder`; potrzebuje drugiej płytki ESP32-S3 i modułu CAN): linia z poleceniami
+   środowisko `recorder`; wymaga drugiej płytki ESP32-S3 i modułu CAN): linia z poleceniami
    radia to radio TX. Szczegóły:
    [Połączenie z radiem](../install-in-car/radio-connection.md#find-the-direction).
 8. **Podłącz urządzenie równolegle, najpierw tylko do nasłuchu.** Zobacz
@@ -124,7 +125,7 @@ zapłonie (zmierzone: miernik, średnia DC). Wygląda to na CAN low-speed fault-
 > [!WARNING]
 > **Najpierw sprawdź bez zasilania**
 >
-> Po przylutowaniu przewodów, przed jakimkolwiek zasileniem przejdź
+> Po przylutowaniu przewodów, zanim cokolwiek zasilisz, przejdź
 > [Listę kontrolną montażu](../install-in-car/checklist.md). Są na niej sprawdzenia
 > przylutowanego gniazda: brak zwarcia między sąsiednimi pinami i między +12 V a masą, CANH-CANL
 > kilkadziesiąt kOhm.

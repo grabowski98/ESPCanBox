@@ -17,7 +17,7 @@ wstecz.
 |---|---|---|---|
 | wersja programu | `FW_VERSION` w `firmware/src/version.h` | `2.0.0` | [Semantic Versioning](https://semver.org/spec/v2.0.0.html) `MAJOR.MINOR.PATCH`, z opcjonalną częścią przedwydania (`-beta.N`, `-rc.N`); najwyżej 15 znaków, tylko cyfry, litery, `.` i `-` |
 | wersja API panelu | `FW_API_VERSION` w `firmware/src/version.h`, pole `api` odpowiedzi `GET /api/hello` | `1` | jedna liczba całkowita; podnoszona tylko przy zmianie, która psuje klientów |
-| napis kompilacji | `__DATE__ " " __TIME__` z `firmware/src/version.cpp` | np. `Nov 18 2026 01:33:28` | odróżnia kompilacje; jest z nim związane uzbrojenie nadawania na CAN |
+| napis kompilacji | `__DATE__ " " __TIME__` z `firmware/src/version.cpp` | np. `Nov 18 2026 01:33:28` | odróżnia kompilacje; uzbrojenie nadawania na CAN jest z nim powiązane |
 | skrót obrazu | pole `elf` w `/api/status` i `/api/ota/status` | 16 cyfr szesnastkowych | pierwsze 8 bajtów SHA-256 pliku ELF; inny dla każdego zbudowanego obrazu |
 
 Numer wersji jest w `version.h`, a nie w `platformio.ini`: zmiana `platformio.ini` przebudowuje
@@ -40,7 +40,7 @@ kompilacji.
 Część przedwydania (na przykład `2.0.0-rc.1`) widać wszędzie, gdzie jest wersja: linia konsoli
 `[ver] <product> 2.0.0-rc.1 listen, built ...`, znaczek wersji i karta System w panelu, komentarz
 startowy `# version: ...` i nazwy plików wydania (`<environment>-2.0.0-rc.1.bin`, tworzone przez
-`.github/workflows/release.yml`, który wymaga też znacznika `v2.0.0-rc.1`). Nic w programie, panelu
+`.github/workflows/release.yml`, który wymaga też tagu `v2.0.0-rc.1`). Nic w programie, panelu
 ani makiecie nie porównuje dwóch wersji, więc część przedwydania nie wymaga osobnej obsługi.
 
 ## Umowy {#the-contracts}
@@ -48,22 +48,22 @@ ani makiecie nie porównuje dwóch wersji, więc część przedwydania nie wymag
 ### 1. Format linii konsoli USB {#1-usb-console-line-format}
 
 Czytają go panel (zakładka Konsola), `firmware/tools/record.py` (zapisuje linie konsoli przez
-`/api/log`) i każdy, kto zapisuje port USB.
+`/api/log`) i każdy, kto zapisuje dane z portu USB.
 
 - surowa ramka CAN: `(seconds.milliseconds) can0 ID#DATA`, sekundy bez zer wiodących, milisekundy
   zawsze 3 cyfry, ID 3 cyfry szesnastkowe, dane 0..16 cyfr szesnastkowych;
 - komentarz: linia zaczynająca się od `#`;
 - linia ze znacznikiem: `[tag] ...`, na przykład `[stat]`, `[park]`, `[vset]`, `[cantx]`.
 
-Moduł konsoli (`firmware/src/console.h`) niczego do tekstu nie dodaje i niczego nie zmienia. Nie są
-w nim mieszane makra `ESP_LOGx`: linie błędów bibliotek ESP-IDF są przechwytywane i wypisywane jako
-komentarze `# idf: ...`.
+Moduł konsoli (`firmware/src/console.h`) niczego do tekstu nie dodaje i niczego w nim nie zmienia. W
+module nie ma makr `ESP_LOGx`: linie błędów bibliotek ESP-IDF moduł przechwytuje i wypisuje
+jako komentarze `# idf: ...`.
 
 Ten sam format `(s.mmm) can0 ID#DATA` mają nagrania w `firmware/test_data/captures/`,
 `/api/trace.log` i nagranie z panelu. Linie komentarza w tych plikach: `# masked`,
 `# lost N frames`, `# device restart`.
 
-Teksty linii ze znacznikiem są przypięte testami: wzorce strumienia w `firmware/test_host/golden/`
+Treści linii ze znacznikiem pilnują testy: wzorce strumienia w `firmware/test_host/golden/`
 zawierają linie konsoli, które logika wypisuje przy odtwarzaniu nagrań (`*.console.txt`). Zmieniona
 linia pokazuje się jako błąd testu; zobacz [Pliki wzorcowe](../testing/golden-files.md).
 
@@ -97,14 +97,14 @@ Pola dodane do tej pory, żeby klient mógł rozmawiać ze starszym programem:
 
 ### 3. Znacznik programu (FwIdent) {#3-firmware-marker-fwident}
 
-Struktura o długości 72 bajtów w każdym obrazie (`firmware/lib/core/fw_ident.h`, układ na stronie
+72-bajtowa struktura w każdym obrazie (`firmware/lib/core/fw_ident.h`, układ na stronie
 [API panelu](panel-api.md#the-device-marker-in-the-file)). Aktualizacja przez Wi-Fi szuka jej we
 wgrywanym pliku i odrzuca plik bez niej albo z innym produktem.
 
 - Ciąg początkowy to bajt `7F`, 9 znaków `fwid_magic`, bajt `7F`, bajt `00`.
 - Produkt to wartość `fw_product` (najwyżej 15 znaków).
 - W obrazie może być dokładnie jedna kopia ciągu początkowego.
-- Ostatni bajt (+71, dawniej zarezerwowany) od obrazów nowszych niż 2.1.0 zawiera wariant programu
+- Ostatni bajt (+71, dawniej zarezerwowany) w obrazach nowszych niż 2.1.0 zawiera wariant programu
   (`firmware/lib/core/fw_variant.h`). Nowe pola mogą tylko wykorzystać wolne bity tego bajtu albo
   powiększyć strukturę na końcu; przesunięcia istniejących pól zostają bez zmian.
 
@@ -115,7 +115,7 @@ wgrywanym pliku i odrzuca plik bez niej albo z innym produktem.
 
 | Wartość | Co od niej zależy |
 |---|---|
-| `fw_product`, `fwid_magic` | aktualizacja przez Wi-Fi: urządzenie odrzuca obraz z innym produktem albo innym magic, więc po zmianie pierwsza aktualizacja musi pójść przez USB |
+| `fw_product`, `fwid_magic` | aktualizacja przez Wi-Fi: urządzenie odrzuca obraz z innym produktem albo innym ciągiem magic, więc po zmianie pierwsza aktualizacja musi pójść przez USB |
 | `nvs_namespace` | zapisane ustawienia: inna przestrzeń nazw startuje z pustymi ustawieniami (nowe hasło, brak sieci domowej, brak zamian przycisków) |
 | `web_session_key` | tylko zalogowana karta przeglądarki (użytkownik loguje się ponownie) |
 | `ap_ssid_prefix`, `mdns_host` | nazwa sieci urządzenia i adres `.local` |
@@ -134,9 +134,9 @@ klucze starszej albo bezpiecznie je pomijać. Nieprawidłowa zapisana wartość 
 przykład nieprawidłowa tabela przycisków daje wbudowane zamiany i linię
 `# stored key swap table is invalid: the fixed entries apply`).
 
-Uzbrojenie nadawania na CAN jest zapisywane jako napis kompilacji uzbrojonego programu. Jest ważne
-tylko dla tej konkretnej kompilacji: każdy nowo wgrany program startuje rozbrojony. Tak jest celowo
-i to nie może się zmienić.
+Uzbrojenie nadawania na CAN urządzenie zapisuje jako napis kompilacji uzbrojonego programu. Jest
+ono ważne tylko dla tej jednej kompilacji: każdy nowo wgrany program startuje rozbrojony. To
+celowe i nie może się zmienić.
 
 ### 6. Środowiska kompilacji {#6-build-environments}
 

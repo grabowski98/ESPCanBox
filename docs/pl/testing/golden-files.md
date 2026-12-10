@@ -6,7 +6,7 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-Plik wzorcowy (golden file) to zapisany i sprawdzony wynik. Test generuje ten sam wynik jeszcze raz
+Plik wzorcowy (golden file) to zapisany i sprawdzony wynik. Test tworzy ten sam wynik jeszcze raz
 i porównuje go bajt po bajcie. Każda różnica oznacza, że zmieniło się działanie, nawet o jedną
 milisekundę.
 
@@ -14,7 +14,7 @@ Projekt ma dwa rodzaje, w trzech katalogach:
 
 | Katalog | Co w nim jest | Kto go zapisuje |
 |---|---|---|
-| `firmware/test_host/expected/` | po jednym pliku tekstowym na test na komputerze: cały wynik programu (stdout i stderr) z nagłówkiem `### test arguments` i stopką `### code=N` | `run_host_tests.sh --record-golden` |
+| `firmware/test_host/expected/` | jeden plik tekstowy na każdy test na komputerze: cały wynik programu (stdout i stderr) z nagłówkiem `### test arguments` i stopką `### code=N` | `run_host_tests.sh --record-golden` |
 | `firmware/test_host/golden/` | test strumienia: co urządzenie wysłałoby i zrobiło, dla każdego nagrania i wariantu | `run_host_tests.sh --record-golden` |
 | `firmware/test_host/golden_060/` | ten sam strumień, zapisany raz z wczesnej wersji programu (0.6.0) | **nigdy nie zapisywany ponownie** |
 
@@ -58,7 +58,7 @@ Jeśli celowo zmieniasz strumień do radia, zmienia się przebieg 3 i trzeba pon
 nie chciałeś zmienić.
 
 Czwarty wynik, `.build_host/golden_box_report.txt`, liczy, ile ramek prawdziwej skrzynki CAN ma
-pasującą ramkę z urządzenia. To tylko informacja, test od niej nie pada.
+pasującą ramkę z urządzenia. To tylko informacja: test przez nią nie kończy się błędem.
 
 ## Kiedy zapisać ponownie {#when-to-record-again}
 
@@ -77,5 +77,5 @@ Potem:
 > [!WARNING]
 > **Nie ruszaj `golden_060/` ani `ref_glue_060.h`**
 >
-> To stały punkt, z którym porównuje się wszystkie późniejsze zmiany. Skrypt nigdy nie zapisuje
+> To stały punkt odniesienia dla wszystkich późniejszych zmian. Skrypt nigdy nie zapisuje
 > ponownie `golden_060/`; ty też nie rób tego ręcznie.

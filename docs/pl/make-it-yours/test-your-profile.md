@@ -12,7 +12,7 @@ i wypisuje, co zrobiłoby urządzenie: linie konsoli, ramki dla radia oraz każd
 i pikania. Czytasz ten wynik raz, porównujesz z tym, co robiłeś w aucie, i zapisujesz jako wzorzec.
 Od tej chwili test powie ci, gdy jakaś zmiana coś zepsuje.
 
-Nic nie jest wgrywane i żaden port nie jest otwierany. Nie potrzebujesz płytki ani auta.
+Test niczego nie wgrywa i nie otwiera żadnego portu. Nie potrzebujesz płytki ani auta.
 
 Ta strona kontynuuje samouczek ze strony [Pisanie profilu auta](write-a-profile.md) z wymyślonym
 profilem `mine`. Każde polecenie uruchomiono na kopii repozytorium. Wszystkie polecenia
@@ -23,18 +23,18 @@ uruchamiasz z katalogu `firmware`, w Git Bash.
 >
 > Zanim wpiszesz do `car_mine` własne ramki, możesz sprawdzić kopię i zmiany nazw. Zrób kroki
 > 2 do 4 z wartościami szablonu wciąż w `car_mine` i z
-> `run_file mine_car test_host/synthetic/example_car.log` w kroku 3. Wynik musi kończyć się
-> na `example profile works on every axis` i `### code=0`. Potem zmień profil na swoje auto
+> `run_file mine_car test_host/synthetic/example_car.log` w kroku 3. Wynik musi się kończyć
+> liniami `example profile works on every axis` i `### code=0`. Potem zmień profil na swoje auto
 > i wpisz własne nagranie do linii `run_file`.
 
 ## Czego potrzebujesz {#what-you-need}
 
-- Git Bash na Windowsie albo powłoki na Linuksie lub macOS;
-- `uv`: skrypt testów pobiera przez niego kompilator C++ (pakiet `ziglang`; pierwsze uruchomienie
-  go ściąga, więc raz potrzebuje internetu); możesz też ustawić własny przez
+- Git Bash w Windowsie albo dowolna powłoka w Linuksie lub macOS;
+- `uv`: skrypt testów dostaje przez niego kompilator C++ (pakiet `ziglang`; pierwsze uruchomienie
+  go pobiera, więc raz potrzebny jest internet); możesz też ustawić własny kompilator przez
   `CXX=g++`. Szczegóły: [Testy na komputerze](../testing/host-tests.md);
-- twojego profilu w `firmware/lib/car_<name>/`;
-- nagrania twojego auta ze znacznikami ([Nagrywanie magistrali](record.md)), oczyszczonego
+- twój profil w `firmware/lib/car_<name>/`;
+- nagranie twojego auta ze znacznikami ([Nagrywanie magistrali](record.md)), oczyszczone
   poleceniem `python -I ../tools/sanitize_capture.py`, jeśli zamierzasz je udostępnić
   ([Udostępnij swoje auto](contribute.md)).
 
@@ -45,7 +45,7 @@ uruchamiasz z katalogu `firmware`, w Git Bash.
 | prawdziwe nagranie twojego auta | `firmware/test_data/captures/`, z jednym wierszem w tamtejszym `README.md` (co, jak nagrane, który test go używa) |
 | ramki napisane ręcznie, żeby sprawdzić jakiś przypadek | `firmware/test_host/synthetic/`, z komentarzem na górze, że ramki są wymyślone |
 
-Format jest zwykły, `(seconds) can0 ID#DATA`. Linie, które nie są ramkami CAN (komentarze, linie
+To zwykły format, `(seconds) can0 ID#DATA`. Linie, które nie są ramkami CAN (komentarze, linie
 UART), test pomija. Ręcznie pisane pliki do testów profilu trafiają do `test_host/synthetic/`,
 nie do `test_data/synthetic/`: tamten katalog jest dla `can_diff.py`.
 
@@ -65,8 +65,8 @@ w samouczku, `test_host/synthetic/mine_car.log`, zaczynał się tak (auto z samo
 
 ## Krok 2: skopiuj przykładowy test {#step-2-copy-the-example-test}
 
-Profil szablonu ma własny test, `firmware/test_host/example_car.cpp`. Skopiuj go, z katalogu
-`firmware`:
+Profil szablonu ma własny test, `firmware/test_host/example_car.cpp`. Skopiuj go (z katalogu
+`firmware`):
 
 ```bash
 cp test_host/example_car.cpp test_host/mine_car.cpp
@@ -83,7 +83,7 @@ Potem zmień cztery rzeczy w `mine_car.cpp`:
    wyjście coś zrobiło. Poszczególne części: `r.accMs` = ACC, `r.illMs` = światła, `r.revMs` =
    wsteczny, `r.toneMs` = pikanie, `r.uartFrames` = ramki dla radia, `d.haveLastKey()` = co
    najmniej jeden przycisk. Usuń części, których twój profil nie ma. Profil bez czujników
-   parkowania nie przejdzie warunku `r.toneMs > 0` i test zakończy się wtedy kodem wyjścia 1.
+   parkowania nie spełni warunku `r.toneMs > 0` i test zakończy się wtedy kodem wyjścia 1.
    Gotowe linie:
     - tylko zapłon i przyciski:
       `const bool ok = r.accMs > 0 && r.uartFrames > 0 && d.haveLastKey();`
@@ -106,7 +106,7 @@ finish mine_car
 ```
 
 `build` kompiluje twój test razem z dekoderem i jego bibliotekami oraz plikiem twojego profilu.
-`$S38_LIBS` to lista plików dekodera, których test potrzebuje; zostaw ją bez zmian. `run_file` uruchamia go na podanym pliku, ze ścieżką względną do `firmware/`. Dla
+`$S38_LIBS` to lista plików dekodera, których test potrzebuje; zostaw ją bez zmian. `run_file` uruchamia go na podanym pliku, ze ścieżką względem `firmware/`. Dla
 nagrania w `test_data/captures/` podaj tę ścieżkę.
 
 ## Krok 4: pierwsze uruchomienie, przeczytaj wynik, zapisz wzorzec {#step-4-first-run-read-the-output-store-the-reference}
@@ -157,7 +157,7 @@ Jak to czytać:
 |---|---|
 | `profile mine: ...` | co zawiera twój profil: prędkość, liczba wierszy przycisków i pokręteł, lista nadawania (dla własnego profilu zawsze 0) |
 | `console ...` | linia, którą urządzenie wypisałoby na konsoli USB |
-| `200 radio 2E EA ...` | ramka dla radia w 200 ms (czas według zegara nagrania). `EA` = zasilanie włączone, `20` = przycisk, `32` = czujniki parkowania, `3E` = znacznik przeszkody. Zob. [Protokół XP](../reference/xp-protocol.md) |
+| `200 radio 2E EA ...` | ramka dla radia w 200 ms (czas według zegara nagrania). `EA` = zasilanie włączone, `20` = przycisk, `32` = czujniki parkowania, `3E` = znacznik przeszkody. Zobacz [Protokół XP](../reference/xp-protocol.md) |
 | `outputs acc=1 ill=0 rev=0 tone=0 continuous=0` | zmiana wyjść 12 V (ACC, podświetlenie, wsteczny) albo pikania |
 | `[key] code=14 state=1` | przycisk z kodem radia `14` (głośność +): 1 wciśnięty, 2 przytrzymany, 0 puszczony |
 | ostatnie linie | sumy w milisekundach i twoje sprawdzenie `ok` |
@@ -173,7 +173,7 @@ Co warto sprawdzić we własnym wyniku:
   `state=0`.
 - Pikanie zaczyna się od pierwszej strefy poniżej 7 i przechodzi w ton ciągły tylko przy odstępie
   `0x00`.
-- Przycisk pokazuje inny kod, niż się spodziewasz: zob. [Przyciski i radio](radio-mapping.md).
+- Jeśli przycisk pokazuje inny kod, niż się spodziewasz, zobacz [Przyciski i radio](radio-mapping.md).
   Domyślne zamiany przycisków pochodzą z profilu auta; profil przykładowy nie ma żadnej, więc
   przykładowy test pokazuje SRC jako `code=21 state=1`, wysłany bez zmiany.
 
@@ -202,14 +202,14 @@ Oczekiwany wynik: `OK     mine_car` i `All tests match the references.`
 > [!WARNING]
 > **Nie używaj do tego `--record-golden`**
 >
-> `bash tools/run_host_tests.sh --record-golden` nagrywa od nowa wzorce **wszystkich** testów,
+> `bash tools/run_host_tests.sh --record-golden` zapisuje na nowo wzorce **wszystkich** testów,
 > także pliki golden auta wzorcowego. Używaj go tylko wtedy, gdy celowo zmieniłeś działanie
 > i sprawdziłeś każdą różnicę. Dla jednego nowego testu skopiuj jego plik, jak pokazano wyżej.
 
 ## Szybsza pętla dla jednego testu {#a-faster-loop-for-one-test}
 
-Pełny skrypt trwał w przebiegu samouczka od 30 do 50 sekund. Gdy pracujesz nad profilem, możesz
-kompilować i uruchamiać tylko swój test. Najpierw raz uruchom pełny skrypt testów: pobiera on
+W przebiegu samouczka pełny skrypt trwał od 30 do 50 sekund. Gdy pracujesz nad profilem, możesz
+kompilować i uruchamiać tylko swój test. Najpierw raz uruchom pełny skrypt testów: pobierze
 kompilator do pamięci podręcznej `uv`, a polecenie poniżej korzysta z tej pamięci (`--offline`).
 Z katalogu `firmware`, w Git Bash:
 
@@ -234,15 +234,15 @@ python -I tools/check_layering.py
 ```
 
 Sprawdza, czy twój profil nie dołącza niczego z protokołu radia, z `src/` ani z frameworka Arduino
-i czy żadna nazwa nagłówka nie występuje dwa razy. W przebiegu samouczka wypisało `car_mine` wśród
-bibliotek i zakończyło się na `Layering OK.`
+i czy żadna nazwa nagłówka nie występuje dwa razy. W przebiegu samouczka skrypt wypisał `car_mine` wśród
+bibliotek i zakończył się linią `Layering OK.`
 
 ## Czego ten test nie obejmuje {#what-this-test-does-not-cover}
 
 - Kod w `firmware/src/` (sterownik CAN, UART, wyjścia 12 V, dźwięk) nie działa na komputerze.
   Pierwsze sprawdzenie prawdziwego sprzętu to [test na stole](../quick-start/bench-test.md).
 - Czasy na prawdziwej magistrali: odtwarzanie idzie krokami co 1 ms i nie gubi ramek.
-- Czy twoje dekodowanie jest dobre dla auta. Test pokazuje tylko, co twój profil robi z ramkami.
-  Dlatego czytasz wynik, porównując go ze znacznikami, zanim go zapiszesz.
+- Czy twoje dekodowanie jest dobre dla auta. Test może pokazać tylko, co twój profil robi z ramkami.
+  Dlatego, zanim zapiszesz wynik, porównujesz go ze swoimi znacznikami.
 
 Dalej: [Przyciski i radio](radio-mapping.md).

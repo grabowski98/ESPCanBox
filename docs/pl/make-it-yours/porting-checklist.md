@@ -9,7 +9,7 @@
 Cała droga od „auta, którego nikt nie zmierzył” do „urządzenie działa zamiast skrzynki CAN”, na
 jednej stronie. Idź od góry do dołu. Każdy wiersz mówi, kiedy krok jest zrobiony. Nie pomijaj
 wiersza dlatego, że inne auto „pewnie” działa tak samo: każdy fakt o twoim aucie potrzebuje
-statusu, **zmierzone** (measured) albo **niezweryfikowane** (unverified).
+statusu: **zmierzone** albo **niezweryfikowane**.
 
 Wyniki wpisuj na bieżąco do kopii `vehicles/_template/README.md`. Polecenia z `tools/`
 uruchamiasz z folderu podanego w wierszu: z katalogu repozytorium albo z `firmware`.
@@ -28,7 +28,7 @@ uruchamiasz z folderu podanego w wierszu: z katalogu repozytorium albo z `firmwa
 | Znajdź przewody CANH i CANL przy radiu | ciągłość zmierzona od złącza do znanego punktu i odebrane na nich ramki | [Znajdź swoją magistralę](find-your-bus.md) |
 | Zmierz napięcia linii względem masy, zapłon włączony | zapisane napięcia CANH i CANL | [Znajdź swoją magistralę](find-your-bus.md) |
 | Rozstrzygnij: high-speed czy low-speed fault-tolerant | wniosek zapisany jako wniosek; sprawdzenie oscyloskopem odnotowane jako zrobione albo do zrobienia | [Połączenie z CAN](../install-in-car/can-connection.md) |
-| Zmierz terminator starej skrzynki CAN | opór CANH-CANL, bez zasilania, zapisany | [Znajdź swoją magistralę](find-your-bus.md#check-the-terminator-of-the-old-box) |
+| Zmierz terminator starej skrzynki CAN | rezystancja CANH-CANL bez zasilania zapisana | [Znajdź swoją magistralę](find-your-bus.md#check-the-terminator-of-the-old-box) |
 | Zbuduj i wgraj `listen_generic_wifi` z pierwszą próbą prędkości transmisji | konsola pokazuje `# profile: car=generic radio=none board=proto_v1` | [Wgraj program](../quick-start/flash.md) |
 | Ustal prędkość transmisji | ramki odebrane bez błędów przy jednej z prędkości 50, 100, 125, 250, 500 albo 1000 kbit/s | [Znajdź swoją magistralę](find-your-bus.md) |
 | Sprawdź, czy magistrala cichnie po wyjęciu kluczyka | czas od wyjęcia kluczyka do ciszy, z nagrania | [Znajdź swoją magistralę, krok 4](find-your-bus.md#step-4-when-is-the-bus-awake) |
@@ -39,7 +39,7 @@ uruchamiasz z folderu podanego w wierszu: z katalogu repozytorium albo z `firmwa
 |---|---|---|
 | Zaplanuj kroki | spisany plan: jedna czynność na krok, każda powtórzona trzy razy | [Nagrywanie magistrali](record.md) |
 | Nagraj ze znacznikami | plik z jednym znacznikiem na krok; sprawdzona liczba zgubionych ramek | [Nagrywanie magistrali](record.md) |
-| Znajdź ramki, które niosą VIN | ID zapisane albo „nie znaleziono” | [Udostępnij swoje auto](contribute.md) |
+| Znajdź ramki, w których jest VIN | ID zapisane albo „nie znaleziono” | [Udostępnij swoje auto](contribute.md) |
 | Oczyść nagranie (z katalogu repozytorium) | `python -I tools/sanitize_capture.py --check` zgłasza 0 problemów, z ID twoich ramek VIN w `--ids` | [Udostępnij swoje auto](contribute.md) |
 
 ## 3. Sygnały {#3-signals}
@@ -77,14 +77,14 @@ nagrania, który go pokazał. Jak to zrobić, pokazuje [Dekodowanie ramek](decod
 | Test na komputerze na twoim oczyszczonym nagraniu | wynik przeczytany linia po linii i porównany ze znacznikami, potem zapisany w `firmware/test_host/expected/` | [Testowanie profilu](test-your-profile.md) |
 | Wszystkie testy na komputerze (z `firmware`) | `All tests match the references.` | [Testy na komputerze](../testing/host-tests.md) |
 | Sprawdzenie warstw (z `firmware`) | `python -I tools/check_layering.py` kończy się na `Layering OK.` | [Testowanie profilu](test-your-profile.md) |
-| Sprawdzone kody radia | każdy z twoich przycisków daje kod, który chcesz; domyślne zamiany (`keyRemapDefaults`) tylko te, które chcesz, a `keyRemapProtocol` wskazuje protokół, którego to kody. Przy własnym protokole radia (`-DRADIO_PROTOCOL=CUSTOM`): skopiuj `firmware/test_host/radio_example.cpp` do własnego testu, dołącz swój `protocol_<nazwa>.cpp` zamiast `protocol_example.cpp` (budowę pokazują wiersze `radio_example` w `firmware/tools/run_host_tests.sh`) i sprawdź, że linia do radia ma tylko twoje ramkowanie, żadnej ramki XP | [Przyciski i radio](radio-mapping.md) |
+| Sprawdzone kody radia | każdy z twoich przycisków daje kod, który chcesz; domyślne zamiany (`keyRemapDefaults`) tylko te, które chcesz, a `keyRemapProtocol` wskazuje protokół, którego to kody. Przy własnym protokole radia (`-DRADIO_PROTOCOL=CUSTOM`): skopiuj `firmware/test_host/radio_example.cpp` do własnego testu, dołącz swój `protocol_<nazwa>.cpp` zamiast `protocol_example.cpp` (budowę pokazują wiersze `radio_example` w `firmware/tools/run_host_tests.sh`) i sprawdź, że linia do radia pokazuje tylko twoje ramkowanie, żadnej ramki XP | [Przyciski i radio](radio-mapping.md) |
 
 ## 6. Stół i auto {#6-bench-and-car}
 
 | Krok | Zrobione, gdy | Strona |
 |---|---|---|
 | Test na stole z twoim programem | linie startowe pokazują twój profil i `# can=ok`; w programie tylko do nasłuchu wyjścia 12 V wyłączone | [Test na stole](../quick-start/bench-test.md) |
-| W aucie obok skrzynki CAN (`listen_mycar`) | twoje przyciski widać po `keys`, zapłon i wsteczny w konsoli, pikanie czujników z głośnika urządzenia; nic nie jest wysyłane do radia | [Pierwsza jazda](../install-in-car/first-drive.md) |
+| W aucie obok skrzynki CAN (`listen_mycar`) | twoje przyciski widać po `keys`, zapłon i wsteczny w konsoli, pikanie czujników z głośnika urządzenia; nic nie idzie do radia | [Pierwsza jazda](../install-in-car/first-drive.md) |
 | Tryb dekoder (`decoder_mycar`, skrzynka CAN wypięta) | radio włącza się i wyłącza z zapłonem; działają przyciski, kamera cofania i obraz czujników | [Połączenie z radiem](../install-in-car/radio-connection.md) |
 | Notatki o tym, co nie działa | wypisane w sekcji „Not known yet” strony pojazdu | [Udostępnij swoje auto](contribute.md) |
 

@@ -6,21 +6,21 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-Protokół „XP” to łącze szeregowe między skrzynką CAN z rynku wtórnego a radiem Android. Ta strona
-opisuje go tak, jak został **nagrany** w aucie wzorcowym: skrzynka Simple Soft (RP5-PA-001) i radio
+Protokół „XP” to łącze szeregowe między dokupioną skrzynką CAN a radiem z Androidem. Ta strona
+opisuje go tak, jak go **nagrano** w aucie wzorcowym: skrzynka Simple Soft (RP5-PA-001) i radio
 na platformie FYT, profil CAN w radiu „XP Simple Soft -> Peugeot 508 -> Type 2”.
 
 > [!NOTE]
 > **Bez powiązań**
 >
-> Ten projekt nie jest powiązany z Simple Soft, FYT, Junsun ani Peugeot. Nazwy służą tylko do
-> tego, żeby powiedzieć, co było testowane.
+> Ten projekt nie jest powiązany z Simple Soft, FYT, Junsun ani Peugeot. Nazwy podajemy tylko po
+> to, żeby powiedzieć, co testowano.
 
 ## Skąd są fakty {#where-the-facts-come-from}
 
 Wszystko na tej stronie jest **zmierzone** (measured), chyba że wiersz mówi inaczej. Obie linie
-UART (skrzynka do radia i radio do skrzynki) oraz magistrala CAN auta zostały nagrane na jednym
-zegarze rejestratorem z `extras/sniffer`. Oba nagrania są w `firmware/test_data/captures/`:
+UART (skrzynka do radia i radio do skrzynki) oraz magistralę CAN auta nagrano na wspólnym zegarze
+rejestratorem z `extras/sniffer`. Oba nagrania są w `firmware/test_data/captures/`:
 
 - `can_20261111_190817.log`: przyciski przy kierownicy, przycisk komputera pokładowego, drzwi,
   bagażnik;
@@ -28,8 +28,8 @@ zegarze rejestratorem z `extras/sniffer`. Oba nagrania są w `firmware/test_data
   kierownicy, klimatyzacja, ekrany radia, ustawienia pojazdu z radia, przyciski panelu środkowego.
 
 Dłuższa, wiążąca wersja tej strony jest w repozytorium: `radios/xp-simple-soft/protocol.md`. Źródło
-każdej stałej protokołu w programie jest wymienione w `radios/xp-simple-soft/provenance.md`.
-Polecenia, których nigdy nie widziano na linii, są tylko wymienione w sekcji
+każdej stałej protokołu w programie podaje `radios/xp-simple-soft/provenance.md`.
+Polecenia, których nigdy nie widziano na linii, wymienia tylko sekcja
 [Polecenia, które program tylko nazywa](#commands-the-firmware-only-names).
 
 Jak urządzenie używa protokołu:
@@ -41,9 +41,9 @@ Jak urządzenie używa protokołu:
 
 ## Numeracja bajtów {#byte-numbering}
 
-Ramki UART są liczone przez `DATA[n]`: `DATA[0]` to pierwszy bajt danych po nagłówku i długości.
-Bajty CAN na tej stronie są liczone od 1 (bajt 1 = pierwszy bajt danych), jak na każdej stronie o
-CAN w tym serwisie. Zobacz [słowniczek](../contributing/glossary.md).
+Bajty ramek UART mają numery `DATA[n]`: `DATA[0]` to pierwszy bajt danych po nagłówku
+i długości. Bajty CAN są na tej stronie liczone od 1 (bajt 1 = pierwszy bajt danych), jak na każdej
+stronie o CAN w tym serwisie. Zobacz [słowniczek](../contributing/glossary.md).
 
 ## Transport {#transport}
 
@@ -72,8 +72,8 @@ do ramki CAN.
 |---|---|---|
 | `20` | przycisk | `DATA[0]` = kod przycisku (tabela niżej). `DATA[1]` = `1` wciśnięty, `2` przytrzymany (powtórzenia), `0` puszczony. Ząbki pokrętła wysyłają tylko `1` |
 | `21` | stan klimatyzacji | 9 bajtów. `DATA[2]`, `DATA[3]` = temperatura lewa / prawa w krokach 0,5 °C (`2D` = 22,5 °C; wartość z CAN `350` + `23`). `DATA[1]` bity 3-0 = poziom nawiewu. Bity trybu w `DATA[0]`, `DATA[1]`, `DATA[8]` zmieniają się tylko przy czynnościach na panelu auta. Przykład: `C4 E0 2D 2D 00 81 40 00 E0`. 26 z 27 ramek zgadza się z CAN `350` + `2AD` |
-| `29` | kąt skrętu kierownicy | `DATA[0]` = CAN `10B` bajt 2, `DATA[1]` = bajt 1 (155 ze 155 ramek). Skala: niezweryfikowane (unverified) |
-| `32` | czujniki parkowania | `DATA[0]` = stan (`01`, `02`; `00` z `DATA[1..6]` = `FF`, gdy nieaktywne; widziano też `03` + `FF`). `DATA[1..3]` tył lewy / środkowy / prawy, `DATA[4..6]` przód lewy / środkowy / prawy; `05` daleko, `00` najbliżej. Mniej więcej raz na sekundę plus przy zmianie |
+| `29` | kąt skrętu kierownicy | `DATA[0]` = CAN `10B` bajt 2, `DATA[1]` = bajt 1 (155 ze 155 ramek). Skala: niezweryfikowana |
+| `32` | czujniki parkowania | `DATA[0]` = stan (`01`, `02`; `00` z `DATA[1..6]` = `FF`, gdy nieaktywne; widziano też `03` + `FF`). `DATA[1..3]` tył lewy / środkowy / prawy, `DATA[4..6]` przód lewy / środkowy / prawy; `05` daleko, `00` najbliżej. Mniej więcej raz na sekundę, a do tego przy zmianie |
 | `33` | komputer pokładowy, bieżąca strona | `DATA[0..5]` = CAN `221` bajty 2-7; `DATA[6..8]` = `00` we wszystkich ramkach |
 | `34` | trasa 1 | z CAN `2A1`: bajty 4, 5, `00`, 1, 2, 3 |
 | `35` | trasa 2 | z CAN `261`, ten sam układ co `34` |
@@ -95,8 +95,10 @@ radia tak: 0->0, 1->1, 2->1, 3->2, 4->2, 5->3, 6->3, 7->5 (zgadza się 394 z 396
 Po włączeniu zapłonu skrzynka wysyła tę grupę cztery razy, w odstępach około 1 s:
 `38`, `EA 01 0A`, `71`, `01`, `3B`, `3C`, `30`, `3E 00`, `36`, `33`, `34`, `35`, `21`, `3D`,
 `44 01`.
-`44 01` to tutaj bit trybu ekonomicznego BSI z tej chwili, a nie reguła „zapłon włączony, silnik wyłączony” (zobacz wiersz `44`).
-Program nie wysyła `3B` ani `3D`: znana luka. Ich wartości są na magistrali (CAN `1E8`, `2A7`, `267`), ale nic nie buduje tych ramek; co radio pokazuje bez nich, nie zmierzono.
+`44 01` to tutaj bit trybu ekonomicznego BSI z tej chwili, a nie reguła „zapłon włączony, silnik
+wyłączony” (zobacz wiersz `44`).
+Program nie wysyła `3B` ani `3D`: to znana luka. Ich wartości są na magistrali (CAN `1E8`, `2A7`,
+`267`), ale nic nie buduje tych ramek; nie zmierzono, co radio pokazuje bez nich.
 
 ### Kody przycisków {#key-codes}
 
@@ -129,17 +131,16 @@ skrzynki).
 | `A1` | panel: wyciszenie mikrofonu | `122` bajt 2 = `04` |
 | `A3` | panel: WEB | `122` bajt 1 = `01` |
 
-Skrzynka **nie** przekazywała radiu lewego pokrętła kierownicy (`0A2` bajt 4, licznik; wciśnięcie w bajcie 5) ani jego
-wciśnięcia (zmierzone). Skrzynka wysyłała ząbki pokrętła około 220 ms po ramce CAN (zmierzone). Inna
+Skrzynka **nie** przekazywała radiu lewego pokrętła kierownicy (`0A2` bajt 4, licznik; wciśnięcie
+w bajcie 5) ani jego wciśnięcia (zmierzone). Skrzynka wysyłała ząbki pokrętła około 220 ms po ramce CAN (zmierzone). Inna
 skrzynka (Raise) nie miała takiego opóźnienia (obserwacja autora, bez nagrania).
 
 > [!NOTE]
 > **Ustawienia domyślne tego programu trochę się różnią**
 >
-> W trybie dekoder program wysyła zmierzone kody z tabeli wyżej, z kilkoma zamianami, które są
-> wyborem tego projektu dla auta wzorcowego (na przykład `21` -> `1F`, `9F` -> `9B`, ustawione w jego
-> profilu). Tabelę przycisków możesz zmienić
-> z konsoli. Zobacz [Konsola](console.md).
+> W trybie dekoder program wysyła zmierzone kody z tabeli wyżej, z kilkoma zamianami, które ten
+> projekt wybrał dla auta wzorcowego (na przykład `21` -> `1F`, `9F` -> `9B`, ustawione w jego
+> profilu auta). Tabelę przycisków możesz zmienić z konsoli. Zobacz [Konsola](console.md).
 
 ## Radio -> skrzynka {#radio---box}
 
@@ -152,13 +153,13 @@ skrzynka (Raise) nie miała takiego opóźnienia (obserwacja autora, bez nagrani
 | `C0` | źródło / odtwarzanie | 8 bajtów: `01 01 ...` radio, `0C 30 ...` inne, `08 13 ...` odtwarzacz multimediów z danymi utworu | `165` bajt 3: `10` radio, `60` odtwarzacz, `40` inne |
 | `CA` | wariant profilu | `00`, przy starcie, 4 razy | |
 | `CB` | tekst na wyświetlacz auta | typ (`02`, `04`) + 32 bajty, w nagraniach pusty | |
-| `80` | ustawienie pojazdu | numer, wartość | jedna `15B` około 6 ms później, zobacz [Peugeot 508 SW](vehicles/peugeot-508.md#personalisation-with-15b-and-260) |
+| `80` | ustawienie pojazdu | numer, wartość | jedna ramka `15B` około 6 ms później, zobacz [Peugeot 508 SW](vehicles/peugeot-508.md#personalisation-with-15b-and-260) |
 | `82` | polecenie komputera pokładowego | `82 00 00 00 40 00 00` = przycisk „wyczyść” na ekranie trasy; `82 00 00 00 00 00 00` przy wejściu na ekran | |
 | `8A` | polecenie ekranu klimatyzacji | `8A nn vv`, jedna ramka na naciśnięcie: `01` AUTO, `02` A/C, `03` MAX A/C, `04` / `05` temperatura lewa / prawa (`01` plus, `02` minus), `06` na twarz, `07` na szybę, `08` na nogi, `09` wiatrak, `0A` siła nawiewu (`01` plus, `02` minus), `0B` MONO, `0C` jednostka temperatury (z ekranu ustawień); nagrane ze znacznikami właściciela 19.11.2026 | brak: auto nie zareagowało, program nic nie wysyła |
-| `84` | polecenie ekranu dźwięku | `84 nn vv`: `06` wysokie tony, `05` bas, `03` tłumienie, `04` balans, `09` wybór dźwięku, `02` dźwięk przestrzenny, `0A` głośność; wartość `00` / `01`, znaczenie nieustalone; nagrane ze znacznikami właściciela 19.11.2026 | brak |
+| `84` | polecenie ekranu dźwięku | `84 nn vv`: `06` wysokie tony, `05` bas, `03` fader, `04` balans, `09` wybór dźwięku, `02` dźwięk przestrzenny, `0A` głośność / loudness; wartość `00` / `01`, znaczenie nieustalone; nagrane ze znacznikami właściciela 19.11.2026 | brak |
 
 Radio wysyła **wartość docelową** ustawienia, wyliczoną z własnego obrazu auta (z ramki `38`).
-Jeśli `38` jest błędna, radio wysyła wciąż tę samą wartość.
+Jeśli `38` jest błędna, radio raz po raz wysyła tę samą wartość.
 
 ## Polecenia, które program tylko nazywa {#commands-the-firmware-only-names}
 
@@ -166,12 +167,12 @@ Polecenia radia `84` (wiersze ekranu dźwięku w radiu) i `8A` (przyciski ekranu
 nagrano 19.11.2026 ze znacznikiem właściciela przed każdym naciśnięciem
 (`firmware/test_data/captures/centralka_konsola_20261119_150048.txt`; numery i nazwy są w
 `radios/xp-simple-soft/provenance.md`). Program wypisuje je z nazwami i nic nie wysyła do auta.
-`C2` (tuner) jest rozpoznawane i pomijane. Ramka `C5` nie jest rozpoznawana: widziano ją tylko z
-bajtem długości niezgodnym z danymi, a jej znaczenia nigdy nie zmierzono.
-Zmierzona postać to `2E C5 02 d0 d1 d2 d3 d4 CHK`: bajt długości 2, pięć bajtów danych, suma po
-wszystkich pięciu. Parser odrzuca ją jak dotąd (nic nie przekazuje dalej, bez potwierdzenia) i liczy
-osobno (`length mismatch=` w poleceniu `radio`, `rxLengthMismatch` w API panelu), więc nie widać jej
-już jako jednej złej sumy i trzech bajtów poza ramkami.
+Ramkę `C2` (tuner) program rozpoznaje i pomija. Ramki `C5` program nie rozpoznaje: widziano ją tylko
+z bajtem długości niezgodnym z danymi, a jej znaczenia nigdy nie zmierzono.
+Zmierzona postać to `2E C5 02 d0 d1 d2 d3 d4 CHK`: bajt długości 2, pięć bajtów danych, suma
+kontrolna ze wszystkich pięciu. Parser odrzuca ją jak wcześniej (niczego nie przekazuje dalej, nie
+wysyła potwierdzenia) i liczy ją osobno (`length mismatch=` w poleceniu `radio`, `rxLengthMismatch`
+w API panelu), więc nie pokazuje się już jako jedna zła suma kontrolna i trzy bajty poza ramkami.
 
 ## Nie wiadomo {#not-known}
 

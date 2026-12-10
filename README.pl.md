@@ -20,7 +20,7 @@ zastąpić skrzynkę CAN sprzedawaną razem z radiem.
 > [Tłumaczenia](docs/pl/contributing/translations.md#send-your-work).
 
 > [!WARNING]
-> **Projekt hobbystyczny, udostępniony w obecnym stanie (AS IS), bez żadnej gwarancji.**
+> **Projekt hobbystyczny, udostępniony „tak jak jest” (AS IS), bez żadnej gwarancji.**
 > Używasz go na własne ryzyko, we własnym aucie.
 >
 > - Domyślnie urządzenie **tylko słucha** magistrali auta. Nadawanie wymaga osobnej kompilacji
@@ -50,51 +50,50 @@ Wszystkie ekrany z opisem: [Przegląd panelu](docs/pl/reference/panel-tour.md). 
 
 ## Dla kogo
 
-Dla hobbystów, którzy umieją przylutować małą płytkę, posługują się miernikiem i zbudują program
+Dla hobbystów, którzy umieją przylutować małą płytkę, posługiwać się miernikiem i zbudować program
 w PlatformIO (opisy podają każde polecenie). Co dostajesz, zależy od auta i radia:
 
-- **Peugeot 508 SW (PSA AEE2010) z radiem na Androidzie, które mówi protokołem „XP”:**
+- **Peugeot 508 SW (PSA AEE2010) z radiem na Androidzie, które obsługuje protokół „XP”:**
   urządzenie może zastąpić skrzynkę CAN: przyciski, czujniki parkowania, komputer pokładowy
   i zasilanie radia.
 - **Każde inne auto:** nasłuch i nagrywanie magistrali CAN (kompilacja `listen_generic_wifi`),
   potem rozpoznanie ramek i własny profil auta według opisów
-  [Dostosuj do siebie](docs/pl/make-it-yours/porting-checklist.md). Do radia nic nie
-  idzie, dopóki nie ma twojego profilu.
+  [Dostosuj do siebie](docs/pl/make-it-yours/porting-checklist.md). Dopóki nie ma twojego
+  profilu, do radia nic nie trafia.
 - **Każde inne radio:** „XP” to na razie jedyny protokół radia. Inne radio wymaga nowego
   protokołu w programie ([Przyciski i radio](docs/pl/make-it-yours/radio-mapping.md)).
 
 ## Co robi
 
-- **Słucha magistrali CAN auta**: kontroler ESP32-S3 w trybie nasłuchu, nadajnik modułu CAN
-  wyciszony (nóżka SLNT w stanie wysokim). Wszystkie środowiska kompilacji poza `decoder_tx_wifi`
-  w ogóle nie zawierają kodu nadawania (sprawdza to `firmware/tools/check_no_can_tx.sh`).
-- **Pika przy czujnikach parkowania** z własnego głośnika (moduł wzmacniacza I2S), według
-  ramki `0E1`.
-- **Rozmawia z radiem** w trybie dekodera: UART 38400, protokół „XP” skrzynki Simple Soft.
-  Przyciski kierownicy i panelu środkowego, wykres czujników, komputer pokładowy, temperatura
-  zewnętrzna, stan klimatyzacji, drzwi, stan ustawień pojazdu.
-- **Steruje trzema wyjściami 12 V** w trybie dekodera: ACC (zasilanie radia), podświetlenie,
+- **Słucha magistrali CAN auta** i w domyślnych kompilacjach nigdy nie nadaje. Kod nadawania ma
+  tylko osobna kompilacja `decoder_tx_wifi`; skrypt sprawdza to po każdej kompilacji.
+- **Pika przy czujnikach parkowania** z własnego małego głośnika.
+- **Rozmawia z radiem** w trybie dekoder, tak jak wcześniej skrzynka CAN: przyciski przy kierownicy
+  i panelu środkowego, wykres czujników parkowania, komputer pokładowy, temperatura zewnętrzna,
+  stan klimatyzacji, drzwi i ustawienia pojazdu.
+- **Przełącza trzy linie 12 V** dla radia w trybie dekoder: ACC (zasilanie radia), podświetlenie,
   bieg wsteczny.
-- **Panel WWW** przez własną sieć Wi-Fi (środowiska `*_wifi`): stan, ramki CAN na żywo, konsola,
-  nagrywanie, aktualizacja programu przez Wi-Fi. Języki panelu: angielski, polski, niemiecki,
-  hiszpański, rosyjski, ukraiński (cztery ostatnie to tłumaczenia maszynowe do sprawdzenia).
-- **Konsola USB** 115200 ze stałym formatem linii: ramki jako `can0 ID#DATA`, komentarze od `#`
-  ([Konsola USB](docs/pl/reference/console.md)).
-- **Profil auta i protokół radia wybierane przy kompilacji:** `psa_aee2010` (auto wzorcowe) albo
-  `generic` (dowolne auto, tylko nasłuch); protokół radia `XP` albo `NONE`. Szablon własnego auta:
-  `firmware/lib/car_example` ([Pisanie profilu auta](docs/pl/make-it-yours/write-a-profile.md)).
-- **Testy na komputerze** całej logiki na nagraniach z auta, bez sprzętu
-  ([Testy na komputerze](docs/pl/testing/host-tests.md)).
-- **Opcjonalna kompilacja z nadawaniem** (`decoder_tx_wifi`): domyślnie umie nadać tylko ramkę
-  `15B` (ustawienia pojazdu), sprawdzaną wyłącznie po identyfikatorze i długości, i dopiero po
-  uzbrojeniu. Ramka `1A9` jest tylko w kompilacji z `-DCAN_TX_EXPERIMENTAL=1`. Sterowanie
-  klimatyzacją ramką `364` **nie zadziałało**, więc program jej nie ma.
+- **Panel WWW** przez własną sieć Wi-Fi: stan, ramki CAN na żywo, konsola, nagrywanie,
+  aktualizacja programu. Języki panelu: angielski, polski, niemiecki, hiszpański, rosyjski,
+  ukraiński (cztery ostatnie to tłumaczenia maszynowe do sprawdzenia).
+- **Konsola USB** ze stałym formatem linii, który odczytają narzędzia
+  (zobacz [Konsola USB](docs/pl/reference/console.md)).
+- **Profile aut i protokoły radia wybierane przy kompilacji:** `psa_aee2010` (auto wzorcowe) albo
+  `generic` (dowolne auto, tylko nasłuch); protokół radia `XP` albo `NONE`. Szablon własnego auta
+  jest w `firmware/lib/car_example` (zobacz [Pisanie profilu auta](docs/pl/make-it-yours/write-a-profile.md)).
+- **Testy na komputerze** całej logiki, na nagraniach z auta, bez sprzętu
+  (zobacz [Testy na komputerze](docs/pl/testing/host-tests.md)).
+- **Opcjonalna kompilacja z nadawaniem** (`decoder_tx_wifi`): domyślnie może wysłać tylko jedną
+  ramkę, żądanie ustawień pojazdu `15B` (sprawdzane tylko po identyfikatorze i długości), i to
+  dopiero po uzbrojeniu. Ramka próbna `1A9` istnieje tylko w kompilacji z `-DCAN_TX_EXPERIMENTAL=1`.
+  Sterowanie klimatyzacją z radia w ten sposób **nie zadziałało**. Szczegóły:
+  [Nadawanie na magistralę CAN](docs/pl/safety/transmit.md).
 
-Stan wydania 2.0.0: program w tym repozytorium to przeorganizowana wersja tego, który wcześniej pracował w
-aucie wzorcowym; kompiluje się, przechodzi testy na komputerze i był sprawdzony na stole na płytce
-ESP32-S3-WROOM-1-N16R8. 20.11.2026 przeszedł próbę w jednym aucie, razem z uśpieniem i
-wybudzeniem z magistrali; zabezpieczenia nadawania (po włączeniu zapłonu, rozruch, wsteczny)
-sprawdzają tylko testy na komputerze. Szczegóły: [CHANGELOG.md](CHANGELOG.md).
+Stan wydania 2.0.0: program w tym repozytorium powstał przez przebudowę wersji, która wcześniej pracowała
+w aucie wzorcowym; kompiluje się, przechodzi testy na komputerze i został sprawdzony na stole na płytce
+ESP32-S3-WROOM-1-N16R8. 20.11.2026 przeszedł próbę w jednym aucie, razem z głębokim uśpieniem
+i wybudzeniem z magistrali; zabezpieczenia nadawania (po włączeniu zapłonu, przy rozruchu, na
+wstecznym) sprawdzają tylko testy na komputerze. Szczegóły: [CHANGELOG.md](CHANGELOG.md).
 
 ## Obsługiwane auta
 
@@ -103,7 +102,7 @@ sprawdzają tylko testy na komputerze. Szczegóły: [CHANGELOG.md](CHANGELOG.md)
 | Peugeot 508 SW, 2015 (PSA AEE2010) | `psa_aee2010` | zmierzone w jednym aucie |
 | dowolne auto | `generic` (kompilacja `listen_generic_wifi`) | tylko nasłuch: zapisuje ramki, nic nie wysyła do radia, wyjścia 12 V wyłączone |
 
-W aucie wzorcowym magistrala przy radiu pracuje z prędkością 125 kbit/s (pomiar). Napięcia linii
+W aucie wzorcowym magistrala przy radiu pracuje z prędkością 125 kbit/s (zmierzone). Napięcia linii
 wyglądają na CAN low-speed fault-tolerant (CANH ok. 0,65 V, CANL ok. 4,5 V średnio przy
 włączonym zapłonie); nie jest to jeszcze potwierdzone oscyloskopem. Szczegóły:
 `vehicles/peugeot-508-sw-2015/README.md` i `vehicles/SUPPORTED.md`.
@@ -119,16 +118,16 @@ Opis protokołu, wyłącznie z nagrań: `radios/xp-simple-soft/protocol.md`.
 
 ## Szybki start
 
-Uruchomienie urządzenia na biurku, bez auta. Potrzebujesz płytki ESP32-S3 z 16 MB flash i 8 MB
+Tak uruchomisz urządzenie na biurku, bez auta. Potrzebujesz płytki ESP32-S3 z 16 MB flash i 8 MB
 PSRAM (N16R8) i kabla USB. Pełny opis: [Szybki start](docs/pl/quick-start/flash.md).
 
 1. **Przeczytaj [Bezpieczeństwo](docs/pl/getting-started/safety.md).** Przed tym krokiem nie podłączaj
    niczego do auta.
 2. **Zainstaluj narzędzia.** Zainstaluj [uv](https://docs.astral.sh/uv/); uruchamia PlatformIO bez
    osobnej instalacji. Git for Windows (Git Bash) nie jest potrzebny do wgrania programu:
-   przydaje się do testów na komputerze i do stron działu „Dostosuj do siebie”.
-3. **Zbuduj i wgraj wersję tylko do nasłuchu, z panelem WWW.** Wpisz to w głównym folderze
-   repozytorium (w Windows w PowerShell):
+   przydaje się do testów na komputerze i do stron działu „Dostosuj do siebie” (własne auto albo radio).
+3. **Zbuduj i wgraj kompilację tylko do nasłuchu, z panelem WWW.** Wpisz to w głównym folderze
+   repozytorium (w Windowsie w PowerShellu):
 
    ```
    uvx platformio run -d firmware -e listen_wifi -t upload
@@ -147,26 +146,23 @@ Dalej: [Test na stole](docs/pl/quick-start/bench-test.md), potem
 [Dostosuj do siebie](docs/pl/make-it-yours/porting-checklist.md) dla innego auta albo
 [Montaż w aucie](docs/pl/install-in-car/checklist.md) dla auta wzorcowego.
 
-Nie masz jeszcze płytki? Makieta urządzenia uruchamia panel na komputerze z nagraniem:
+Nie masz jeszcze płytki? Makieta urządzenia uruchomi panel na twoim komputerze, z nagraniem:
 `python -I firmware/tools/mock_device.py firmware/test_data/captures/can_20261111_191045.log`
-(w Linuksie i macOS: `python3`; [Pierwsze uruchomienie](docs/pl/quick-start/first-boot.md)).
+(w Linuksie i macOS: `python3`; zobacz [Pierwsze uruchomienie](docs/pl/quick-start/first-boot.md)).
 
 ## Dokumentacja
-
-Cała dokumentacja jest też po polsku, w `docs/pl/` (tłumaczenie maszynowe, wymaga sprawdzenia;
-wiążący jest tekst angielski w `docs/en/`).
 
 - [Przegląd](docs/pl/index.md) i [Jak to działa](docs/pl/getting-started/how-it-works.md)
 - [Bezpieczeństwo](docs/pl/getting-started/safety.md), [Nadawanie na magistralę CAN](docs/pl/safety/transmit.md),
   [Model zabezpieczeń](docs/pl/safety/security.md)
-- [Sprzęt](docs/pl/hardware/overview.md): płytka prototypowa, lista części, obudowa, okablowanie
+- [Sprzęt](docs/pl/hardware/overview.md): płytka prototypu, lista części, obudowa, okablowanie
 - [Dostosuj do siebie](docs/pl/make-it-yours/porting-checklist.md): nagranie, rozpoznanie i dodanie
   własnego auta
 - [Informacje techniczne](docs/pl/reference/architecture.md): protokół, konsola, API panelu, piny
 - [Rozwiązywanie problemów](docs/pl/troubleshooting/index.md) i [Najczęstsze pytania](docs/pl/troubleshooting/faq.md)
 
 Dokumentację najlepiej czytać jako zbudowaną stronę: z menu, wyszukiwarką i przełącznikiem języków.
-Żeby ją zobaczyć na swoim komputerze, uruchom w głównym folderze repozytorium i otwórz
+Żeby ją zobaczyć na swoim komputerze, uruchom to polecenie w głównym folderze repozytorium i otwórz
 http://127.0.0.1:8000:
 
 ```
@@ -178,7 +174,7 @@ GitHubie; wszystkie linki między nimi działają także tam.
 
 ## Języki
 
-- Dokumentacja: angielski (`docs/en/`, wiążący). Tłumaczenia maszynowe, do sprawdzenia:
+- Dokumentacja: angielski (`docs/en/`, wiążący). Tłumaczenia maszynowe, jeszcze niesprawdzone:
   [polski](docs/pl/index.md) (wszystkie strony), [niemiecki](docs/de/index.md),
   [hiszpański](docs/es/index.md), [rosyjski](docs/ru/index.md), [ukraiński](docs/uk/index.md)
   (po 13 stron); strona bez tłumaczenia pokazuje się po angielsku. Jak pomóc:
@@ -192,7 +188,7 @@ Zobacz [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.
 [ROADMAP.md](ROADMAP.md). Problemy z bezpieczeństwem: [SECURITY.md](SECURITY.md). Zmiany:
 [CHANGELOG.md](CHANGELOG.md).
 
-To projekt hobbystyczny. Pytania i poprawki są mile widziane, ale nie ma obietnicy odpowiedzi
+To projekt hobbystyczny. Pytania i pull requesty są mile widziane, ale nikt nie obiecuje odpowiedzi
 ani poprawki w żadnym terminie.
 
 ## Licencje

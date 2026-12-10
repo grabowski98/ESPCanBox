@@ -29,10 +29,10 @@ Schemat prototypu v1 zawiera już większość prawej kolumny. To punkt wyjścia
 
 ## Pomysły do rozważenia {#ideas-under-consideration}
 
-Pochodzą z wczesnych notatek planistycznych. Żaden nie był sprawdzony.
+Pochodzą z wczesnych notatek planistycznych. Żadnego z nich nie sprawdzono.
 
-- **Transceiver z trybem czuwania** (np. TJA1042T/3, ta sama obudowa co TJA1051T/3), jeśli prąd
-  uśpienia okaże się za duży. W czuwaniu nie odbiera normalnie ramek, więc jedyną sprzętową
+- **Transceiver z trybem czuwania** (np. TJA1042T/3, ten sam footprint co TJA1051T/3), jeśli prąd
+  uśpienia okaże się za duży. W trybie czuwania nie odbiera ramek normalnie, więc jedyną sprzętową
   blokadą nadawania zostałaby zworka TX.
 - **Transceiver low-speed fault-tolerant**, jeśli oscyloskop potwierdzi, że magistrala przy radiu
   auta wzorcowego jest typu low-speed fault-tolerant. Prototyp odbiera ją transceiverem
@@ -48,7 +48,7 @@ Pochodzą z wczesnych notatek planistycznych. Żaden nie był sprawdzony.
 
 ## Własna płytka {#your-own-board}
 
-Nie musisz czekać. Program bierze piny z jednego pliku nagłówkowego na płytkę. Skopiuj
+Nie musisz czekać. Program bierze piny z pliku nagłówkowego, osobnego dla każdej płytki. Skopiuj
 `firmware/boards/board_template.h` do `firmware/boards/board_<name>.h`, wpisz każdy pin, usuń
 linię `#error` i zbuduj z `-DBOARD=CUSTOM -DBOARD_CUSTOM_HEADER='"board_<name>.h"'`
 (przykład w `firmware/platformio_override.sample.ini`). Kompilacja odrzuca GPIO 35-37 i 19/20,

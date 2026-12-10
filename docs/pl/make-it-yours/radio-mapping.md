@@ -8,7 +8,7 @@
 
 Profil auta mówi, **które bity CAN to który przycisk**. Protokół radia mówi, **jaki kod dostaje
 radio dla tego przycisku**. Pomiędzy nimi jest lista logicznych nazw przycisków, `KeyId`. Ta
-strona objaśnia te trzy części i pokazuje, jak zmienić działanie przycisku w radiu, z ponowną
+strona opisuje te trzy części i pokazuje, jak zmienić działanie przycisku w radiu, z ponowną
 kompilacją albo bez niej.
 
 ## Trzy tabele {#three-tables}
@@ -31,18 +31,18 @@ Sprawdza to `tools/check_layering.py`.
 
 | Flaga kompilacji | Protokół | Co robi |
 |---|---|---|
-| `-DRADIO_PROTOCOL=XP` (domyślnie) | `xp` | protokół skrzynki CAN Simple Soft („XP”) do radia Android na platformie FYT, UART 38400 8N1. Używane są tylko polecenia zaobserwowane na przewodzie: [Protokół XP](../reference/xp-protocol.md) |
-| `-DRADIO_PROTOCOL=NONE` | `none` | bez radia: UART nie startuje, żaden przycisk nie ma kodu, nic nigdy nie jest wysyłane |
+| `-DRADIO_PROTOCOL=XP` (domyślnie) | `xp` | protokół skrzynki CAN Simple Soft („XP”) do radia Android na platformie FYT, UART 38400 8N1. Program używa tylko poleceń zaobserwowanych na przewodzie: [Protokół XP](../reference/xp-protocol.md) |
+| `-DRADIO_PROTOCOL=NONE` | `none` | bez radia: UART nie startuje, żaden przycisk nie ma kodu, program nigdy nic nie wysyła |
 | `-DRADIO_PROTOCOL=CUSTOM` | twój | własny protokół w `firmware/lib/radio_<nazwa>`, podany przez `RADIO_PROTOCOL_CUSTOM_HEADER` i `RADIO_PROTOCOL_CUSTOM_OBJECT` (wzór: `firmware/lib/radio_example`). Na CAN tylko nasłuch: kompilacja z nadawaniem kończy się błędem |
 
 `listen_generic_wifi` używa `none`. Twój własny profil w środowisku `listen_mycar` używa `xp`, ale
-w trybie „obok skrzynki” i tak nic nie jest wysyłane do radia.
+w trybie „obok skrzynki” program i tak nic nie wysyła do radia.
 
 > [!NOTE]
 > **Własny protokół radia**
 >
 > Wszystko, co dotyczy jednego radia, jest w jednej strukturze `const`, `RadioProtocol`
-> (`firmware/lib/core/radio_protocol.h`): prędkość UART, ramkowanie ramki do bajtów
+> (`firmware/lib/core/radio_protocol.h`): prędkość UART, zamiana ramki na bajty
 > (`encodeFrame`), parser bajtów od radia (`rxParser`), bajt potwierdzenia, odstęp między ramkami,
 > ramki zasilania, przycisków, czujników parkowania, przeszkody i wersji, kodery danych auta dla
 > ekranu radia, dekodowanie własnych ramek radia oraz dwie tabele: przyciski z zatrzaskiem
@@ -50,25 +50,25 @@ w trybie „obok skrzynki” i tak nic nie jest wysyłane do radia.
 > numer ramki „dane auta” ze stroną lub podtypem w `DATA[0]`, ustaw `stateKeyBytes = 1`, żeby strony
 > nie nadpisywały się w sesji. Część wspólna
 > (`firmware/lib/core/radio_session.h`: kolejka, wysyłanie przy zmianie, powtórzenia, odstęp)
-> i dekoder nie znają numeru ramki żadnego protokołu, więc twój protokół dostaje na linii do radia
-> własne ramkowanie; sprawdza to test hosta `radio_example` na wzorze
-> `firmware/lib/radio_example` (radio wymyślone, kompilowane tylko w testach hosta). Skopiuj wzór do
-> `lib/radio_<nazwa>`, zmień nazwy plików i obiektu, zastąp ramkowanie i ramki ramkami swojego
+> i dekoder nie znają numerów ramek żadnego protokołu, więc twój protokół ma na linii do radia
+> własny format ramek; sprawdza to test na komputerze `radio_example` na wzorze
+> `firmware/lib/radio_example` (radio wymyślone, kompilowane tylko w testach na komputerze). Skopiuj wzór do
+> `lib/radio_<nazwa>`, zmień nazwy plików i obiektu, zastąp format i ramki tymi ze swojego
 > radia i zbuduj z `-DRADIO_PROTOCOL=CUSTOM` (przykładowa sekcja
 > w `firmware/platformio_override.sample.ini`). Polecenia z radia (`decodeCommand`) są tylko
 > zgłaszane: jeśli protokół nie ustawia `commandsUseVsetNumbers` (ustawia je tylko XP), dekoder nie
 > interpretuje numerów ustawień, klimatyzacji ani dźwięku i wypisuje `[radio] command ... not
 > supported`. Protokół `CUSTOM` nie kompiluje się z nadawaniem na CAN, bo zmiana ustawień pojazdu
-> idzie według numerów ustawień XP. Domyślne zamiany przycisków profilu auta działają tylko
-> z protokołem wskazanym w jego `keyRemapProtocol` (profil wzorcowy: `xp`). Nadal po stronie XP,
-> niezależnie od protokołu: panel WWW (nazwy ramek i ramki VIN profilu PSA, źródło radia pokazane
-> kodami źródeł XP, wiersz ustawień „ramka 38”). Nowy protokół trzeba napisać z własnych pomiarów
-> łącza z radiem, nie z dekompilowanych aplikacji ani firmware skrzynek.
+> korzysta z numerów ustawień XP. Domyślne zamiany przycisków profilu auta działają tylko
+> z protokołem wskazanym w jego `keyRemapProtocol` (profil wzorcowy: `xp`). Niezależnie od protokołu
+> panel WWW nadal jest dostosowany do XP (nazwy ramek i ramki VIN profilu PSA, źródło radia pokazane
+> kodami źródeł XP, wiersz ustawień „ramka 38”). Nowy protokół trzeba napisać na podstawie własnych
+> pomiarów łącza z radiem, nie dekompilowanych aplikacji ani programu skrzynek.
 
 ## Przyciski logiczne i kody XP {#logical-buttons-and-xp-codes}
 
 Nazwy opisują przyciski auta wzorcowego (Peugeot 508 SW 2015). Dla swojego auta użyj nazwy
-o najbliższym znaczeniu. Kod XP to to, co radio dostaje w ramce przycisku `20`
+o najbliższym znaczeniu. Kod XP to wartość, którą radio dostaje w ramce przycisku `20`
 (DATA[0] = kod, DATA[1] = 1 wciśnięty, 2 przytrzymany, 0 puszczony). To ramka UART: jej bajty
 danych liczy się od DATA[0], jak na stronie [Protokół radia XP](../reference/xp-protocol.md).
 Bajty CAN na pozostałych stronach liczy się od bajtu 1.
@@ -100,16 +100,17 @@ Bajty CAN na pozostałych stronach liczy się od bajtu 1.
 | `NEXT` / `PREV` | pokrętło kierownicy, jeden ząbek | `17` / `18` |
 | `PANEL_KNOB_UP` / `PANEL_KNOB_DOWN` | pokrętło panelu, jeden ząbek w prawo / w lewo | `81` / `82` |
 
-Status: **zmierzone** (measured). Kody to to, co skrzynka CAN Simple Soft wysyłała radiu dla
+Status: **zmierzone**. Kody to wartości, które skrzynka CAN Simple Soft wysyłała do radia dla
 każdego przycisku, nagrane razem z magistralą CAN na wspólnym zegarze (nagrania
 `can_20261111_190817.log` i `can_20261111_191045.log` w `firmware/test_data/captures/`; źródło
 każdej stałej w `radios/xp-simple-soft/provenance.md`). Przycisk, który wysyła ramkę `0A2`
-(`SOURCE`), jest w notatkach auta wzorcowego opisany na dwa sposoby („SRC” i „przycisk między
-SRC a LIST”); trzeba to jeszcze raz sprawdzić w aucie.
+(`SOURCE`), notatki auta wzorcowego opisują na dwa sposoby („SRC” i „przycisk między SRC
+a LIST”); trzeba to jeszcze raz sprawdzić w aucie.
 
-Jeśli twoje auto ma przycisk bez pasującej nazwy, nową nazwę można dodać do `enum class KeyId`
+Jeśli twoje auto ma przycisk bez pasującej nazwy, możesz dodać nową nazwę do `enum class KeyId`
 w `firmware/lib/core/vehicle_signals.h`, **tylko na końcu listy**, żeby numery istniejących nazw
-się nie zmieniły. Potrzebuje ona też kodu w protokole radia, inaczej nigdy nie zostanie wysłana.
+się nie zmieniły. Nowa nazwa potrzebuje też kodu w protokole radia, inaczej program nigdy jej nie
+wyśle.
 
 ## Domyślne zamiany pochodzą z profilu auta {#default-remappings-come-from-the-car-profile}
 
@@ -132,7 +133,7 @@ więc każdy przycisk dociera do radia z własnym kodem. Pokazuje to test szablo
 Żeby usunąć zamianę w działającym urządzeniu, użyj `map 21 21` w konsoli USB albo sekcji zamiany
 przycisków w panelu WWW.
 
-Przycisk księżyca (`A4`) jest obsługiwany poza tabelą: jest w tabeli przycisków z zatrzaskiem
+Przycisk księżyca (`A4`) program obsługuje poza tabelą: jest w tabeli przycisków z zatrzaskiem
 protokołu XP (`RadioProtocol::latchKeys`), więc pierwsze naciśnięcie wysyła tylko „wciśnięty” (radio
 wygasza ekran), drugie tylko „puszczony”, a przy wyłączeniu zapłonu zatrzaśnięty przycisk dostaje
 „puszczony”. Zamiana dla `A4` nie działa. Inny protokół podaje własne przyciski z zatrzaskiem albo
@@ -168,7 +169,7 @@ udziału auta:
 
 W programie tylko do nasłuchu konsola odpowiada `: not sent (listen mode)` i nic nie wychodzi.
 
-Co niektóre kody robiły w radiu auta wzorcowego, sprawdzone poleceniem `key` (zmierzone:
+Jak radio auta wzorcowego reagowało na niektóre kody, sprawdzone poleceniem `key` (zmierzone:
 próba autora, jedno radio, profil CAN „XP Simple Soft -> Peugeot 508 -> Type 2”):
 
 | Kod | Reakcja |
@@ -188,8 +189,8 @@ swoim radiu i zapisz, co zrobił.
 
 ## Co jeszcze trafia do radia z twoim profilem {#what-else-goes-to-the-radio-with-your-profile}
 
-Z protokołem XP i profilem innym niż wzorcowy radio dostaje tylko te ramki (zmierzone: test na
-komputerze profilu szablonu, `firmware/test_host/expected/example_car.txt`):
+Z protokołem XP i profilem innym niż wzorcowy radio dostaje tylko te ramki (zmierzone: test na komputerze
+dla profilu szablonu, `firmware/test_host/expected/example_car.txt`):
 
 | Polecenie XP | Treść | Z twojego profilu |
 |---|---|---|
@@ -208,7 +209,7 @@ Dane auta dla ekranu radia pochodzą z opcjonalnych funkcji twojego profilu:
 - `21` stan klimatyzacji: `decodeClimate`;
 - `29` kąt skrętu kierownicy: `decodeSteering`.
 
-Ramka, której funkcja w twoim profilu to `nullptr`, nigdy nie jest wysyłana. Kodery XP są
+Ramki, której funkcja w twoim profilu to `nullptr`, program nigdy nie wysyła. Kodery XP są
 w `firmware/lib/radio_xp/xp_signals.h`. Zmiana ustawień pojazdu z radia (polecenie `80`) działa
 tylko z profilem wzorcowym.
 

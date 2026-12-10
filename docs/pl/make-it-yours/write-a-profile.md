@@ -12,25 +12,25 @@ stała struktura w C++ (`vehicle::CarProfile`, zdefiniowana w `firmware/lib/core
 wkompilowana w program. Profil wybierasz przy budowaniu programu; nie da się go zmienić w trakcie
 pracy urządzenia.
 
-Ta strona prowadzi od zdekodowanych ramek do profilu, który się kompiluje. Następna strona,
+Ta strona prowadzi cię od zdekodowanych ramek do profilu, który się kompiluje. Następna strona,
 [Testowanie profilu](test-your-profile.md), sprawdza go na nagraniu na twoim komputerze.
 
-Każdy krok tej strony wypróbowano na kopii repozytorium z wymyślonym autem. Tam, gdzie coś poszło
+Każdy krok z tej strony sprawdzono na kopii repozytorium z wymyślonym autem. Tam, gdzie coś poszło
 źle, strona o tym mówi i pokazuje komunikat, który zobaczysz.
 
 > [!CAUTION]
 > **Własny profil na magistrali auta tylko słucha**
 >
 > Profil zbudowany z `-DCAR_PROFILE=CUSTOM` nigdy nie może nadawać na magistralę CAN auta.
-> Środowisko z nadawaniem `decoder_tx_wifi` odmawia kompilacji z takim profilem i zatrzymuje się
-> z komunikatem
+> Środowisko z nadawaniem `decoder_tx_wifi` nie buduje się z takim profilem: kompilacja
+> zatrzymuje się z komunikatem
 > `CAN transmit is not allowed with CAR_PROFILE=CUSTOM (listen-only; add a named profile in src/config.h)`.
-> Nie próbuj tego obchodzić. Nadawanie dla nowego auta wymaga zmierzonych ramek, sprawdzania
-> treści zapisanego w kodzie i testów: zob. [Nadawanie na magistralę CAN](../safety/transmit.md).
+> Nie próbuj tego obchodzić. Nadawanie w nowym aucie wymaga zmierzonych ramek, kontroli treści
+> zapisanych w kodzie i testów: zob. [Nadawanie na magistralę CAN](../safety/transmit.md).
 
 ## Co obejmuje profil {#what-a-profile-covers}
 
-Wyjaśnij to sobie, zanim zaczniesz. Profil niesie tylko część tego, co urządzenie robi w aucie
+Zrozum to, zanim zaczniesz. Profil obejmuje tylko część tego, co urządzenie robi w aucie
 wzorcowym (Peugeot 508 SW 2015, profil `psa_aee2010`).
 
 | Funkcja | Przez twój profil | Uwagi |
@@ -43,7 +43,7 @@ wzorcowym (Peugeot 508 SW 2015, profil `psa_aee2010`).
 | Lista dozwolonych ramek | **nie**: pole zostaje puste (`nullptr, 0`) | profil `CUSTOM` nie może nadawać (zob. wyżej) |
 | Ramki, które niosą VIN | wpisane, tylko informacyjnie | `privacyIds`; program z tego nie korzysta |
 | Drzwi, bagażnik i maska | tak | funkcja `decodeDoors` -> `vehicle::DoorState` |
-| Komputer pokładowy | tak, z ograniczeniem | funkcja `decodeTrip` -> `vehicle::TripData`. Wartości zachowują kodowanie auta wzorcowego (ich znaczenie nie jest sprawdzone): wypełniaj je tylko wtedy, gdy twoje auto używa tego samego |
+| Komputer pokładowy | tak, z ograniczeniem | funkcja `decodeTrip` -> `vehicle::TripData`. Wartości mają kodowanie auta wzorcowego (ich znaczenie nie jest sprawdzone): wypełniaj je tylko wtedy, gdy twoje auto używa tego samego |
 | Temperatura zewnętrzna, tryb ekonomiczny | tak | funkcje `decodeOutsideTemp`, `decodeEcoMode` |
 | Stan klimatyzacji | tak | funkcja `decodeClimate` -> `vehicle::ClimateState` |
 | Kąt skrętu kierownicy | tak, z ograniczeniem | funkcja `decodeSteering`; skala niesprawdzona w aucie wzorcowym |
@@ -52,12 +52,12 @@ wzorcowym (Peugeot 508 SW 2015, profil `psa_aee2010`).
 
 Dane auta dla ekranu radia (od drzwi do ustawień pojazdu) są opcjonalne: zostaw wskaźnik
 `nullptr`, a radio nigdy nie dostanie tych danych. Każda funkcja wypełnia typ neutralny
-z `firmware/lib/core/vehicle_signals.h`; protokół radia zamienia go na własną ramkę. Wylicza je
+z `firmware/lib/core/vehicle_signals.h`; protokół radia zamienia go na własną ramkę. Wymienia je
 podrozdział „Dane auta dla ekranu radia” w kroku 3.
 
 Z protokołem radia XP profil innego auta daje więc radiu: stan zasilania (ACC), wciśnięcia
 przycisków, obraz czujników parkowania, znacznik przeszkody i każdą funkcję danych auta, którą
-profil wypełni. Zmiana ustawień pojazdu z radia zostaje przy aucie wzorcowym.
+profil wypełni. Zmiana ustawień pojazdu z radia zostaje tylko w aucie wzorcowym.
 
 ## Zanim zaczniesz {#before-you-start}
 
@@ -66,7 +66,7 @@ Potrzebujesz:
 - prędkości transmisji, przewodów CAN i rodzaju magistrali twojego auta
   ([Znajdź swoją magistralę](find-your-bus.md));
 - nagrania ze znacznikami ([Nagrywanie magistrali](record.md));
-- zdekodowanych ramek i bitów ([Dekodowanie ramek](decode.md)). Zapisz każdy z jego statusem,
+- zdekodowanych ramek i bitów ([Dekodowanie ramek](decode.md)). Zapisz każdą pozycję z jej statusem,
   **zmierzone** (measured) albo **niezweryfikowane** (unverified), w kopii
   `vehicles/_template/README.md`;
 - narzędzi do budowania ze strony [Wgraj program](../quick-start/flash.md): `uv` oraz, na
@@ -155,16 +155,16 @@ Pola stałej profilu, po kolei:
 | `decodeParking` | twoja funkcja czujników parkowania albo `nullptr` |
 | `decodeBody` | twoja funkcja zapłonu i wstecznego albo `nullptr` |
 | `decodeLights` | twoja funkcja świateł albo `nullptr` |
-| `powerOutputs` | `true` tylko wtedy, gdy `decodeBody` niezawodnie czyta zapłon; `false` trzyma wszystkie wyjścia 12 V wyłączone |
+| `powerOutputs` | `true` tylko wtedy, gdy `decodeBody` niezawodnie czyta zapłon; `false` zostawia wszystkie wyjścia 12 V wyłączone |
 | `keyRemapDefaults`, `keyRemapDefaultCount` | `nullptr, 0`: każdy przycisk dociera do radia z własnym kodem. Wiersze `{from, to}` (kody protokołu radia, z którym budujesz: kody XP przy protokole domyślnym, twoje kody przy `-DRADIO_PROTOCOL=CUSTOM`) tylko dla zamian, które chcesz mieć domyślnie; zobacz [Przyciski i radio](radio-mapping.md#default-remappings-come-from-the-car-profile) |
 
-`nullptr` jest zawsze dozwolony: ten sygnał nigdy wtedy nie powstaje.
+`nullptr` możesz wpisać zawsze: wtedy ten sygnał nigdy nie powstaje.
 
 ### Numery bajtów w kodzie zaczynają się od 0 {#byte-numbers-in-code-start-at-0}
 
 Dokumentacja i strony pojazdów liczą bajty CAN od **1** (bajt 1 = pierwszy bajt danych). W C++
 pierwszy bajt to `f.data[0]`, a pole `byteIndex` w tabelach to ten sam indeks. Przycisk zapisany
-jako „bajt 1, bit 2” to więc `byteIndex 0, mask 0x04`. Sprawdź to dwa razy: to najłatwiejszy błąd.
+jako „bajt 1, bit 2” to więc `byteIndex 0, mask 0x04`. Sprawdź to dwa razy: o ten błąd najłatwiej.
 
 ### Prędkość transmisji {#bit-rate}
 
@@ -174,9 +174,9 @@ stanu zaświeci na czerwono, a wyjścia 12 V zostaną wyłączone. To stan bezpi
 
 ### Zapłon i wsteczny: `decodeBody` {#ignition-and-reverse-decodebody}
 
-Funkcja dostaje każdą odebraną ramkę. Zwraca `false` dla każdej ramki, która nie jest jej, albo
+Funkcja dostaje każdą odebraną ramkę. Zwraca `false` dla każdej ramki, która nie jest jej albo
 jest za krótka, i `true`, gdy wypełni `out`. Zawsze najpierw sprawdź ID i długość; nigdy nie czytaj
-poza długością.
+poza długością ramki.
 
 Program nie używa bezpośrednio bajtu zapłonu twojego auta. Zamieniasz go na niezależny od auta
 typ `vehicle::Ignition` (`firmware/lib/core/vehicle_signals.h`):
@@ -188,7 +188,7 @@ typ `vehicle::Ignition` (`firmware/lib/core/vehicle_signals.h`):
 | `ENGINE` | silnik pracuje |
 | `TRANSITION` | wszystko inne, co nie jest wyłączeniem: rozruch, wyłączanie, wartość, której nie znasz |
 
-Surową wartość z twojego auta zachowaj w `ignitionRaw`. Jest pokazywana tylko w konsoli i w panelu.
+Surową wartość z twojego auta zachowaj w `ignitionRaw`. Widać ją tylko w konsoli i w panelu.
 
 Przykład z wymyślonego auta tego samouczka (ramka `2C0`: bajt 2 = zapłon, bajt 4 bit 6 =
 wsteczny):
@@ -208,11 +208,11 @@ bool decodeBody(const CanFrame& f, vehicle::BodyState& out) {
 }
 ```
 
-Jak używa tego wspólna logika (`firmware/lib/core/power_policy.h`):
+Jak korzysta z tego wspólna logika (`firmware/lib/core/power_policy.h`):
 
 - ACC jest włączone w każdym stanie poza `OFF`, więc rozruch nie wyłącza radia.
 - ACC wyłącza się 2,5 s po przejściu zapłonu na `OFF`.
-- Ramka musi przychodzić stale. Jeśli nie ma jej dłużej niż 1 s, zapłon liczy się jako wyłączony
+- Ramka musi przychodzić stale. Jeśli nie ma jej dłużej niż 1 s, zapłon uznaje się za wyłączony
   ([jak zmierzyć okres](decode.md#how-often-a-frame-comes)).
   W aucie wzorcowym ramka zapłonu `0F6` przychodzi co 500 ms (zmierzone: nagranie
   `can_20261111_191045.log`). Jeśli twoja ramka zapłonu przychodzi rzadziej niż raz na sekundę,
@@ -221,10 +221,10 @@ Jak używa tego wspólna logika (`firmware/lib/core/power_policy.h`):
 
 ### Światła: `decodeLights` {#lights-decodelights}
 
-Ten sam wzór: sprawdź ID i długość, ustaw `lightsOn`, zwróć `true`. Wyjście podświetlenia jest
+Ten sam schemat: sprawdź ID i długość, ustaw `lightsOn`, zwróć `true`. Wyjście podświetlenia jest
 włączone tylko wtedy, gdy zapłon jest włączony **i** ramka świateł przyszła w ciągu ostatniej
-sekundy ([jak zmierzyć okres](decode.md#how-often-a-frame-comes)). Auto, które wysyła stan świateł tylko przy zmianie, straci wyjście podświetlenia po
-sekundzie.
+sekundy ([jak zmierzyć okres](decode.md#how-often-a-frame-comes)). Auto, które wysyła stan
+świateł tylko przy zmianie, straci wyjście podświetlenia po sekundzie.
 
 ### Czujniki parkowania: `decodeParking` {#parking-sensors-decodeparking}
 
@@ -232,7 +232,7 @@ Wypełnij `vehicle::ParkingState` z tym samym znaczeniem co w aucie wzorcowym:
 
 | Pole | Znaczenie |
 |---|---|
-| `rearStatus`, `frontStatus` | `4` (`PARK_ACTIVE`) = działa. Pikanie używa tylko strony ze stanem 4. Inne wartości: 1 usterka, 2 wyłączone przez kierowcę, 5 oczekiwanie, 6 niesprawne |
+| `rearStatus`, `frontStatus` | `4` (`PARK_ACTIVE`) = działa. Pikanie bierze pod uwagę tylko stronę ze stanem 4. Inne wartości: 1 usterka, 2 wyłączone przez kierowcę, 5 oczekiwanie, 6 niesprawne |
 | `rearLeft` ... `frontRight` | strefy 0 do 7: 0 = bardzo blisko, 7 = daleko albo brak przeszkody. Ogranicz swoje wartości do 0..7 |
 | `soundRequest`, `soundFront` | auto prosi o dźwięk; z przodu (`true`) albo z tyłu |
 | `intervalRaw` | `0x00` = ton ciągły, `0x3F` = bez piknięć, wartości pośrednie = coraz bliżej |
@@ -251,7 +251,7 @@ Co urządzenie z tym robi (`firmware/lib/core/parking_beeper.h`):
 
 ### Dane auta dla ekranu radia {#car-data-for-the-radio-screen}
 
-Siedem funkcji opcjonalnych, wszystkie według tych samych zasad: najpierw sprawdź ID i długość,
+Siedem opcjonalnych funkcji, wszystkie według tych samych zasad: najpierw sprawdź ID i długość,
 wypełnij typ neutralny, ustaw jego znacznik `valid`, zwróć `true` (albo bity strony lub zmiany).
 `firmware/lib/car_example/profile_example.cpp` pokazuje `decodeDoors` i `decodeTrip`.
 
@@ -271,7 +271,7 @@ wypełnij typ neutralny, ustaw jego znacznik `valid`, zwróć `true` (albo bity 
 
 Funkcje z argumentem `io` (komputer pokładowy, klimatyzacja, drzwi, ustawienia) dostają stan,
 który dekoder przechowuje między ramkami. Zmieniaj tylko to, co mówi twoja ramka, żeby kilka ramek
-mogło złożyć jeden stan.
+mogło złożyć się na jeden stan.
 
 ### Przyciski: tabela `keys` {#buttons-the-keys-table}
 
@@ -285,7 +285,7 @@ Przycisk liczy się jako wciśnięty, dopóki w ramce `canId` zachodzi `(data[by
 Zasady z kodu (`firmware/lib/core/car_profile.h`, `firmware/lib/app/xp_keys.h`):
 
 - kolejność wierszy to kolejność dopasowania i kolejność zdarzeń dla radia;
-- używanych jest najwyżej 32 wierszy;
+- program używa najwyżej 32 wierszy;
 - ramka krótsza niż `byteIndex + 1` jest dla tego wiersza pomijana;
 - wiersz, którego wzór występuje, gdy nic nie jest wciśnięte, zgłasza przycisk przytrzymany cały
   czas. Przy `value` = `0x00` łatwo o to; daj każdemu wierszowi wzór, który powstaje tylko przy
@@ -293,7 +293,7 @@ Zasady z kodu (`firmware/lib/core/car_profile.h`, `firmware/lib/app/xp_keys.h`):
 - wciśnięcie = jedno zdarzenie od razu, potem co 200 ms „przytrzymany”, dopóki wzór trwa, potem
   „puszczony”.
 
-Dwa sposoby kodowania przycisków przez auto, oba spotykane w praktyce:
+Auto może kodować przyciski na dwa sposoby; oba spotyka się w praktyce:
 
 ```cpp
 // one bit per button (template car: byte 1 bit 0 = volume +, bit 1 = volume -)
@@ -305,13 +305,13 @@ Dwa sposoby kodowania przycisków przez auto, oba spotykane w praktyce:
 {0x1F0, 0, 0x0F, 0x02, KeyId::VOLUME_DOWN},
 ```
 
-Profil wzorcowy też używa drugiego sposobu: w ramce `21F` bajt 1 maska `0C` daje głośność +
-(`08`), głośność - (`04`) i oba naraz, wyciszenie (`0C`) (zmierzone: nagrania
-`can_20261111_190817.log` i `can_20261111_191045.log`, CAN i linia skrzynki CAN do radia na
+Profil wzorcowy też używa drugiego sposobu: w ramce `21F` maska `0C` w bajcie 1 daje głośność +
+(`08`), głośność - (`04`), a oba naraz wyciszenie (`0C`) (zmierzone: nagrania
+`can_20261111_190817.log` i `can_20261111_191045.log`, CAN i linia od skrzynki CAN do radia na
 wspólnym zegarze).
 
-Nazwy (`KeyId`) to przyciski logiczne. Jaki kod dostaje radio dla każdej nazwy, to zadanie
-protokołu radia: zob. [Przyciski i radio](radio-mapping.md).
+Nazwy (`KeyId`) to przyciski logiczne. O tym, jaki kod dostaje radio dla każdej nazwy, decyduje
+protokół radia: zob. [Przyciski i radio](radio-mapping.md).
 
 ### Pokrętła: tabela `knobs` {#rotary-knobs-the-knobs-table}
 
@@ -321,18 +321,18 @@ Pokrętło to 8-bitowy licznik w jednym bajcie ramki:
 {canId, byteIndex, onIncrease, onDecrease}
 ```
 
-Krok licznika +1 to jeden ząbek `onIncrease`, -1 to jeden ząbek `onDecrease`. Na jedną ramkę
-zgłaszane są najwyżej 4 ząbki i używane są najwyżej 4 wiersze pokręteł. Pierwsza ramka tylko
+Krok licznika +1 to jeden ząbek `onIncrease`, -1 to jeden ząbek `onDecrease`. Z jednej ramki
+program zgłasza najwyżej 4 ząbki i używa najwyżej 4 wierszy pokręteł. Pierwsza ramka tylko
 ustawia wartość początkową. Jeśli twoje pokrętło liczy w dół, gdy kręcisz je „do przodu”, zamień
-obie nazwy, tak jak robi profil wzorcowy dla ramki `21F`.
+obie nazwy, tak jak robi to profil wzorcowy dla ramki `21F`.
 
 ## Krok 4: zbuduj {#step-4-build-it}
 
-Twój profil wybierają trzy flagi kompilacji, bez zmieniania czegokolwiek w `src/`. Plik
+Swój profil wybierasz trzema flagami kompilacji, niczego nie zmieniając w `src/`. Plik
 `firmware/platformio_override.sample.ini` ma już środowisko dla profilu o nazwie `mine`:
 
-1. Skopiuj `firmware/platformio_override.sample.ini` do `firmware/platformio_override.ini`. Nowy
-   plik nie jest śledzony przez Git; `platformio.ini` wczytuje go automatycznie.
+1. Skopiuj `firmware/platformio_override.sample.ini` do `firmware/platformio_override.ini`. Git
+   nie śledzi nowego pliku; `platformio.ini` wczytuje go automatycznie.
 2. Jeśli twój profil nie nazywa się `mine`, zmień sekcję `listen_mycar` tak, żeby wyglądała jak
    niżej, ze swoją nazwą zamiast `<name>` i `<Name>`:
 
@@ -367,15 +367,15 @@ Twój profil wybierają trzy flagi kompilacji, bez zmieniania czegokolwiek w `sr
     Oczekiwany wynik: przy starcie `# profile: car=mine radio=xp board=proto_v1`. Port i tryb bootloadera:
     [Wgraj program](../quick-start/flash.md).
 
-`listen_mycar` to program tylko do nasłuchu, w trybie „obok skrzynki”: dekoduje twoje auto, pika
-czujnikami parkowania z głośnika urządzenia i wypisuje linie konsoli, ale nic nie wysyła do radia
-i trzyma wyjścia 12 V wyłączone. W konsoli wpisz `keys`, żeby wypisywać każde zdarzenie
-przycisku, `dump`, żeby wypisywać każdą ramkę CAN.
+`listen_mycar` to program tylko do nasłuchu, w trybie „obok skrzynki”: dekoduje twoje auto,
+odtwarza piknięcia czujników parkowania z głośnika urządzenia i wypisuje linie konsoli, ale nic
+nie wysyła do radia i nie włącza wyjść 12 V. W konsoli wpisz `keys`, żeby wypisywać każde
+zdarzenie przycisku, a `dump`, żeby wypisywać każdą ramkę CAN.
 
 ### Tryb dekoder z twoim profilem {#decoder-mode-with-your-profile}
 
 Żeby sterować radiem (ramki UART, ACC, wyjścia podświetlenia i wstecznego), dodaj drugą sekcję do
-`platformio_override.ini`. Tę zbudowano z powodzeniem w przebiegu samouczka:
+`platformio_override.ini`. Ta sekcja zbudowała się bez błędów, gdy sprawdzano samouczek:
 
 ```ini
 [env:decoder_mycar]
@@ -402,20 +402,20 @@ build_flags =
 
 | Próba | Wynik |
 |---|---|
-| `decoder_tx_wifi` z `-DCAR_PROFILE=CUSTOM` | `#error "CAN transmit is not allowed with CAR_PROFILE=CUSTOM ..."` (wypróbowane w przebiegu samouczka) |
+| `decoder_tx_wifi` z `-DCAR_PROFILE=CUSTOM` | `#error "CAN transmit is not allowed with CAR_PROFILE=CUSTOM ..."` (wypróbowane przy sprawdzaniu samouczka) |
 | `decoder_tx_wifi` z `-DCAR_PROFILE=GENERIC` | `#error "CAN transmit is not allowed with CAR_PROFILE=GENERIC ..."` (sprawdza `tools/check_tx_profile_lock.sh`) |
 | `-DCAR_PROFILE=EXAMPLE` w dowolnym środowisku | `#error "CAR_PROFILE=EXAMPLE is a template for the host tests only ..."` |
 | `CUSTOM` bez flagi nagłówka albo obiektu | `#error "CAR_PROFILE=CUSTOM needs ..."` |
 
 ## Nie zaczynaj od profilu wzorcowego {#do-not-start-from-the-reference-profile}
 
-Zamiast szablonu mógłbyś skopiować `firmware/lib/car_psa_aee2010/`. Wiedz, co się wtedy stanie:
+Zamiast szablonu możesz skopiować `firmware/lib/car_psa_aee2010/`. Musisz wtedy wiedzieć, co się stanie:
 jeśli twój profil zachowa funkcje wzorcowe, dekoduje ID ramek auta wzorcowego (drzwi, ustawienia,
 komputer pokładowy, klimatyzacja). Jeśli zachowa też `psa::decodeBodyState` dla zapłonu, program
 potraktuje twoje auto jako auto PSA AEE2010 także przy zmianie ustawień i warunkach nadawania
-(`firmware/lib/app/decoder.cpp`, `Decoder::begin`). To jest dobre tylko dla auta, o którym pomiar wykazał, że używa tych samych
-ramek. Każdą ramkę innego auta traktuj jako **niezweryfikowaną**, dopóki jej nie nagrasz, nawet
-w modelu blisko spokrewnionym z autem wzorcowym.
+(`firmware/lib/app/decoder.cpp`, `Decoder::begin`). Ma to sens tylko w aucie, o którym pomiar
+wykazał, że używa tych samych ramek. Każdą ramkę innego auta traktuj jako **niezweryfikowaną**,
+dopóki jej nie nagrasz, nawet w modelu blisko spokrewnionym z autem wzorcowym.
 
 ## Typowe błędy {#common-mistakes}
 

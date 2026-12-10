@@ -26,9 +26,9 @@ Dowody:
 
 | Fakt | Status |
 |---|---|
-| dolny 1 (żółty) wtyczki skrzynki CAN ma ciągłość z pinem 12 Quadlocka, który jest +12 V | zmierzone (measured): próbnik ciągłości. To, że to +12 V jest stałe (pod napięciem przy wyjętym kluczyku), jest założeniem: napięcia w aucie nie zmierzono |
+| dolny 1 (żółty) wtyczki skrzynki CAN ma ciągłość z pinem 12 Quadlocka, który jest +12 V | zmierzone: próbnik ciągłości. To, że te +12 V są stałe (pod napięciem przy wyjętym kluczyku), jest założeniem: napięcia w aucie nie zmierzono |
 | górny 1 (czarny) wtyczki skrzynki CAN to masa, ciągłość z pinem 16 Quadlocka | zmierzone: próbnik ciągłości |
-| ACC IN radia (pin 15 jego 16-pinowej wtyczki zasilania) jest zasilany z wyjścia skrzynki CAN, nie z auta | zmierzone: wypięcie skrzynki przy pracującym silniku radio odebrało jako „utrata ACC” (log radia). Która pozycja wtyczki go niesie (dolny 3, czerwony), wynika z koloru przewodu i przebiegu wiązki; ciągłości nie zapisano |
+| ACC IN radia (pin 15 jego 16-pinowej wtyczki zasilania) jest zasilany z wyjścia skrzynki CAN, nie z auta | zmierzone: wypięcie skrzynki przy pracującym silniku radio odebrało jako „utrata ACC” (log radia). Pozycję wtyczki z tym przewodem (dolny 3, czerwony) ustalono z koloru przewodu i przebiegu wiązki; ciągłości nie zapisano |
 | po wyjęciu kluczyka na magistrali jest pełny ruch przez około 100 s, potem 14 s samej ramki `036`, potem cisza aż do otwarcia auta | zmierzone: nagranie tylko do nasłuchu |
 
 Pełna mapa wiązki: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
@@ -57,7 +57,7 @@ Pełna mapa wiązki: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
 
 ## Krok 1: ustal, czym jest twój przewód zasilania {#step-1-find-out-what-your-supply-wire-is}
 
-Miernik na napięciu stałym, minus na dobrej masie.
+Ustaw miernik na napięcie stałe, sondę minus przyłóż do dobrej masy.
 
 1. Zapłon włączony: przewód musi pokazywać napięcie akumulatora (około 12 do 14,5 V).
 2. Zapłon wyłączony, kluczyk wyjęty: przewód stały = nadal około 12 V, przewód załączany = 0 V.
@@ -74,7 +74,7 @@ Tak była zasilana skrzynka CAN w aucie wzorcowym. Urządzenie może utrzymać A
 śledzić auto, aż magistrala ucichnie, a potem zasnąć. To jedyny wariant dla trybu dekoder, jeśli
 chcesz, żeby radio zachowywało się tak jak ze skrzynką.
 
-Koszt: urządzenie jest cały czas podłączone do akumulatora. Jeśli nie zaśnie, rozładuje
+Wada: urządzenie jest cały czas podłączone do akumulatora. Jeśli nie zaśnie, rozładuje
 akumulator. Sprawdź to w kroku 3.
 
 ### Wariant B: +12 V załączane, ze skrzynki bezpieczników {#option-b-12-v-switched-from-the-fuse-box}
@@ -100,8 +100,8 @@ przez rozgałęźnik bezpiecznika („add-a-fuse”) w skrzynce bezpieczników.
       wiązki (dolny 1 w wiązce wzorcowej) z J5-4. Zaizoluj ten przewód urządzenia.
 4. Masę i CAN zostaw bez zmian.
 5. Sprawdź przy wyłączonym zapłonie: urządzenie ma 0 V na J5-4, a radio nadal ma swoje stałe B+
-   (w radiu wzorcowym pin 08 jego wtyczki zasilania, niezweryfikowane (unverified): rysunek
-   sprzedawcy radia). Jeśli na J5-4 nadal jest 12 V, jest on wciąż połączony z przewodem stałym:
+   (w radiu wzorcowym pin 08 jego wtyczki zasilania, niezweryfikowane: rysunek
+   sprzedawcy radia). Jeśli na J5-4 nadal jest 12 V, zacisk wciąż jest połączony z przewodem stałym:
    znajdź to połączenie, zanim pójdziesz dalej.
 
 Co się zmienia:
@@ -129,20 +129,20 @@ Zrób to raz z urządzeniem i raz bez niego.
 
 1. Auto zamknięte, wszystkie drzwi zamknięte. Poczekaj, aż auto zaśnie (w aucie wzorcowym
    magistrala milknie około dwóch minut po wyjęciu kluczyka).
-2. Miernik na zakresie 10 A prądu stałego. Jedną sondę przypnij do bieguna minus akumulatora,
+2. Ustaw miernik na zakres 10 A prądu stałego. Jedną sondę przypnij do bieguna minus akumulatora,
    drugą do klemy minusowej.
 3. Poluzuj klemę i zdejmij ją z bieguna. Prąd płynie teraz przez miernik.
 4. Poczekaj, aż odczyt się ustali: auto może się obudzić i znowu zasnąć.
 5. Zapisz wartość. Nie otwieraj drzwi i nie uruchamiaj silnika, gdy miernik jest w obwodzie.
 6. Załóż klemę z powrotem na biegun, zanim odepniesz miernik.
 
-Porównaj obie wartości. Różnica to koszt urządzenia na postoju.
+Porównaj obie wartości. Różnica to prąd, który urządzenie pobiera na postoju.
 
 ## Napięcie akumulatora w konsoli {#the-battery-voltage-in-the-console}
 
-Na prototypie v1 dzielnik mierzy zasilanie. `stat` wypisuje je jako `supply=12.31V (after the
+W prototypie v1 napięcie zasilania mierzy dzielnik. `stat` wypisuje je jako `supply=12.31V (after the
 diode)`: wartość jest **za diodą wejściową**, około 0,8 V (0,7-0,9 V) poniżej napięcia akumulatora
-(spadku na diodzie nie zmierzono dokładnie). Przy zasilaniu tylko z USB, bez 12 V, linia mówi
+(spadku na diodzie nie zmierzono dokładnie). Przy zasilaniu tylko z USB, bez 12 V, linia pokazuje
 `supply=no 12V`.
 
 ## ACC do radia: co robi który tryb {#acc-to-the-radio-which-mode-does-what}

@@ -6,16 +6,16 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-Urządzenie to płytka z ESP32-S3, która stoi między autem a radiem na Androidzie, w miejscu
+Urządzenie to płytka z ESP32-S3, która pracuje między autem a radiem na Androidzie, w miejscu
 skrzynki CAN z zestawu radia. Ta część opisuje jedyny sprzęt, jaki na razie istnieje:
 **prototyp v1**, wytrawioną w domu płytkę bazową na gotowe moduły. Fabryczna **płytka v2** jest
-zaprojektowana i w produkcji, ale jeszcze niezmontowana i nieprzetestowana: zobacz `hardware/board-v2/`
+zaprojektowana i w produkcji, ale jeszcze jej nie zmontowano ani nie przetestowano: zobacz `hardware/board-v2/`
 (README, obudowa) i [Przyszłe płytki](future-boards.md).
 
 > [!WARNING]
 > **Dowód koncepcji, nie produkt**
 >
-> Powstała jedna płytka prototypu: wytrawiona, zmontowana i użyta w aucie wzorcowym (Peugeot 508 SW).
+> Powstała jedna płytka prototypu: wytrawiona w domu, zmontowana i użyta w aucie wzorcowym (Peugeot 508 SW).
 > Publikujemy ją, żebyś zobaczył działający układ i mógł go skopiować na własne ryzyko. Nie ma
 > plików Gerber ani plików produkcyjnych. Jeśli ją budujesz, sprawdzaj każdy krok miernikiem.
 
@@ -28,7 +28,7 @@ Prototyp to płytka bazowa: trudne części to moduły wkładane w gniazda.
 | Procesor | płytka deweloperska ESP32-S3 z ESP32-S3-WROOM-1-N16R8 (autor użył Waveshare ESP32-S3-DEV-KIT-N16R8), w dwóch gniazdach 1x22 | uruchamia program, USB, Wi-Fi |
 | CAN | moduł Adafruit CAN Pal (transceiver TJA1051T/3), gniazdo 1x7 | zamienia parę przewodów CAN na sygnały logiczne dla ESP32 |
 | Dźwięk | moduł wzmacniacza I2S MAX98357A, gniazdo 1x7 | piknięcia czujników parkowania z małego głośnika |
-| Zasilanie | bezpiecznik polimerowy, dioda przed odwrotną polaryzacją, ogranicznik przepięć (TVS), moduł DC/DC Traco TSR 1-2450 (12 V na 5 V) | zasila płytkę ze stałego 12 V auta |
+| Zasilanie | bezpiecznik polimerowy, dioda przed odwrotną polaryzacją, ogranicznik przepięć (TVS), moduł DC/DC Traco TSR 1-2450 (12 V na 5 V) | zasila płytkę ze stałego plusa 12 V auta |
 | Napięcie akumulatora | dzielnik 470k / 100k na nóżkę ADC | pokazuje napięcie zasilania w konsoli i w panelu |
 | UART do radia | dwa rezystory szeregowe | łącze szeregowe z radiem (tryb dekoder) |
 | Wyjścia 12 V | trzy klucze P-MOSFET po stronie plusa: ACC, podświetlenie (ILL), wsteczny (REV) | załączają wejścia ACC, ILL i REVERSE radia (tryb dekoder) |
@@ -57,7 +57,7 @@ Zobacz [Schemat](schematic.md).
 Zbuduj płytkę tak, jak jest narysowana: JP1 pusta, bez przewodu do GPIO6. Wtedy moduł CAN nie może
 nadawać: jego wejście SLNT (tryb cichy) jest podciągnięte do plusa rezystorem 10 kOhm (R3), a linia
 nadawania idzie przez otwartą zworkę JP1. Płytkę autora przerobiono później do prób nadawania (JP1
-zwarta, przewód z SLNT do GPIO6); ty tej przeróbki nie potrzebujesz. Na takiej płytce tylko program
+zwarta, przewód z SLNT do GPIO6); tobie ta przeróbka nie jest potrzebna. Na takiej płytce tylko program
 decyduje, czy urządzenie nadaje.
 
 > [!CAUTION]
@@ -94,7 +94,7 @@ jedynym źródłem: jeśli ta strona i plik się różnią, rację ma plik.
 | Przycisk awaryjny (do masy) | 3 | nie (tylko schemat) |
 | Dioda stanu (RGB na płytce deweloperskiej) | 38 | na płytce deweloperskiej |
 
-GPIO 35-37 (pamięć modułu N16R8) i 19/20 (USB) nie są nigdy używane. Kompilacja to sprawdza.
+GPIO 35-37 (pamięć modułu N16R8) i 19/20 (USB) nigdy nie są używane. Kompilacja to sprawdza.
 Jak opisać własną płytkę: [Konfiguracja i piny](../reference/config-and-pins.md).
 
 ## Strony w tej części {#pages-in-this-section}

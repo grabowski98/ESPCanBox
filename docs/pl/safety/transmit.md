@@ -15,8 +15,8 @@ uzbroisz. Przeczytaj tę stronę, zanim to zrobisz: mówi, jak włączyć i wył
 >
 > Ramka wysłana na magistralę auta może zmienić ustawienia w module nadwozia (BSI). Kompiluj
 > środowisko z nadawaniem tylko wtedy, gdy rozumiesz tę stronę, tylko dla auta wzorcowego
-> i nigdy w czasie jazdy. To projekt hobbystyczny, udostępniony w obecnym stanie, i nie nadaje
-> się do żadnego układu bezpieczeństwa.
+> i nigdy w czasie jazdy. To projekt hobbystyczny, udostępniony „tak jak jest”. Nie nadaje się
+> do żadnego układu bezpieczeństwa.
 
 ## Włącz nadawanie krok po kroku {#switch-transmitting-on-step-by-step}
 
@@ -29,8 +29,8 @@ Kroki 1 do 7 wykonaj na stole, nie w aucie.
 > Najpierw wypnij skrzynkę CAN z rynku wtórnego: dwa nadajniki na linii radia i dwa źródła ACC
 > zwierają wyjścia. Na stole nie podłączaj niczego do wyjść 12 V.
 
-1. Przygotuj płytkę. Otwarta zworka JP1 oznacza, że moduł CAN nie może nadawać, niezależnie od
-   programu: do codziennej pracy zostaw ją otwartą. Do nadawania prototyp v1 potrzebuje zwartej
+1. Przygotuj płytkę. Otwarta zworka JP1 oznacza, że moduł CAN nie może nadawać, bez względu na to,
+   jaki program działa: do codziennej pracy zostaw ją otwartą. Do nadawania prototyp v1 potrzebuje zwartej
    JP1 **i** przewodu z SLNT do GPIO6 ([Płytka prototypu](../hardware/prototype-pcb.md#transmit-path)).
    W prototypie autora JP1 jest zwarta. Sprawdź przewód SLNT multimetrem (zobacz
    [Dwa stany kontrolera](#two-states-of-the-controller)).
@@ -50,11 +50,11 @@ Kroki 1 do 7 wykonaj na stole, nie w aucie.
    jeśli któryś krok się nie uda.
 5. Wpisz `cantx on`. Oczekiwane: `[cantx] arming stored. Takes effect AFTER A RESTART ...`. Jeśli
    odpowiedź to `[cantx] skipped: the car needs the device ...`, poczekaj, aż bieg wsteczny
-   i czujniki parkowania będą wyłączone, i wpisz to jeszcze raz.
+   i czujniki parkowania będą wyłączone, a potem wpisz polecenie jeszcze raz.
 6. Zrestartuj urządzenie: naciśnij RESET na płytce, wyłącz i włącz jego zasilanie albo naciśnij
    **Restart urządzenia** w panelu (zakładka System).
 7. Wpisz `cantx`. Oczekiwane: `[cantx] built=1 armed=1 after_restart=1 controller=NORMAL ...`.
-   Linie startowe mówią teraz `armed=1` i `# CAN controller: NORMAL, ...`. Jeśli nadal widzisz
+   W liniach startowych jest teraz `armed=1` i `# CAN controller: NORMAL, ...`. Jeśli nadal widzisz
    `armed=0`, poszukaj w liniach startowych `# CAN transmit arming stored by another program: cleared`
    albo linii `# ERROR:`.
 8. W aucie, przy włączonym zapłonie, wyślij ustawienie z ekranu radia (albo `set NN VV` przez
@@ -99,7 +99,7 @@ zatrzymuje się z błędem, gdy:
 w katalogu tymczasowym i przechodzi tylko wtedy, gdy obie kompilacje kończą się oczekiwanym
 komunikatem błędu.
 
-Obraz niesie też znacznik `canTx` (1 tylko w `decoder_tx_wifi`). Aktualizacja przez Wi-Fi do
+Obraz ma też znacznik `canTx` (1 tylko w `decoder_tx_wifi`). Aktualizacja przez Wi-Fi do
 obrazu z inną wartością `canTx` wymaga osobnej zgody w panelu.
 
 ## Co wolno wysłać {#what-may-be-sent}
@@ -121,10 +121,10 @@ samej listy, zanim przekaże ją kontrolerowi.
 >
 > `-DCAN_TX_EXPERIMENTAL=1` dodaje `1A9`. Ustawiaj to tylko we własnym `platformio_override.ini`,
 > świadomie. W aucie wzorcowym `1A9` została przyjęta tylko częściowo (zobacz
-> [niżej](#what-was-tried-in-the-car)). Żadna wersja nie ma ramki klimatyzacji (`364`) ani treści
+> [niżej](#what-was-tried-in-the-car)). Żadna kompilacja nie ma ramki klimatyzacji (`364`) ani treści
 > `1A9` dla Stop and Start: obie usunięto 19.11.2026, bo nigdy nie zmierzono ich skutku.
 > Tej kompilacji nie ma w CI: jej logikę budują testy na komputerze, a w PlatformIO kompiluje się ją
-> ręcznie. Zbudowaną z tego drzewa źródeł wgrano i wypróbowano w aucie wzorcowym 20.11.2026 (ramki
+> ręcznie. Zbudowano ją z tego drzewa źródeł, wgrano i wypróbowano w aucie wzorcowym 20.11.2026 (ramki
 > `15B` i `1A9` oraz opcjonalna ramka po naciśnięciu za `CAN_TX_1A9_RELEASE`): 22 wysłane ramki,
 > wszystkie potwierdzone na magistrali. Obrazy wydań nigdy nie zawierają nadawania CAN.
 
@@ -166,15 +166,15 @@ gdy auto potrzebuje urządzenia (bieg wsteczny albo aktywne czujniki parkowania)
 
 ## Dwa stany kontrolera {#two-states-of-the-controller}
 
-Tryb kontrolera jest wybierany raz, przy starcie (`canBegin()` w `src/can_bus.cpp`):
+Program wybiera tryb kontrolera raz, przy starcie (`canBegin()` w `src/can_bus.cpp`):
 
 | Stan | Kontroler CAN | Nóżka SLNT transceivera |
 |---|---|---|
 | rozbrojony (i każda kompilacja tylko do nasłuchu) | tylko nasłuch | wysoki: nadajnik wyłączony |
-| uzbrojony | tryb normalny, bez kolejki nadawania | wysoki, poza oknem jednej ramki |
+| uzbrojony | tryb normalny, bez kolejki nadawania | wysoki, z wyjątkiem okna jednej ramki |
 
 Nóżka SLNT („silent”, wyciszenie) transceivera przełącza jego nadajnik: wysoki = nadajnik
-wyłączony, odbiornik działa. Program ustawia ją w stan wysoki jako pierwszą instrukcję `setup()`
+wyłączony, odbiornik działa. Program ustawia ją w stan wysoki już w pierwszej instrukcji `setup()`
 i jeszcze raz przed startem sterownika CAN. Tylko `src/can_tx/can_tx_port.cpp` ustawia ją w stan
 niski.
 
@@ -185,7 +185,7 @@ urządzenie zostaje rozbrojone i wypisuje linię z błędem.
 > **SLNT to jedyna bariera sprzętowa**
 >
 > Otwarta JP1 = nadawanie niemożliwe; do codziennej pracy zostaw ją otwartą. W prototypie autora
-> JP1 jest zwarta, a SLNT jest podłączona do GPIO6. Transceiver (TJA1051T/3 w module CAN,
+> JP1 jest zwarta, a SLNT jest podłączony do GPIO6. Transceiver (TJA1051T/3 w module CAN,
 > według pliku nagłówkowego płytki) ściąga swoją nóżkę S **w stan niski wewnątrz układu**, więc
 > przerwany przewód SLNT oznacza aktywny nadajnik. Rezystor 10 kΩ (R3) do 3,3 V trzyma ją
 > w stanie wysokim, gdy program nią nie steruje. Sprawdź ten przewód multimetrem, zanim
@@ -193,10 +193,10 @@ urządzenie zostaje rozbrojone i wypisuje linię z błędem.
 
 ## Kiedy brama odmawia {#when-the-gate-refuses}
 
-Żądanie przechodzi przez te sprawdzenia w tej kolejności. Pierwsze, które nie przejdzie, daje
+Brama sprawdza żądanie w tej kolejności. Pierwszy warunek, który nie jest spełniony, daje
 odmowę:
 
-1. nadawanie nie wkompilowane (`NOT_BUILT`), rozbrojone (`DISARMED`), zablokowane (`FAULT`);
+1. nadawanie niewkompilowane (`NOT_BUILT`), rozbrojone (`DISARMED`), zablokowane (`FAULT`);
 2. ramki nie ma na liście albo ma złą treść (`ID_NOT_ALLOWED`), zła długość (`BAD_LEN`);
 3. wysyłanie albo przerwa po nim jeszcze trwa (`BUSY`);
 4. brak zapłonu (`IGNITION`): musi być ramka nadwozia młodsza niż 1 s, odebrana z magistrali
@@ -215,15 +215,15 @@ Konsola wypisuje odmowę jako tekst. Co zrobić:
 | Odmowa | Tekst w konsoli | Co zrobić |
 |---|---|---|
 | `NOT_BUILT` | `no CAN transmit in this build` | wgraj `decoder_tx_wifi` (krok 2 wyżej) |
-| `DISARMED` | `transmit disarmed` | wpisz `cantx on`, zrestartuj, sprawdź przez `cantx` (kroki 5 do 7) |
+| `DISARMED` | `transmit disarmed` | wpisz `cantx on`, zrestartuj urządzenie, sprawdź poleceniem `cantx` (kroki 5 do 7) |
 | `FAULT` | `transmit locked after a fault` | zapisz przyczynę, którą wypisuje `cantx` ([Blokada po błędzie](#the-fault-latch)), potem wpisz `cantx reset` przez USB |
-| `ID_NOT_ALLOWED` | `frame not on the list` | ta kompilacja nie pozwala na tę ramkę; w czasie pracy nic tego nie zmieni |
+| `ID_NOT_ALLOWED` | `frame not on the list` | ta kompilacja nie dopuszcza tej ramki; w czasie pracy nie da się tego zmienić |
 | `BAD_LEN` | `wrong frame length` | to samo: ramka nie jest dozwolona |
-| `BUSY` | `previous send in progress` | chwilowe: zmiana ustawienia ponawia sama |
+| `BUSY` | `previous send in progress` | chwilowe: zmiana ustawienia sama ponawia próbę |
 | `IGNITION` | `no ignition` | włącz zapłon albo uruchom silnik |
 | `BUS_QUIET` | `bus is quiet` | auto śpi: otwórz je i włącz zapłon |
-| `FLASH_BUSY` | `flash write in progress` | poczekaj na koniec aktualizacji albo zapisu ustawień i wyślij jeszcze raz |
-| `CONTROLLER` | `CAN controller not ready` | chwilowe: zmiana ustawienia ponawia sama. Jeśli się powtarza, zobacz [Zgubione ramki albo błędy magistrali](../troubleshooting/index.md#frames-lost-or-bus-errors) |
+| `FLASH_BUSY` | `flash write in progress` | poczekaj, aż skończy się aktualizacja albo zapis ustawień, i wyślij jeszcze raz |
+| `CONTROLLER` | `CAN controller not ready` | chwilowe: zmiana ustawienia sama ponawia próbę. Jeśli się powtarza, zobacz [Zgubione ramki albo błędy magistrali](../troubleshooting/index.md#frames-lost-or-bus-errors) |
 | `RATE` | `frame count limit` | poczekaj: najwyżej 10 ramek w dowolnych 60 s |
 
 ## Okno nadajnika {#the-transmitter-window}
@@ -232,15 +232,15 @@ Gdy żądanie przejdzie, brama otwiera nadajnik na **jedną ramkę**:
 
 | Krok | Wartość |
 |---|---|
-| start sprzętowego timera, potem SLNT w stan niski | timer `CAN_TX_HW_WINDOW_US` = **25 ms**; gdy zadziała, ustawia SLNT w stan wysoki, niezależnie od tego, co robi pętla główna |
+| start sprzętowego timera, potem SLNT w stan niski | timer `CAN_TX_HW_WINDOW_US` = **25 ms**; gdy zadziała, ustawia SLNT w stan wysoki bez względu na to, co robi pętla główna |
 | czekanie, zanim ramka trafi do kontrolera | **2 tyknięcia** licznika milisekund (co najmniej 1 ms), żeby transceiver zdążył wyjść z trybu wyciszenia. Rzeczywistego czasu przełączenia nie ma w karcie katalogowej: nie zmierzono |
 | wysłanie | tylko jedna próba („single shot”): kontroler sam nie ponawia |
-| przegrany arbitraż | to nie błąd: do **2** kolejnych prób w tym samym oknie |
+| przegrany arbitraż | to nie jest błąd: do **2** kolejnych prób w tym samym oknie |
 | limit okna w bramie | **20 ms**; dłużej = blokada |
 | SLNT znowu w stanie wysokim | gdy tylko wynik jest znany (potwierdzona, nieudana, przekroczony czas) |
 | przerwa przed następną ramką | **500 ms** |
 
-Gdy okno jest otwarte, pętla główna nie robi niczego, co mogłoby zapisywać do pamięci flash: żadnych
+Gdy okno jest otwarte, pętla główna nie robi niczego, co mogłoby zapisać coś do pamięci flash: żadnych
 poleceń z USB, żadnych odłożonych zapisów ustawień, żadnych zapytań z panelu. Przed uśpieniem,
 restartem albo aktualizacją brama zamyka nadajnik (`forceClose`).
 
@@ -252,7 +252,7 @@ restartem albo aktualizacją brama zamyka nadajnik (`forceClose`).
 
 ## Blokada po błędzie {#the-fault-latch}
 
-Blokada po błędzie sprawia, że brama odrzuca każdą ramkę, dopóki jej nie zdejmiesz. Brama
+Blokada po błędzie działa jak zamek: brama odrzuca wtedy każdą ramkę, dopóki blokady nie zdejmiesz. Brama
 blokuje się sama (stan `fault`) po dowolnym z tych zdarzeń:
 
 | Przyczyna | Tekst w konsoli |
@@ -274,24 +274,24 @@ Polecenie radia `80 nn vv` (albo `set NN VV` przez USB) przechodzi przez moduł 
 1. Pozycja musi być w tabeli, możliwa do wysłania, włączona w masce pozycji i obecna w aucie
    (`361`). Domyślnie maska włącza **tylko pozycję `01`** (asystent parkowania). Pozycje bez
    zmierzonej ramki są odrzucane na stałe i nie da się ich włączyć.
-2. `15B` jest liczona z bieżącej `260`.
-3. Jeśli `260` już pokazuje żądany stan, nic nie jest wysyłane.
-4. Brama dostaje ramkę. Chwilowe odmowy są ponawiane; każda inna odmowa kończy polecenie.
-5. Po potwierdzeniu moduł czeka do **1300 ms** na nową `260`: przyjęte albo nieprzyjęte. Jeśli
+2. Moduł liczy `15B` z bieżącej `260`.
+3. Jeśli `260` już pokazuje żądany stan, moduł niczego nie wysyła.
+4. Ramka trafia do bramy. Po chwilowej odmowie moduł próbuje jeszcze raz; każda inna odmowa kończy polecenie.
+5. Po potwierdzeniu moduł czeka do **1300 ms** na nową `260`: ustawienie przyjęte albo nieprzyjęte. Jeśli
    zmieniły się też bity poza żądanym polem, brama się blokuje.
 
-`15B` nigdy nie jest powtarzana. Drugie polecenie, które przyjdzie w trakcie pierwszego, czeka
+Moduł nigdy nie powtarza `15B`. Drugie polecenie, które przyjdzie w trakcie pierwszego, czeka
 w jednym miejscu (wygrywa ostatnie).
 
 Pozycje przycisków `05` i `0C` używają zamiast tego `1A9` (tylko kompilacja
 eksperymentalna). Potrzebują świeżej ramki stanu z magistrali (`126` dla `05`, `227` dla `0C`), nic
 nie wysyłają, gdy auto już jest w żądanym stanie, i czekają do **2500 ms** na zmianę stanu. Obie są
-odrzucane przez pierwsze 3,5 s po włączeniu zapłonu; `0C` także przy włączonym wstecznym i przez
-500 ms po jego wyłączeniu. Pozycja `0D` (Start/Stop) nie ma znanej ramki i jest zawsze odrzucana.
+odrzucane przez pierwsze 3,5 s po włączeniu zapłonu; `0C` także wtedy, gdy włączony jest bieg wsteczny,
+i przez 500 ms po jego wyłączeniu. Pozycja `0D` (Start/Stop) nie ma znanej ramki i jest zawsze odrzucana.
 
 ## Co wypróbowano w aucie {#what-was-tried-in-the-car}
 
-Wszystkie wyniki poniżej pochodzą z konsoli wcześniejszej wersji tego programu z nadawaniem,
+Wszystkie wyniki poniżej pochodzą z konsoli wcześniejszej kompilacji tego programu z nadawaniem,
 uruchomionej w aucie wzorcowym (log nieopublikowany). Kompilacja eksperymentalna z tego drzewa
 źródeł powtórzyła `15B` i `1A9` w tym samym aucie 20.11.2026 (22 ramki, wszystkie potwierdzone na
 magistrali). Szczegóły: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
@@ -304,15 +304,15 @@ magistrali). Szczegóły: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md)
 | `1A9` Stop and Start | nieprzyjęta (dwie próby); treści tej ramki nigdy nie nagrano z innego urządzenia | zmierzone |
 | `364` klimatyzacja, 4 i 6 bajtów | potwierdzona na magistrali, **bez wpływu na klimatyzację** | zmierzone |
 
-W tym drzewie źródeł domyślne `decoder_tx_wifi` odrzuca `1A9`, a każda wersja odrzuca `364` i treść
+W tym drzewie źródeł domyślne `decoder_tx_wifi` odrzuca `1A9`, a każda kompilacja odrzuca `364` i treść
 `1A9` dla Stop and Start (usunięte po tych próbach). Kod sprzętowy w `src/` nie
-ma testu na PC; sprawdza się go według [protokołu testu na stole](../testing/bench-test-protocol.md).
+ma testu na komputerze; sprawdzasz go według [protokołu testu na stole](../testing/bench-test-protocol.md).
 
 ## Jeszcze nieznane {#not-known-yet}
 
 - Ile czasu transceiver potrzebuje, żeby wyjść z trybu wyciszenia (oscyloskop).
 - Jak późno może zadziałać sprzętowy timer w czasie zapisu do pamięci flash (działa w zadaniu
   systemowym, nie w przerwaniu). Dlatego brama odmawia przez całą sesję aktualizacji.
-- Czy zostanie dodane sprawdzanie treści `15B`.
+- Czy do `15B` dojdzie sprawdzanie treści.
 
-Dalej: [Model zabezpieczeń](security.md): panel WWW i aktualizacje przez Wi-Fi.
+Dalej: [Model zabezpieczeń](security.md), czyli panel WWW i aktualizacje przez Wi-Fi.

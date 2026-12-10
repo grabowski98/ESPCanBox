@@ -6,17 +6,17 @@
 > Tę stronę przetłumaczono automatycznie. Wiążący jest tekst angielski. Jak zgłosić poprawkę:
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
-To lista elementów **prototypu v1**, wzięta z płytki prototypu. Kopia do odczytu maszynowego to
+To lista elementów **prototypu v1**, spisana z płytki prototypu. Kopia do odczytu maszynowego to
 `hardware/prototype-v1/bom.csv`. Oznaczenia (R1, Q2, ...) zgadzają się z płytką i mapami montażu.
 
-Lista podaje typowe elementy i zamienniki, żebyś mógł użyć tego, co dostaniesz. Nie poleca
-sklepów. Typy oznaczone „niesprawdzone” nie były próbowane na płytce.
+Lista podaje typowe elementy i zamienniki, żebyś mógł użyć tego, co uda ci się kupić. Nie poleca
+sklepów. Typów oznaczonych „niesprawdzone” nie próbowano na płytce.
 
 > [!WARNING]
-> **Niektóre elementy są obowiązkowe przed autem**
+> **Niektóre elementy są obowiązkowe przed montażem w aucie**
 >
 > D2 (ogranicznik przepięć) i C1 na 35 V lub więcej muszą być wlutowane, zanim podłączysz
-> płytkę do auta. Na stole możesz pominąć D2. Wszystkie sprawdzenia przed autem:
+> płytkę do auta. Na stole możesz pominąć D2. Wszystko, co trzeba sprawdzić przed montażem w aucie:
 > [Lista kontrolna montażu](../install-in-car/checklist.md).
 
 ## Moduły {#modules}
@@ -37,11 +37,11 @@ różnić.
 |---|---|---|---|---|---|
 | F1 | 1 | PTC 1,1 A / 30 V | polimerowy bezpiecznik samoresetujący, 1812 | bezpiecznik wejściowy | na 30 V lub więcej |
 | F2, F3, F4 | 3 | PTC 0,5 A / 30 V | polimerowy bezpiecznik samoresetujący, 1812 | bezpieczniki wyjść 12 V | na 30 V lub więcej |
-| D1, D3 | 2 | SS34 | SS34 (zamienniki SS36, B340A, SS24) | D1 odwrotna polaryzacja; D3 oddziela przetwornicę od 5 V z USB | |
-| D2 | 1 | SMBJ18A | SMBJ18A (zamienniki SMAJ18A, P6SMB18A) | ogranicznik przepięć na wejściu, za F1 | **obowiązkowa przed autem**; pasek katody do +12 V |
-| C1 | 1 | 100 uF / 35 V | elektrolityczny, low ESR, 105 °C, 8x10 mm | kondensator wejściowy | 35 V lub więcej w aucie; ma 10 mm wysokości, płytka potrzebuje dystansów 12 mm |
+| D1, D3 | 2 | SS34 | SS34 (zamienniki SS36, B340A, SS24) | D1 chroni przed odwrotną polaryzacją; D3 oddziela przetwornicę od 5 V z USB | |
+| D2 | 1 | SMBJ18A | SMBJ18A (zamienniki SMAJ18A, P6SMB18A) | ogranicznik przepięć na wejściu, za F1 | **obowiązkowa przed montażem w aucie**; pasek katody do +12 V |
+| C1 | 1 | 100 uF / 35 V | elektrolityczny, low ESR, 105 °C, 8x10 mm | kondensator buforowy na wejściu | 35 V lub więcej w aucie; ma 10 mm wysokości, płytka potrzebuje dystansów 12 mm |
 | C2 | 1 | 100 nF / 50 V | ceramiczny X7R, 0805 | odsprzęganie wejścia | 25 V lub więcej |
-| C4 | 1 | 470 uF / 16 V | elektrolityczny, 8x10 mm | kondensator na 5 V (szczyty prądu wzmacniacza i Wi-Fi) | |
+| C4 | 1 | 470 uF / 16 V | elektrolityczny, 8x10 mm | kondensator buforowy na 5 V (szczyty prądu wzmacniacza i Wi-Fi) | |
 | C3, C5, C6, C10 | 4 | 10 uF | tantalowy 10 uF 10 V, 3528 (albo ceramiczny) | odsprzęganie 5 V / 3,3 V | |
 | C7, C8 | 2 | 100 nF | ceramiczny, 0805 | odsprzęganie / filtr ADC | |
 
@@ -89,6 +89,6 @@ Płytka w aucie nie odpowiada dokładnie tej liście:
   wyjściowe i bezpiecznik wejściowy;
 - D2 i diody Zenera D5, D7, D9 na początku nie były wlutowane.
 
-Przed autem wlutuj D2 i użyj C1 na 35 V lub więcej, niezależnie od tego, skąd bierzesz elementy.
+Przed montażem w aucie wlutuj D2 i użyj C1 na 35 V lub więcej, niezależnie od tego, skąd masz elementy.
 
 Dalej: [Schemat](schematic.md).

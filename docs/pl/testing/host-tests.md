@@ -8,10 +8,10 @@
 
 Większość logiki programu nie dotyka sprzętu: dekodowanie ramek CAN, składanie ramek dla radia,
 rytm piknięć czujników parkowania, brama nadawania. Ta logika jest w `firmware/lib/` i kompiluje
-się także **na twoim komputerze**. Testy na komputerze (host tests) karmią ją prawdziwymi
-nagraniami z auta i porównują cały wynik z zapisanymi wzorcami.
+się także **na twoim komputerze**. Testy na komputerze (host tests) podają jej prawdziwe
+nagrania z auta i porównują cały wynik z zapisanymi wzorcami.
 
-Nic nie jest wgrywane i żaden port nie jest otwierany. Nie potrzebujesz płytki ani auta.
+Testy niczego nie wgrywają i nie otwierają żadnego portu. Nie potrzebujesz płytki ani auta.
 
 ## Co jest potrzebne {#what-you-need}
 
@@ -32,8 +32,8 @@ cd firmware
 bash tools/run_host_tests.sh
 ```
 
-To działa wszędzie. Jeśli masz `make` (Linux, macOS; Git Bash go nie zawiera), to samo z głównego
-katalogu:
+To działa wszędzie. Jeśli masz `make` (Linux, macOS; Git Bash go nie zawiera), to samo zrobisz
+z głównego katalogu:
 
 ```bash
 make test
@@ -80,36 +80,36 @@ Krótka mapa. Sam skrypt (`firmware/tools/run_host_tests.sh`) ma komentarz nad k
 | `conformance` | przyciski, czujniki parkowania i czasy zasilania względem tego, co prawdziwa skrzynka CAN wysłała do radia w tej samej chwili | dwa nagrania z liniami CAN i UART |
 | `replay_log` | co zagrałby głośnik urządzenia | nagrania |
 | `beeper_scale` | tempo piknięć dla każdej strefy czujnika, ton ciągły, cisza po 400 ms bez ramek | ramki syntetyczne |
-| `power_loss` | ACC i zapłon, gdy giną ramki `0F6` w trakcie zapisu do pamięci flash | nagranie |
+| `power_loss` | ACC i zapłon, gdy giną ramki `0F6` w trakcie zapisu programu | nagranie |
 | `custom_keys_doors` | zamiana przycisków i stany drzwi | nagranie |
 | `car_state` | stan auta z ramek CAN, ramki krótkie i długie, ramki wklejone | dwa nagrania |
 | `xp_codec` | ramki protokołu radia: suma kontrolna, limit długości, limit czasu, śmieci | bajty syntetyczne |
 | `settings_38` | ustawienia pojazdu pokazywane radiu (ramki UART `38`, `3C`) względem skrzynki CAN | trzy nagrania |
-| `radio_commands`, `settings_15b` | polecenia radia i bajty ramki `15B` (tylko obliczane, nic nie jest wysyłane) | wektory, losowe ramki |
+| `radio_commands`, `settings_15b` | polecenia radia i bajty ramki `15B` (tylko obliczane, nic nie wychodzi) | wektory, losowe ramki |
 | `radio_link`, `loop_policy` | kolejka i czasy ramek do radia, odroczone zapisy do pamięci flash | syntetyczne |
 | `can_tx_gate`, `can_tx_gate_default` | brama nadawania z atrapą zamiast sprzętu; budowana z `-DCAN_TX_EXPERIMENTAL=1` i z `=0` | syntetyczne |
-| `settings_change`, `can_tx_arm`, `tx_path`, `tx_path_default` | cała ścieżka polecenie radia -> brama -> atrapa portu, uzbrajanie powiązane z wersją budowania | syntetyczne i jedno nagranie |
-| `key_tables`, `radio_none`, `profile_tables`, `example_car`, `radio_example` | profile aut i protokoły radia, w tym profil `generic`, profil wzorcowy i wzorcowy protokół radia (`radio_example`: tylko własne ramkowanie, żadnej ramki XP na linii do radia) | nagrania i syntetyczny zapis |
+| `settings_change`, `can_tx_arm`, `tx_path`, `tx_path_default` | cała ścieżka polecenie radia -> brama -> atrapa portu, uzbrajanie powiązane z konkretnym programem | syntetyczne i jedno nagranie |
+| `key_tables`, `radio_none`, `profile_tables`, `example_car`, `radio_example` | profile aut i protokoły radia, w tym profil `generic`, szablon profilu i szablon protokołu radia (`radio_example`: tylko własne ramkowanie, żadnej ramki XP na linii do radia) | nagrania i syntetyczny zapis |
 | `net_policy`, `net_rings`, `net_util` | kiedy działa Wi-Fi, bufory panelu, hasło i znacznik programu | syntetyczne, jeden plik z danymi testowymi |
 | `button_release` | ramka puszczenia po naciśnięciu przycisku `1A9`, budowana z `CAN_TX_1A9_RELEASE=0` i `=1` | syntetyczne |
 | `park_diag` | nocny zapis czujników parkowania: stabilność, porównanie po wybudzeniu, liczniki | syntetyczne |
-| `console_alias` | stara nazwa polecenia `ust` jako alias `vset`; za długa linia z USB odrzucana w całości | syntetyczne |
-| `radio_stub` | obcy protokół radia dostaje dane auta w postaci niezależnej od auta | dwa nagrania |
+| `console_alias` | stara nazwa polecenia konsoli `ust` jako alias `vset`; za długa linia z USB jest odrzucana w całości | syntetyczne |
+| `radio_stub` | obcy protokół radia dostaje dane dla ekranu radia w postaci niezależnej od auta | dwa nagrania |
 | `settings_backup` | kody języka panelu oraz tekst eksportu / importu ustawień | syntetyczne |
 | `api_line`, `tablet_lines` | linie USB dla aplikacji na tablet: żądania `api` i odpowiedzi `#api`, `#car`, `#car2`, `#key` | syntetyczne |
 | `usb_ota` | aktualizacja programu przez konsolę USB: linie `ota` i odpowiedzi `#ota`, wektory testowe SHA-256, pełne wgranie do atrapy flash, powtórzona linia, zły offset, zły skrót, limit czasu, przerwanie, sprawdzenie obrazu | syntetyczne |
 | `ota_rollback` | powrót do poprzedniego programu: sprawdzenia `POST /api/ota/rollback` po kolei (wspólne dla Wi-Fi i USB, zgody, znacznik trybu) i przegląd drugiego miejsca po 4 KB (znacznik na granicy kawałków, brak znacznika, błąd odczytu, przerwanie) | obrazy syntetyczne |
 | `fw_variant` | nazwa wariantu programu ze znacznika (`lib/core/fw_variant.h`): każde środowisko `platformio.ini` i eksperymentalne programy z nadawaniem dają własną nazwę, obraz bez bajtu wariantu | syntetyczne |
 | `beep_tone` | ton pikania dla `tone` (`lib/core/beep_tone.h`): sprawdzenie zapisanej wartości, grany ton, argument konsoli | syntetyczne |
-| `sleep_log` | dziennik snu dla `sleeplog` (`lib/core/sleep_log.h`): nowy zapis po włączeniu zasilania, sen zakończony przez magistralę albo restart, pierścień 8 ostatnich, cofnięty zegar, drukowane linie | syntetyczne |
-| `panel_logic` | logika panelu www niezależna od strony (`web/app.js`, obiekt `LOGIC`): filtr ID CAN, przewijanie podglądu, tabela przycisków, polecenia w kolejce, formularz kalibracji napięcia, słowa API w każdym słowniku. Wymaga Node; bez niego test jest pomijany (kod 0) | syntetyczne |
-| `golden_stream` (trzy przebiegi) | cały strumień do radia, wyjścia i konsola, bajt po bajcie | pięć nagrań i cztery warianty, patrz [Pliki wzorcowe](golden-files.md) |
+| `sleep_log` | dziennik głębokiego uśpienia dla `sleeplog` (`lib/core/sleep_log.h`): nowy zapis po włączeniu zasilania, uśpienia zakończone przez magistralę albo restart, pierścień 8 ostatnich, wyzerowany zegar, drukowane linie | syntetyczne |
+| `panel_logic` | logika panelu WWW niezależna od strony (`web/app.js`, obiekt `LOGIC`): filtr ID CAN, przewijanie podglądu, tabela przycisków, polecenia w kolejce, formularz kalibracji napięcia, słowa API w każdym słowniku. Wymaga Node; bez niego skrypt pomija test (kod wyjścia 0) | syntetyczne |
+| `golden_stream` (trzy przebiegi) | cały strumień do radia, wyjścia i konsola, bajt po bajcie | pięć nagrań i cztery warianty, zobacz [Pliki wzorcowe](golden-files.md) |
 
 > [!NOTE]
 > **Czego nie obejmują testy na komputerze**
 >
 > Kod w `firmware/src/` rozmawia ze sprzętem: sterownik CAN, UART, wyjścia 12 V, uśpienie,
-> Wi-Fi, port nadawania. Na komputerze jest tylko kompilowany, nie testowany. Sprawdza się go
+> Wi-Fi, port nadawania. Na komputerze tylko się kompiluje, nie jest testowany. Sprawdzasz go
 > na stole [protokołem testu na stole](bench-test-protocol.md).
 
 ## Inne sprawdzenia {#other-checks}
@@ -118,9 +118,9 @@ One też nie potrzebują płytki:
 
 | Polecenie (z `firmware/`) | Co sprawdza |
 |---|---|
-| `python -I tools/check_layering.py` | `lib/core` nie dołącza kodu auta ani radia, oraz inne zasady warstw |
+| `python -I tools/check_layering.py` | `lib/core` nie dołącza kodu auta ani radia oraz inne zasady warstw |
 | `bash tools/check_no_can_tx.sh` | po zbudowaniu wszystkich środowisk: `twai_transmit` istnieje tylko w `decoder_tx_wifi` i tylko w jednym pliku źródłowym. Używa narzędzia `nm`, które PlatformIO instaluje razem z kompilatorem ESP32-S3; żeby użyć innego, ustaw `NM=<path to xtensa-esp32s3-elf-nm>` |
-| `bash tools/check_tx_profile_lock.sh` | wersja z nadawaniem nie kompiluje się z profilem `GENERIC`, `EXAMPLE` ani `CUSTOM` (przypadek `CUSTOM` buduje się z nagłówkiem i obiektem profilu generic, więc dochodzi do `#error` w `src/config.h`) |
+| `bash tools/check_tx_profile_lock.sh` | program z nadawaniem nie kompiluje się z profilem `GENERIC`, `EXAMPLE` ani `CUSTOM` (przypadek `CUSTOM` buduje się z nagłówkiem i obiektem profilu generic, więc dochodzi do `#error` w `src/config.h`) |
 | `python -I tools/check_i18n.py` | słowniki panelu mają te same klucze |
 
 `make check` w głównym katalogu repozytorium (po `make build`) uruchamia sprawdzenie nadawania,
@@ -134,7 +134,7 @@ Zasada projektu: nowa funkcja = logika w `firmware/lib/` + test na nagraniu.
 1. Napisz logikę we właściwej bibliotece (`lib/core` dla kodu niezależnego od auta,
    `lib/car_<profile>` dla jednego auta, `lib/radio_<protocol>` dla jednego radia). Bez
    `Arduino.h`.
-2. Napisz `firmware/test_host/<name>.cpp`. Wypisuje, co robi logika, po jednej linii na zdarzenie,
+2. Napisz `firmware/test_host/<name>.cpp`. Test wypisuje, co robi logika, po jednej linii na zdarzenie,
    i zwraca 0. `test_host/replay_frames.h` pomaga odtwarzać nagranie ramka po ramce.
 3. Dodaj jedną linię do `firmware/tools/run_host_tests.sh`, obok podobnych testów:
 
@@ -145,8 +145,8 @@ Zasada projektu: nowa funkcja = logika w `firmware/lib/` + test na nagraniu.
     Drugi argument to lista plików bibliotek do dołączenia; każda nazwa musi istnieć w dokładnie
     jednym katalogu `lib/*/`. Bez nazwy nagrania test uruchamia się raz, bez argumentów.
 4. Zapisz wzorzec: `bash tools/run_host_tests.sh --record-golden`.
-5. Przeczytaj nowy `test_host/expected/my_test.txt` linia po linii. Sprawdź, czy to jest to, co
-   zrobiło auto.
+5. Przeczytaj nowy `test_host/expected/my_test.txt` linia po linii. Sprawdź, czy zgadza się z tym,
+   co zrobiło auto.
 
 > [!WARNING]
 > **Zapis wzorców nadpisuje wszystkie**

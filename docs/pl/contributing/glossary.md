@@ -8,7 +8,7 @@
 
 Terminy używane w panelu WWW (`firmware/web/i18n/*.json`) i ich zalecane tłumaczenia. Używaj ich,
 żeby jedna rzecz miała jedną nazwę w całym panelu. Kolumna angielska jest źródłem; pozostałe
-kolumny to propozycje: rodzimy użytkownik języka może zaproponować lepsze słowo w pull requeście
+kolumny to propozycje: osoba, dla której to język ojczysty, może zaproponować lepsze słowo w pull requeście
 (zmień tabelę i słownik razem).
 
 Zasady:
