@@ -68,14 +68,10 @@ bool canBegin(bool txArmed) {
     if (!canTimingFor(CAR_PROFILE_SELECTED.canBitrate, t)) return false;
     twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
     if (twai_driver_install(&g, &t, &f) != ESP_OK) return false;
-    // Internal pull-up on the RX pin also while the driver runs: on the bench with an empty transceiver socket the
-    // controller counted bus errors with nothing received (20.11.2026: errors=24027727 at rx=0), most likely from the
-    // floating pin. A fitted transceiver drives RXD push-pull, so the pull-up changes nothing then.
-    // Board v2 has R20 10k on the board as well.
-    if (gpio_pullup_en(PIN_CAN_RX) != ESP_OK) {
-        twai_driver_uninstall();
-        return false;
-    }
+    // No internal pull-up on the RX pin here. 2.1.0 enabled one (gpio_pullup_en) after the driver install, against
+    // bus errors with an empty transceiver socket on the bench. In the car (board v2, 08.12.2026) every frame then
+    // went unacknowledged (TEC 136 after one frame); the same build without it and 2.0.0-rc.1 were acknowledged.
+    // Why the call breaks transmission was not found. Board v2 has R20 10k; proto_v1 relies on the transceiver.
     s_started = twai_start() == ESP_OK;
     return s_started;
 }

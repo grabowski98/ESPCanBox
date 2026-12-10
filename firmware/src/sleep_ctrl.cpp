@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <driver/gpio.h>
 #include <driver/rtc_io.h>
+#include <esp_rtc_time.h>
 #include <esp_sleep.h>
 
 #include "app_state.h"
@@ -11,11 +12,19 @@
 #include "console.h"
 #include "net/net.h"
 #include "outputs.h"
+#include "sleep_log.h"
 
 static uint32_t lastActiveMs = 0;
 static bool netStopAsked = false;      // the network was asked to stop before sleep
 static uint32_t netStopAskedMs = 0;    // when (first request)
 static bool rxPinReady = false;        // CAN RX pin set up as a plain input (only after a CAN driver failure)
+
+// Deep sleep log ("sleeplog", lib/core/sleep_log.h). RTC_NOINIT: kept through deep sleep and software restarts,
+// random after power-on (begin() checks it). No constructor and no initial value: the section is not zeroed.
+static RTC_NOINIT_ATTR sleeplog::Record s_sleepLog;
+
+// RTC clock in seconds: runs in deep sleep (esp_rtc_get_time_us), so sleep lengths can be measured.
+static uint32_t rtcSeconds() { return (uint32_t)(esp_rtc_get_time_us() / 1000000ULL); }
 
 #if SLEEP_ENABLED
 // One sample of the CAN RX pin, used only when the CAN driver failed in setup() (lib/core/loop_policy.h,
@@ -116,6 +125,7 @@ void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs) {
     // pulls it up to 3.3 V, so the transmitter stays disabled. Note: pin S of the TJA1051 itself
     // has an internal pull-down to ground (NXP datasheet sect. 7.2.2), so without R3 this would mean normal mode.
     // The TX line (GPIO5) is also in high impedance during sleep: the chip's TXD has a pull-up to VIO (recessive).
+    sleeplog::noteSleep(s_sleepLog, rtcSeconds());   // RAM write only, before the stop
     esp_deep_sleep_start();        // there is no return from here: after wake-up the program starts from scratch
 #else
     (void)busAlive;
@@ -130,3 +140,13 @@ void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs) {
 }
 
 bool sleepWokeFromBus() { return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0; }
+
+void sleepLogBegin() {
+    sleeplog::begin(s_sleepLog, rtcSeconds(), sleepWokeFromBus() ? sleeplog::START_BUS : sleeplog::START_OTHER);
+}
+
+void sleepLogPrint() {
+    char buf[160];
+    const uint32_t now = rtcSeconds();
+    for (uint8_t i = 0; sleeplog::formatLine(s_sleepLog, now, i, buf, sizeof(buf)); i++) conPrintf("%s", buf);
+}

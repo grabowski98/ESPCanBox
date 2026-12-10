@@ -130,10 +130,12 @@ przykład `260: A4 1C 8F BB C5 50 00 (212 ms ago) → 38: 02 90 A9 B8 40; radio 
   oznaczenie „brak świeżej ramki”.
 - Suwak **Głośność pikania urządzenia**: 0 do 80 %. Panel wysyła nową wartość dopiero po puszczeniu
   suwaka, bo każda zmiana to zapis do flash. Poniżej 15 % wartość działa tylko do restartu.
+- Suwak **Ton pikania**: 300 do 2500 Hz, zapisywany po puszczeniu (`tone N`); **Ton auta** wraca do tonu
+  brzęczyka auta (498 Hz). Próbne pikanie używa wybranego tonu.
 - **Próbne pikanie (1,5 s)**.
 
-Gdy włączony jest bieg wsteczny albo czujniki są aktywne, urządzenie pomija zmiany głośności
-i próbę z panelu.
+Gdy włączony jest bieg wsteczny albo czujniki są aktywne, urządzenie pomija zmiany głośności i tonu
+oraz próbę z panelu.
 
 [![Przeszkoda bardzo blisko: ton ciągły](../../assets/screenshots/panel-dashboard-park-continuous.png)](../../assets/screenshots/panel-dashboard-park-continuous.png)
 

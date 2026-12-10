@@ -8,6 +8,43 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+### Added
+- Beep tone chosen by the user: console `tone 300-2500` / `tone default` and a **Beep tone** slider with a
+  **Car tone** button in the web panel (Dashboard, parking card). Used for the parking sensor beeps and the
+  `test` beep; stored in the settings (NVS key `tone`), not in the settings backup (older firmware refuses an
+  unknown backup field). Default unchanged: the tone of the car's own buzzer (498 Hz). `GET /api/status` gets
+  `audio.toneHz`, `toneSet`, `toneDefaultHz`, `toneMinHz`, `toneMaxHz` (additive). Logic in
+  `lib/core/beep_tone.h` (host test `beep_tone`), panel command in `LOGIC.toneCmd` (`panel_logic`).
+- Console `sleeplog`: deep sleep log kept in RTC memory (survives sleep and restarts, lost on power loss): how many
+  times the device slept, was woken by the bus or restarted, and for the last 8 sleeps the time awake before, the
+  sleep length, what woke it and how long ago (RTC clock, a few % off; no calendar time). New `[sleep]` lines only
+  for this command; `stat` and the other lines are unchanged. Logic in `lib/core/sleep_log.h` (host test `sleep_log`).
+- Firmware variant in the image: the last marker byte (until now reserved, 0) says the board, the transmit extras
+  (`1A9`, release frame) and the `generic` / `custom` profile. `GET /api/status` gets `sys.env` (variant name, equal to
+  the PlatformIO environment and to the release file `<env>-<version>.bin`, `null` for older images) and `sys.board`;
+  `GET /api/ota/status` gets `other.env`; console `ver` ends with `env=` (additive). An updater picks the image of exactly the
+  same variant. The web panel shows the variant (System) and before an update compares the file with the running
+  program: a different variant needs a separate confirmation. Logic in `lib/core/fw_variant.h` (host test
+  `fw_variant`) and `LOGIC.fwVariant` (`panel_logic`).
+
+### Changed
+- Web panel, restart after an update or from System: when the device holds the restart back (radio ACC on or the car
+  needs it, `sys.restartPending` with `car.acc` / `car.busy`), the panel says to switch the ignition off and keeps
+  waiting up to 30 min instead of reporting that the device did not come back. After updating to a transmit
+  program it says that transmission is disarmed and how to arm it. Texts that read as if the user had to act
+  while the device acts by itself were reworded (6 languages). Logic in `LOGIC.restartHeldByCar` (`panel_logic`).
+- Panel page budget 64 KB gzip (was 56 KB): the page with the tone and the variant check is about 57 KB.
+- Web panel, vehicle settings: the result "refused" no longer says only "firmware without transmission"; in a
+  transmit build it also means disarmed or blocked (for example after the transmit error counter lock), so the text
+  points to the CAN transmission card.
+- Console `test`: the test beep plays the sensor tone (498 Hz, or the chosen `tone`) instead of a fixed 1000 Hz.
+
+### Fixed
+- CAN transmission in the car (2.1.0, transmit builds): every frame went unacknowledged and the gate locked after one
+  frame (TEC 136). 2.1.0 enabled the internal pull-up of the CAN RX pin after the driver started; without that call
+  the same build and 2.0.0-rc.1 were acknowledged in the car (board v2, 08.12.2026). Why the call breaks
+  transmission was not found; the call is removed (board v2 has its own 10 k pull-up on RX).
+
 ## [2.1.0] - 2026-12-08
 
 A minor release: new features (board v2, firmware update and rollback over USB, `vcal`, the USB `api` line)

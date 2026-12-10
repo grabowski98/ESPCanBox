@@ -1,0 +1,21 @@
+### fw_variant
+--- every environment has its own name ---
+OK    listen (got "listen")
+OK    decoder (got "decoder")
+OK    listen_wifi (got "listen_wifi")
+OK    decoder_wifi (got "decoder_wifi")
+OK    decoder_tx_wifi (got "decoder_tx_wifi")
+OK    listen_generic_wifi (got "listen_generic_wifi")
+OK    listen_wifi_v2 (got "listen_wifi_v2")
+OK    decoder_wifi_v2 (got "decoder_wifi_v2")
+OK    decoder_tx_wifi_v2 (got "decoder_tx_wifi_v2")
+OK    decoder_tx1a9_wifi_v2 (got "decoder_tx1a9_wifi_v2")
+OK    decoder_tx1a9r_wifi_v2 (got "decoder_tx1a9r_wifi_v2")
+OK    listen_custom_wifi_other (got "listen_custom_wifi_other")
+--- edge cases ---
+OK    variant byte 0 (image up to 2.1.0): not known, empty
+OK    1A9 bits without canTx are ignored
+OK    buffer too small: false, empty
+OK    board names v2, proto_v1, empty when not known
+fw_variant: 16 checks, 0 errors
+### code=0

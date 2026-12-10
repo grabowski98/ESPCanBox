@@ -165,6 +165,10 @@ SetResult settingsClearKeyMap();                                // back to the c
 // the settings backup: it belongs to this board's input diode. Set: -500..2000 mV, 0 removes the key.
 int16_t settingsVcalMv();
 SetResult settingsSetVcalMv(int16_t mv);
+// Beep tone in Hz (console "tone", lib/core/beep_tone.h): 0 = nothing stored, the car profile tone plays. Not part
+// of the settings backup. Set: beeptone::MIN_HZ..MAX_HZ, 0 removes the key. Read every loop pass (RAM copy).
+uint16_t settingsToneHz();
+SetResult settingsSetToneHz(uint16_t hz);
 SetResult settingsSetVolume(uint8_t percent);                   // 0..100; the limit to AUDIO_VOLUME_MAX is applied by audio_out
 SetResult settingsClearVolume();                                // back to the build default (missing key = OK)
 SetResult settingsSetNetEnabled(bool on);

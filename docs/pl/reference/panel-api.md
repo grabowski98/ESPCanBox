@@ -222,7 +222,7 @@ w nim, także ekran logowania; przeglądarka trzyma tylko kopię podręczną w `
 `ui_lang`, a wartość z urządzenia wygrywa. Urządzenie niczego nie tłumaczy: API, słowa błędów,
 linie konsoli i klucze JSON są takie same dla każdego języka. Zasady słowników:
 `firmware/web/i18n/README.md`; sprawdzenie: `firmware/tools/check_i18n.py`; rozmiary:
-`python -I tools/embed_web.py --report` (uruchom w `firmware/`; budżet 56 KB po gzip dla strony
+`python -I tools/embed_web.py --report` (uruchom w `firmware/`; budżet 64 KB po gzip dla strony
 i 16 KB po gzip dla każdego osobnego słownika, przekroczenie zatrzymuje build).
 
 **`GET /i18n/<lang>.json`** (bez logowania): jeden słownik panelu, dla każdego języka z
@@ -288,7 +288,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
            "txFrames":0,"txAcks":0,"txSuppressed":455,"txQueue":0,"txQueueCap":24,"txDropped":0,
            "keysDropped":0,"txGated":37,"slotsFull":0,
            "settingCount":0,"lastSetting":[0,0],"airCount":0,"lastAir":[0,0],"unknownCount":0},
- "audio": {"ok":true,"volume":40,"volumeMax":80},
+ "audio": {"ok":true,"volume":40,"volumeMax":80,"toneHz":498,"toneSet":false,"toneDefaultHz":498,"toneMinHz":300,"toneMaxHz":2500},
  "wifi": {"on":true,"phase":"running","apSsid":"<ap_ssid_prefix>A1B2","apIp":"10.50.8.1","apChannel":1,
           "apStations":1,"staConfigured":true,"staSsid":"home","staConnected":true,"staIp":"192.168.1.37",
           "staRssi":-61,"staLastReason":0,"hostname":"<mdns_host>","maxStepMs":180,"startFails":0,
@@ -307,6 +307,8 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
 | `elf` | napis | 16 cyfr szesnastkowych wielkimi literami: pierwsze 8 bajtów SHA-256 pliku ELF działającego programu; inne dla każdego zbudowanego obrazu. Porównuj bez względu na wielkość liter |
 | `mode` | napis | `listen` = urządzenie obok skrzynki CAN (nic nie wysyła do radia); `decoder` = zamiast skrzynki |
 | `canTx` | wartość logiczna | `true` = działający program umie nadawać na CAN auta (bajt `canTx` znacznika nie jest 0). Programy starsze niż 0.7.0 nie wysyłają tego pola: brak pola traktuj jako `false` |
+| `env` | napis albo `null` | nazwa wariantu działającego programu, równa jego środowisku PlatformIO i nazwom plików wydania `<env>-<wersja>.bin`, np. `decoder_wifi_v2`, `decoder_tx_wifi_v2`, `decoder_tx1a9r_wifi_v2` (eksperymentalny program z nadawaniem). Aktualizator wybiera obraz o dokładnie tej nazwie. `null` dla obrazu bez bajtu wariantu (do 2.1.0); w programach do 2.1.0 pola brak |
+| `board` | napis | płytka działającego obrazu: `proto_v1`, `v2`, `other` albo pusty, gdy nieznana. W programach do 2.1.0 pola brak |
 | `boot` | liczba | numer startu (1.5) |
 | `uptimeMs` | liczba | czas od startu, w chwili odpowiedzi |
 | `resetReason` | napis | przyczyna ostatniego startu: `poweron`, `ext`, `sw` (restart programowy, także po aktualizacji), `panic`, `int_wdt`, `task_wdt`, `wdt`, `deepsleep` (wybudzenie ze snu: zwykły przypadek), `brownout`, `sdio`, `usb`, `jtag`, `efuse`, `pwr_glitch`, `cpu_lockup`, `unknown` |
@@ -431,7 +433,9 @@ Znaczenie pól `0E1` w aucie wzorcowym, z ich statusem, opisuje [Peugeot 508 SW]
 | `lastSetting`, `lastAir` | tablica `[number, value]` | ostatnia taka komenda |
 
 **`audio`**: `ok` (wartość logiczna, sterownik dźwięku wystartował), `volume` (liczba, procent),
-`volumeMax` (liczba, górna granica głośności chroniąca głośnik, obecnie 80).
+`volumeMax` (liczba, górna granica głośności chroniąca głośnik, obecnie 80). Ton pikania (firmware po 2.1.0,
+w starszych brak): `toneHz` (liczba, ton grany teraz), `toneSet` (wartość logiczna, wybrany przez `tone N`;
+false = ton auta), `toneDefaultHz` (liczba, ton auta), `toneMinHz` / `toneMaxHz` (liczby, zakres `tone N`).
 
 **`wifi`**
 
@@ -783,7 +787,7 @@ miejscu pliku (zwykle wśród stałych). Panel i makieta szukają go, zanim wyś
 | +68 | 1 | tryb: 0 `listen`, 1 `decoder` |
 | +69 | 1 | sieć: 1 = program ma panel i aktualizację przez Wi-Fi |
 | +70 | 1 | `canTx`: 1 = program umie nadawać na CAN auta, 0 = tylko nasłuch. W obrazach do 0.6.0 ten bajt był zarezerwowany i wynosi 0 |
-| +71 | 1 | zarezerwowany (0) |
+| +71 | 1 | wariant (obrazy nowsze niż 2.1.0; w starszych 0 = nieznany): bity 0-1 płytka (1 `proto_v1`, 2 `v2`, 3 inna płytka), bity 2-3 dodatki nadawania (1 ramka `1A9`, 2 `1A9` i ramka puszczenia), bit 4 profil `generic`, bit 5 własny profil (`custom`). Razem z bajtami +68..+70 daje nazwę wariantu `sys.env`; logika w `firmware/lib/core/fw_variant.h` |
 
 Traktuj napisy jako niezaufane (może im brakować zera). Skrót `elf` obrazu to bajty pliku
 `0xB0..0xB7` zapisane jako 16 cyfr szesnastkowych wielkimi literami. Układ jest zdefiniowany
@@ -907,6 +911,7 @@ oznaczy nowy program jako przerwany i uruchomi poprzedni.
 | `other.bootable` | wartość logiczna | bootloader pozwala go uruchomić |
 | `other.version`, `.build`, `.mode`, `.net` | napis / napis / napis / wartość logiczna, albo `null` | dane ze znacznika; `null`, gdy znacznika nie znaleziono |
 | `other.canTx` | wartość logiczna albo `null` | bajt `canTx` znacznika w drugim miejscu nie jest 0; `null`, gdy znacznika nie znaleziono. Obraz 0.6.0 daje `false` |
+| `other.env` | napis albo `null` | nazwa wariantu obrazu w drugim miejscu, jak `sys.env`; `null`, gdy znacznika nie znaleziono albo obraz nie ma bajtu wariantu |
 | `other.elf` | napis albo `null` | jak `running.elf`, z opisu aplikacji w drugim miejscu; `null`, gdy miejsce jest puste, nadpisane albo jeszcze nieprzejrzane. Równe `running.elf` = ten sam obraz w obu miejscach |
 | `last.result` | napis | ostatnie wgrywanie od startu urządzenia: `none`, `ok`, `error` |
 | `last.error` | napis | słowo błędu ostatniego nieudanego wgrywania; puste, gdy nie było |
@@ -991,6 +996,8 @@ pętli głównej. Migawkę wypełnia `firmware/src/app_status.cpp`.
 | wszystkie wieki (`ageMs`) | `millis()` pobrane PO skopiowaniu migawki minus znacznik czasu; wynik ujemny = 0 |
 | `radio.time` | przy `s.radio.haveTime`: `20YY-MM-DD hh:mm`, w przeciwnym razie `null` |
 | `audio.volumeMax` | stała `AUDIO_VOLUME_MAX` |
+| `audio.toneHz`, `toneSet` | `beeptone::effective(settingsToneHz(), BeeperConfig().freqFrontHz)`, `beeptone::storedValid(...)` |
+| `audio.toneDefaultHz`, `toneMinHz`, `toneMaxHz` | `BeeperConfig().freqFrontHz`, stałe `beeptone::MIN_HZ`, `MAX_HZ` |
 | `wifi.blocked`, `lanAdmin`, `hostname` | `s.wifi.blockedByFaults`, `settingsLanAdmin()`, stała `NET_HOSTNAME` |
 | `wifi.staIp`, `staRssi` | `null` bez połączenia |
 | `log.*`, `trace.*` | `diagHeads()` |

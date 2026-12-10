@@ -99,6 +99,9 @@ Krótka mapa. Sam skrypt (`firmware/tools/run_host_tests.sh`) ma komentarz nad k
 | `api_line`, `tablet_lines` | linie USB dla aplikacji na tablet: żądania `api` i odpowiedzi `#api`, `#car`, `#car2`, `#key` | syntetyczne |
 | `usb_ota` | aktualizacja programu przez konsolę USB: linie `ota` i odpowiedzi `#ota`, wektory testowe SHA-256, pełne wgranie do atrapy flash, powtórzona linia, zły offset, zły skrót, limit czasu, przerwanie, sprawdzenie obrazu | syntetyczne |
 | `ota_rollback` | powrót do poprzedniego programu: sprawdzenia `POST /api/ota/rollback` po kolei (wspólne dla Wi-Fi i USB, zgody, znacznik trybu) i przegląd drugiego miejsca po 4 KB (znacznik na granicy kawałków, brak znacznika, błąd odczytu, przerwanie) | obrazy syntetyczne |
+| `fw_variant` | nazwa wariantu programu ze znacznika (`lib/core/fw_variant.h`): każde środowisko `platformio.ini` i eksperymentalne programy z nadawaniem dają własną nazwę, obraz bez bajtu wariantu | syntetyczne |
+| `beep_tone` | ton pikania dla `tone` (`lib/core/beep_tone.h`): sprawdzenie zapisanej wartości, grany ton, argument konsoli | syntetyczne |
+| `sleep_log` | dziennik snu dla `sleeplog` (`lib/core/sleep_log.h`): nowy zapis po włączeniu zasilania, sen zakończony przez magistralę albo restart, pierścień 8 ostatnich, cofnięty zegar, drukowane linie | syntetyczne |
 | `panel_logic` | logika panelu www niezależna od strony (`web/app.js`, obiekt `LOGIC`): filtr ID CAN, przewijanie podglądu, tabela przycisków, polecenia w kolejce, formularz kalibracji napięcia, słowa API w każdym słowniku. Wymaga Node; bez niego test jest pomijany (kod 0) | syntetyczne |
 | `golden_stream` (trzy przebiegi) | cały strumień do radia, wyjścia i konsola, bajt po bajcie | pięć nagrań i cztery warianty, patrz [Pliki wzorcowe](golden-files.md) |
 

@@ -1,0 +1,34 @@
+### sleep_log
+--- power-on ---
+OK    random content: fresh record
+OK    fresh record: all counters 0
+[sleep] sleeps=0 wake-ups by bus=0 restarts=0 clock-resets=0 rtc=10s (since power loss; RTC clock, a few % off)
+[sleep] now awake 8s (last 0 of 0 sleeps shown)
+--- one night: awake 300 s, asleep 8 h, woken by the bus ---
+OK    sleep noted
+OK    wake-up keeps the record
+OK    entry: awake 300 s, slept 28800 s, by bus
+[sleep] sleeps=1 wake-ups by bus=1 restarts=0 clock-resets=0 rtc=29162s (since power loss; RTC clock, a few % off)
+[sleep] #1 awake 300s, then slept 28800s, woke by bus 60s ago
+[sleep] now awake 60s (last 1 of 1 sleeps shown)
+--- short wake-up without ignition, back to sleep, then a restart while awake ---
+OK    restart counted, no extra entry
+OK    sleep ended by a restart: entry says restart
+[sleep] sleeps=3 wake-ups by bus=2 restarts=2 clock-resets=0 rtc=29902s (since power loss; RTC clock, a few % off)
+[sleep] #1 awake 300s, then slept 28800s, woke by bus 800s ago
+[sleep] #2 awake 40s, then slept 600s, woke by bus 160s ago
+[sleep] #3 awake 95s, then slept 50s, woke by restart 10s ago
+[sleep] now awake 10s (last 3 of 3 sleeps shown)
+--- ring of the last 8 ---
+OK    count stops at 8, sleeps keep counting
+OK    oldest shown is the 3rd of the last 10 (slept 300 s)
+OK    newest shown last (slept 1000 s, just now)
+OK    no line past the last
+--- clock started again (RTC lost, record kept) ---
+OK    clock going backwards is counted
+--- broken record ---
+OK    head out of range: not valid
+OK    noteSleep on an invalid record changes nothing
+OK    begin starts it fresh
+sleep_log: 15 checks, 0 errors
+### code=0

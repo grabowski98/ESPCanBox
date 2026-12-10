@@ -18,3 +18,8 @@ void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs);
 
 // true if this program startup is a wake-up caused by traffic on the bus.
 bool sleepWokeFromBus();
+
+// Deep sleep log (lib/core/sleep_log.h): sleepLogBegin() once in setup(), sleepLogPrint() for the console
+// command "sleeplog" (lines "[sleep] ..."). Kept in RTC memory: survives sleep and restarts, not power loss.
+void sleepLogBegin();
+void sleepLogPrint();

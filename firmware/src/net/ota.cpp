@@ -23,6 +23,7 @@
 #include "ota.h"
 #include "ota_rollback.h"     // rollback::decide, SlotScan (lib/core, test_host/ota_rollback)
 #include "version.h"
+#include "fw_variant.h"
 #include "settings.h"
 
 extern volatile bool g_canTxWindow;   // main.cpp: CAN transmitter window open
@@ -411,6 +412,7 @@ static void slotFromScan(const esp_partition_t* p, bool found, const FwIdent& id
     info.mode = id.mode;
     info.net = id.net;
     info.canTx = id.canTx;
+    info.variant = id.variant;
 }
 
 static void scanOther() {
@@ -630,6 +632,13 @@ void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy) {
     j.key("mode"); if (known) j.str(fwModeName(o.mode)); else j.null();
     j.key("canTx"); if (known) j.boolean(o.canTx != 0); else j.null();
     j.key("net"); if (known) j.boolean(o.net == 1); else j.null();
+    // env: the variant of the other image (lib/core/fw_variant.h); null when not known or an image up to 2.1.0
+    {
+        char env[40];
+        j.key("env");
+        if (known && fwvariant::name(o.mode == 1, o.net == 1, o.canTx, o.variant, env, sizeof(env))) j.str(env);
+        else j.null();
+    }
     j.key("elf"); if (o.scanned && o.elf[0] != 0) j.str(o.elf); else j.null();
     j.endObject();
 

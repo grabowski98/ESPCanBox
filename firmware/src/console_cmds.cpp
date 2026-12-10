@@ -17,12 +17,16 @@
 #include "radio_uart.h"
 #include "settings.h"
 #include "settings_backup.h"
+#include "sleep_ctrl.h"
 #include "ui_lang.h"
 #include "version.h"
 #include "console_args.h"
 #include "tablet_lines.h"
 #include "supply_min.h"
 #include "vbat_cal.h"
+#include "beep_tone.h"
+#include "fw_variant.h"
+#include "parking_beeper.h"
 #include "net/api_usb.h"
 #include "net/ota_usb.h"
 #include "usb_ota.h"
@@ -240,8 +244,10 @@ static void printRadio() {
 
 static void printVersion() {
     const FwIdent& id = fwIdent();
-    conPrintf("[ver] %s %s %s, built %s tx=%s net=%s\n", id.product, id.version, fwModeName(id.mode), id.build,
-              id.canTx ? "built" : "none", id.net ? "yes" : "no");
+    char env[40];          // variant at the end of the line (additive): the environment / release file name
+    fwvariant::name(id.mode == 1, id.net == 1, id.canTx, id.variant, env, sizeof(env));
+    conPrintf("[ver] %s %s %s, built %s tx=%s net=%s env=%s\n", id.product, id.version, fwModeName(id.mode), id.build,
+              id.canTx ? "built" : "none", id.net ? "yes" : "no", env);
 }
 
 static void printKeyMap() {
@@ -343,6 +349,32 @@ static void printLang() {
 // "vcal": show; "vcal <volts>": the meter reading at the battery terminals, now; "vcal reset": forget.
 // The offset is the meter minus the mean of 16 readings of the rail (one reading is noisy). Measure with the
 // engine running or stopped and the same load as later; the diode drop changes a little with current.
+// "tone" / "tone 800" / "tone default": beep tone of the sensors and "test" (lib/core/beep_tone.h).
+static void cmdTone(const char* arg, bool carBusy) {
+    const uint16_t carHz = BeeperConfig().freqFrontHz;
+    if (*arg == 0) {
+        const uint16_t hz = settingsToneHz();
+        if (hz == 0) conPrintf("[audio] tone=%uHz (car default)\n", carHz);
+        else conPrintf("[audio] tone=%uHz (set; car default %uHz)\n", hz, carHz);
+        return;
+    }
+    if (carBusy) {       // a flash write stops CAN reception for a moment
+        conPrintln("[audio] tone skipped: the car needs the device (reverse / sensors), try again shortly");
+        return;
+    }
+    uint16_t hz = 0;
+    if (strcmp(arg, "default") != 0 && !beeptone::parseHz(arg, hz)) {
+        conPrintf("[audio] usage: tone %u-%u (Hz) | tone default; tone unchanged\n", beeptone::MIN_HZ, beeptone::MAX_HZ);
+        return;
+    }
+    if (settingsSetToneHz(hz) != SetResult::OK) {
+        conPrintln("[audio] tone write failed, nothing changed");
+        return;
+    }
+    if (hz == 0) conPrintf("[audio] tone=%uHz (car default)\n", carHz);
+    else conPrintf("[audio] tone=%uHz\n", hz);
+}
+
 static void cmdVcal(const char* arg, bool carBusy) {
 #if HAS_VBAT_DIVIDER
     const float rail = batteryVolts();
@@ -494,6 +526,8 @@ static void printCanTx() {
     decoder.formatCanTxStatus(row, sizeof(row));
     conPrintf("%s", row);
     const CanAlertInfo& ai = canAlertInfo();
+    // "no ack=" is the TX_FAILED alert count: every failed transmission (bit error too, e.g. JP2 open on v2), not only
+    // a missing ACK. The label stays: the line format is an API for tools (docs/en/reference/console.md).
     conPrintf("[cantx] controller: bus errors=%lu arbitration=%lu no ack=%lu bus-off=%lu recoveries=%lu "
               "window counter=%lu\n",
               (unsigned long)ai.busErrorAlerts, (unsigned long)ai.arbLost, (unsigned long)ai.txFailed,
@@ -641,6 +675,8 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
     const bool deferSave = fromUsb && decoder.carBusy(now);
     if (strcmp(line, "stat") == 0) {
         printStat(now);
+    } else if (strcmp(line, "sleeplog") == 0) {
+        sleepLogPrint();
     } else if (strcmp(line, "car") == 0) {
         printCarLine(now);
     } else if (strcmp(line, "car watch") == 0) {
@@ -756,6 +792,8 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
             delay(20);
             ESP.restart();
         }
+    } else if (strcmp(line, "tone") == 0 || strncmp(line, "tone ", 5) == 0) {
+        cmdTone(line[4] == ' ' ? line + 5 : line + 4, decoder.carBusy(now));
     } else if (strcmp(line, "vcal") == 0 || strncmp(line, "vcal ", 5) == 0) {
         cmdVcal(line[4] == ' ' ? line + 5 : line + 4, decoder.carBusy(now));
     } else if (strcmp(line, "doorswap") == 0) {
@@ -787,8 +825,8 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         // One line per group: a single line was longer than the console buffer (CON_PRINTF_MAX 256) and the
         // panel log line (200), so its end was cut. No line may start with "can0 " or "#" (format for tools).
         // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out.
-        conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map | car | car watch");
-        conPrintln("Commands, sound and keys: vol 0-100 | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset");
+        conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map | car | car watch | sleeplog");
+        conPrintln("Commands, sound and keys: vol 0-100 | tone [HZ|default] | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset");
         conPrintln("Commands, other: lang [CODE|default] | settings import JSON | vcal [VOLTS|reset] | cantx on|off | vset on|off NN"
                    " | USB only: cantx reset, set NN VV, restart [force], ota");
         conPrintf("Commands, debug: keys | rxlog | dump | doorswap | frame e.g. 0E1#B0F000FCFC1EC200%s\n",

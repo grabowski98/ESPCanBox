@@ -19,6 +19,7 @@
 #include "project_identity.h"
 #include "settings_backup.h"
 #include "ui_lang.h"
+#include "beep_tone.h"
 #include "vbat_cal.h"
 
 static const char* NS = PROJECT_NVS_NAMESPACE;   // NVS namespace (at most 15 characters, project.json)
@@ -32,6 +33,7 @@ static const char* K_LAN_ADMIN = "lan_admin";
 static const char* K_CANTX = "cantx";         // build string of the program in which "cantx on" was entered
 static const char* K_VSETMASK = "vsetmask";   // mask of vehicle settings items
 static const char* K_UI_LANG = "ui_lang";     // web panel language code (lib/core/ui_lang.h)
+static const char* K_TONE = "tone";           // beep tone in Hz (putUShort, lib/core/beep_tone.h); not in the backup
 static const char* K_VCAL = "vcal";           // supply calibration offset in mV (putShort, lib/core/vbat_cal.h); not in the backup
 // Storing an empty button table: Preferences::putString returns 0 for an empty text and on error.
 static const char* KEYMAP_EMPTY = "-";
@@ -56,6 +58,7 @@ static char s_keymap[KEYMAP_CAP] = "";
 static bool s_haveKeymap = false;
 static uint8_t s_vol = 0;
 static int16_t s_vcalMv = 0;    // 0 = not calibrated
+static uint16_t s_toneHz = 0;   // 0 = car profile tone
 static bool s_haveVol = false;
 static bool s_netOn = true;
 static bool s_lanAdmin = false;
@@ -174,6 +177,9 @@ bool settingsBegin() {
     // Supply calibration: a value outside the range (another firmware) = not calibrated.
     int16_t vcal = s_prefs.isKey(K_VCAL) ? s_prefs.getShort(K_VCAL, 0) : 0;
     if (!vbatcal::storedValid(vcal)) vcal = 0;
+    // Beep tone: a value outside the range (another firmware) = the car tone.
+    uint16_t tone = s_prefs.isKey(K_TONE) ? s_prefs.getUShort(K_TONE, 0) : 0;
+    if (!beeptone::storedValid(tone)) tone = 0;
     bool haveVol = s_prefs.isKey(K_VOL);
     uint8_t vol = haveVol ? s_prefs.getUChar(K_VOL, 0) : 0;
     if (vol > 100) haveVol = false;
@@ -206,6 +212,7 @@ bool settingsBegin() {
     memcpy(s_keymap, keymap, sizeof(s_keymap));
     s_haveKeymap = haveKeymap;
     s_vcalMv = vcal;
+    s_toneHz = tone;
     s_vol = vol;
     s_haveVol = haveVol;
     s_netOn = netOn;
@@ -475,6 +482,31 @@ SetResult settingsSetVcalMv(int16_t mv) {
     }
     portENTER_CRITICAL(&s_mux);
     s_vcalMv = mv;
+    portEXIT_CRITICAL(&s_mux);
+    return SetResult::OK;
+}
+
+uint16_t settingsToneHz() {
+    portENTER_CRITICAL(&s_mux);
+    uint16_t v = s_toneHz;
+    portEXIT_CRITICAL(&s_mux);
+    return v;
+}
+
+SetResult settingsSetToneHz(uint16_t hz) {
+    if (hz != 0 && !beeptone::storedValid(hz)) return SetResult::INVALID;
+    if (!s_nvsOk) return SetResult::STORE_FAILED;
+    portENTER_CRITICAL(&s_mux);
+    bool same = s_toneHz == hz;
+    portEXIT_CRITICAL(&s_mux);
+    if (same) return SetResult::OK;
+    if (hz == 0) {
+        if (s_prefs.isKey(K_TONE) && !s_prefs.remove(K_TONE)) return SetResult::STORE_FAILED;
+    } else if (s_prefs.putUShort(K_TONE, hz) != sizeof(uint16_t)) {
+        return SetResult::STORE_FAILED;
+    }
+    portENTER_CRITICAL(&s_mux);
+    s_toneHz = hz;
     portEXIT_CRITICAL(&s_mux);
     return SetResult::OK;
 }

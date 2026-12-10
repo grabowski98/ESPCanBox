@@ -96,6 +96,28 @@ eq(L.vcalSeen(700, 490), false, 'an older, different calibration');
 eq(L.vcalSeen(0, 0), true, 'removal seen');
 eq(L.vcalSeen(491, 0), false, 'removal not seen yet');
 
+// --- beep tone command
+eq(L.toneCmd(800), 'tone 800', 'tone in Hz');
+eq(L.toneCmd(799.6), 'tone 800', 'whole Hz');
+eq(L.restartHeldByCar({ sys: { restartPending: true }, car: { acc: true, busy: false } }), true, 'restart held: ACC on');
+eq(L.restartHeldByCar({ sys: { restartPending: true }, car: { acc: false, busy: true } }), true, 'restart held: car needs the device');
+eq(L.restartHeldByCar({ sys: { restartPending: true }, car: { acc: false, busy: false } }), false, 'restart pending, car free: not held');
+eq(L.restartHeldByCar({ sys: { restartPending: false }, car: { acc: true } }), false, 'no restart planned');
+eq(L.restartHeldByCar({ sys: {} }), false, 'older firmware: fields missing');
+eq(L.restartHeldByCar(null), false, 'status not read');
+eq(L.toneCmd(0), 'tone default', 'back to the car tone');
+
+// --- firmware variant (same names as lib/core/fw_variant.h and the platformio.ini environments)
+eq(L.fwVariant(true, true, true, 0x02), 'decoder_tx_wifi_v2', 'tx build, board v2');
+eq(L.fwVariant(true, true, true, 0x02 | (2 << 2)), 'decoder_tx1a9r_wifi_v2', 'full build: 1A9 with the release frame');
+eq(L.fwVariant(true, true, false, 0x01), 'decoder_wifi', 'basic build, proto v1');
+eq(L.fwVariant(false, true, false, 0x01 | 0x10), 'listen_generic_wifi', 'generic profile');
+eq(L.fwVariant(false, false, false, 0x01), 'listen', 'no network');
+eq(L.fwVariant(true, true, true, 0), '', 'image up to 2.1.0: not known');
+eq(L.variantDiffers('decoder_wifi_v2', 'decoder_tx1a9r_wifi_v2'), true, 'basic file on a full board');
+eq(L.variantDiffers('decoder_tx_wifi_v2', 'decoder_tx_wifi_v2'), false, 'same variant');
+eq(L.variantDiffers('', 'decoder_tx_wifi_v2'), false, 'file not known: no question (the device checks mode and canTx)');
+
 // --- API words: every word has a text in every dictionary
 const words = L.words;
 ['ok', 'error'].forEach(function (w) { ok(Object.prototype.hasOwnProperty.call(words.OTA_RESULT, w), 'last.result "' + w + '" has a text'); });

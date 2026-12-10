@@ -25,6 +25,9 @@
 #include "settings.h"
 #include "settings_backup.h"
 #include "vbat_cal.h"
+#include "beep_tone.h"
+#include "fw_variant.h"
+#include "parking_beeper.h"
 #include "ui_lang.h"
 #include "version.h"
 #include "web_auth.h"
@@ -209,6 +212,13 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("elf"); j.str(otaRunningElf());
     j.key("mode"); j.str(fwModeName(id.mode));
     j.key("canTx"); j.boolean(id.canTx != 0);
+    // Variant (lib/core/fw_variant.h): env = the PlatformIO environment / release file name, board = board name.
+    {
+        char env[40];
+        fwvariant::name(id.mode == 1, id.net == 1, id.canTx, id.variant, env, sizeof(env));
+        j.key("env"); j.str(env);
+        j.key("board"); j.str(fwvariant::boardName(id.variant));
+    }
     j.key("boot"); j.unum(s.bootId);
     j.key("uptimeMs"); j.unum(now);
     j.key("resetReason"); j.str(resetReasonName(s.resetReason));
@@ -392,6 +402,12 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("ok"); j.boolean(s.audioOk);
     j.key("volume"); j.unum(s.audioVolume);
     j.key("volumeMax"); j.unum((uint32_t)AUDIO_VOLUME_MAX);
+    // Beep tone ("tone"): toneHz = the tone played, toneSet = stored by the user (false = car default toneDefaultHz).
+    j.key("toneHz"); j.unum(beeptone::effective(s.toneHz, BeeperConfig().freqFrontHz));
+    j.key("toneSet"); j.boolean(beeptone::storedValid(s.toneHz));
+    j.key("toneDefaultHz"); j.unum(BeeperConfig().freqFrontHz);
+    j.key("toneMinHz"); j.unum(beeptone::MIN_HZ);
+    j.key("toneMaxHz"); j.unum(beeptone::MAX_HZ);
     j.endObject();
 
     const WifiStatus& w = s.wifi;

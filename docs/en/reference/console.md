@@ -19,7 +19,7 @@ You need uv and the code of the repository, see [Flash the firmware](../quick-st
     ```
 
 4. Press Enter, type `ver` and press Enter. Expected: a line that starts with `[ver]`, for
-   example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`.
+   example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes env=listen`.
 5. Leave the monitor with Ctrl+C.
 
 If the monitor cannot open the port, another program uses it (a second monitor, an upload). Close
@@ -84,7 +84,8 @@ The command names are English. Some old command names still work as aliases, see
 |---|---|
 | `stat` | Mode, driver state, CAN counters, ignition, ACC, reverse, lights, the last parking sensor frame and the CAN transmit gate. Details below. |
 | `radio` | What came from the radio over UART: frame counters, errors (at the end of the first line: `bad length` = a length byte above the frame buffer, `length mismatch` = the malformed `C5` frame some radios send, counted apart so that `bad checksum` and `garbage` show only real line problems), the last volume, time and source. |
-| `ver` | Product, version, mode and build time, for example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes`. |
+| `sleeplog` | Deep sleep log since the last power loss: number of sleeps, wake-ups by the bus and restarts, then the last 8 sleeps (time awake before, sleep length, what woke the device, how long ago) and the time awake now, for example `[sleep] #1 awake 300s, then slept 28800s, woke by bus 60s ago`. Kept in RTC memory (lost on power loss); times come from the RTC clock and are a few % off. |
+| `ver` | Product, version, mode and build time, and at the end `env=` the firmware variant (the PlatformIO environment, as `sys.env` in `/api/status`; empty in programs up to 2.1.0), for example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes env=listen`. |
 | `help` | The list of commands in four lines (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Any unknown command prints `Unknown command: "..."` and the same list. |
 
 `stat` prints lines like these:
@@ -128,6 +129,7 @@ third should stay at 0 (the third counts frames the radio protocol could not fra
 
 | Command | What it does |
 |---|---|
+| `tone`, `tone HZ`, `tone default` | Beep tone of the parking sensors and of `test`: without an argument shows it (`[audio] tone=498Hz (car default)`), `tone 800` stores 800 Hz (300 to 2500, whole Hz), `tone default` goes back to the tone of the car's own buzzer (498 Hz, measured). Stored in the settings (flash), not in the settings backup; skipped while reverse is engaged or the sensors are active. Any other argument is refused: `[audio] usage: ...`, the tone stays. |
 | `vol N` | Beep volume, `N` = 0 to 100 percent. The device limits it to its upper limit (80 %, `AUDIO_VOLUME_MAX` in `firmware/src/config.h`). It says so when it limits the value. Any other argument (`vol abc`) is refused: `[audio] usage: ...`, the volume stays. |
 | `test` | 1.5 s of test beeping, without the car. |
 
@@ -212,7 +214,7 @@ other program they answer `[cantx] built=0: no CAN transmit in this build (CAN l
 
 | Command | What it does | Allowed from |
 |---|---|---|
-| `cantx` | State: built or not, armed now, armed after a restart, controller mode, mask, gate state, counters, TEC / REC (transmit and receive error counters), reason of a latch. | anywhere |
+| `cantx` | State: built or not, armed now, armed after a restart, controller mode, mask, gate state, counters, TEC / REC (transmit and receive error counters), reason of a latch. | anywhere In the `controller:` line `no ack=` counts EVERY failed transmission (TWAI alert `TX_FAILED`), not only a missing acknowledgement: a bit error (for example the TX jumper JP2 open on board v2) is counted there too; the kind of error is not recorded. |
 | `cantx on` | Stores the arming. It takes effect **after a restart** of the device and only for this exact program (the build string is stored). Flashing any other program disarms. | USB, panel on the device network |
 | `cantx off` | Disarms immediately and stores it. The controller returns to listen-only at the next start. | USB, panel on the device network |
 | `cantx reset` | Clears the latch of the transmit gate after an error. | USB only |

@@ -121,8 +121,11 @@
         <dl class="kv" id="kv-park"></dl>
         <label for="vol-range"><span data-i18n="park.volume_label"></span> <b id="vol-val">—</b></label>
         <input id="vol-range" class="range" type="range" min="0" max="80" step="1" value="0">
+        <label for="tone-range"><span data-i18n="park.tone_label"></span> <b id="tone-val">—</b></label>
+        <input id="tone-range" class="range" type="range" min="300" max="2500" step="10" value="498">
         <div class="toolbar">
           <button class="btn" id="btn-test" type="button" data-i18n="park.test_beep"></button>
+          <button class="btn ghost" id="btn-tone-default" type="button" data-i18n="park.tone_default"></button>
           <span class="muted small" id="test-busy" hidden data-i18n="err.car_busy"></span>
         </div>
         <p class="muted small" data-i18n="park.volume_note"></p>

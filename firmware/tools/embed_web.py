@@ -66,10 +66,11 @@ I18N_URI = "/i18n/%s.json"              # address of every other dictionary (src
 # Budgets (gzip bytes). Flash is not the limit (the app slot has about 3.3 MB); the limits keep the first
 # load short over the slow device Wi-Fi and in the radio browser, and leave room for new panel features.
 # Page: about 41 KB with English only (after the update wizard and the settings backup were added);
-# 56 KB leaves roughly a third for growth and is still well below the 80 KB of the page with six languages.
+# 56 KB left roughly a third for growth; the beep tone and the firmware variant check (after 2.1.0) took the page to
+# about 57 KB, so the budget is 64 KB, still well below the 80 KB of the page with six languages.
 # Dictionary: the largest (Russian, Cyrillic = 2 bytes per letter in UTF-8) is about 12 KB; 16 KB gives
 # a similar margin. A language over its budget fails the build, it never silently goes into the page.
-BUDGET_GZ = 56 * 1024
+BUDGET_GZ = 64 * 1024
 BUDGET_I18N_GZ = 16 * 1024
 
 # Project name in index.html and in the fallback page: the {{PROJECT_NAME}} tag is replaced during

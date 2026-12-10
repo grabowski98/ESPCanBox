@@ -118,6 +118,7 @@ struct OtaSlotInfo {
     char build[24] = {0};
     uint8_t mode = 0;           // 0 = next to the box, 1 = decoder
     uint8_t net = 0;            // 1 = has the network panel
+    uint8_t variant = 0;        // FwIdent::variant (lib/core/fw_variant.h; images up to 2.1.0: 0 = not known)
     uint8_t canTx = 0;          // 1 = the image can transmit on the car's CAN (byte from the marker; old images: 0)
     char elf[17] = {0};         // first 8 bytes of the ELF hash (hex) from the application description; "" = unknown
 };

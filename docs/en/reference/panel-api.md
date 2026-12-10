@@ -217,7 +217,7 @@ every browser opens in it, the login screen too; the browser keeps only a cache 
 under `ui_lang`, and the device value wins. The device translates nothing: the API, the error
 words, the console lines and the JSON keys are the same for every language. Dictionary rules: `firmware/web/i18n/README.md`; check:
 `firmware/tools/check_i18n.py`; sizes: `python -I tools/embed_web.py --report` (run in
-`firmware/`; budget 56 KB gzip for the page and 16 KB gzip for each separate dictionary, a build over
+`firmware/`; budget 64 KB gzip for the page and 16 KB gzip for each separate dictionary, a build over
 a budget fails).
 
 **`GET /i18n/<lang>.json`** (no login): one panel dictionary, for every language of
@@ -284,7 +284,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
            "txFrames":0,"txAcks":0,"txSuppressed":455,"txQueue":0,"txQueueCap":24,"txDropped":0,
            "keysDropped":0,"txGated":37,"slotsFull":0,
            "settingCount":0,"lastSetting":[0,0],"airCount":0,"lastAir":[0,0],"unknownCount":0},
- "audio": {"ok":true,"volume":40,"volumeMax":80},
+ "audio": {"ok":true,"volume":40,"volumeMax":80,"toneHz":498,"toneSet":false,"toneDefaultHz":498,"toneMinHz":300,"toneMaxHz":2500},
  "wifi": {"on":true,"phase":"running","apSsid":"<ap_ssid_prefix>A1B2","apIp":"10.50.8.1","apChannel":1,
           "apStations":1,"staConfigured":true,"staSsid":"home","staConnected":true,"staIp":"192.168.1.37",
           "staRssi":-61,"staLastReason":0,"hostname":"<mdns_host>","maxStepMs":180,"startFails":0,
@@ -303,6 +303,8 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
 | `elf` | string | 16 upper case hex digits: the first 8 bytes of the SHA-256 of the ELF file of the running program; different for every built image. Compare without regard to case |
 | `mode` | string | `listen` = the device beside the CAN box (sends nothing to the radio); `decoder` = instead of the box |
 | `canTx` | boolean | `true` = the running program can transmit on the car CAN (byte `canTx` of the marker is not 0). Programs older than 0.7.0 do not send this field: treat a missing field as `false` |
+| `env` | string or `null` | name of the running firmware variant, equal to its PlatformIO environment and to the release file names `<env>-<version>.bin`, for example `decoder_wifi_v2`, `decoder_tx_wifi_v2`, `decoder_tx1a9r_wifi_v2` (experimental transmit build). An updater picks the image with exactly this name. `null` for an image without the variant byte (up to 2.1.0); missing field in programs up to 2.1.0 |
+| `board` | string | board of the running image: `proto_v1`, `v2`, `other`, or empty when not known. Missing in programs up to 2.1.0 |
 | `boot` | number | boot number (1.5) |
 | `uptimeMs` | number | time since the start, at the moment of the answer |
 | `resetReason` | string | cause of the last start: `poweron`, `ext`, `sw` (software restart, also after an update), `panic`, `int_wdt`, `task_wdt`, `wdt`, `deepsleep` (wake-up from sleep: the normal case), `brownout`, `sdio`, `usb`, `jtag`, `efuse`, `pwr_glitch`, `cpu_lockup`, `unknown` |
@@ -428,7 +430,9 @@ with its status.
 | `lastSetting`, `lastAir` | array `[number, value]` | the last such command |
 
 **`audio`**: `ok` (boolean, the sound driver started), `volume` (number, percent), `volumeMax`
-(number, upper volume limit that protects the speaker, now 80).
+(number, upper volume limit that protects the speaker, now 80). Beep tone (firmware after 2.1.0, absent in
+older ones): `toneHz` (number, the tone played now), `toneSet` (boolean, chosen with `tone N`; false = the
+car tone), `toneDefaultHz` (number, the car tone), `toneMinHz` / `toneMaxHz` (numbers, the range of `tone N`).
 
 **`wifi`**
 
@@ -781,7 +785,7 @@ file (usually among the constants). The panel and the mock look for it before th
 | +68 | 1 | mode: 0 `listen`, 1 `decoder` |
 | +69 | 1 | network: 1 = the program has the panel and the Wi-Fi update |
 | +70 | 1 | `canTx`: 1 = the program can transmit on the car CAN, 0 = listen only. In images up to 0.6.0 this byte was reserved and is 0 |
-| +71 | 1 | reserved (0) |
+| +71 | 1 | variant (images newer than 2.1.0; 0 in older ones = not known): bits 0-1 board (1 `proto_v1`, 2 `v2`, 3 another board), bits 2-3 transmit extras (1 frame `1A9`, 2 `1A9` and the release frame), bit 4 `generic` profile, bit 5 own profile (`custom`). Together with bytes +68..+70 it gives the variant name `sys.env`; logic in `firmware/lib/core/fw_variant.h` |
 
 Treat the strings as untrusted (they may lack the zero). The `elf` hash of an image is the file
 bytes `0xB0..0xB7` written as 16 upper case hex digits. The layout is defined in
@@ -908,6 +912,7 @@ the bootloader marks the new program aborted and starts the previous one.
 | `other.bootable` | boolean | the bootloader allows starting it |
 | `other.version`, `.build`, `.mode`, `.net` | string / string / string / boolean, or `null` | data from the marker; `null` when the marker was not found |
 | `other.canTx` | boolean or `null` | the `canTx` byte of the marker in the second slot is not 0; `null` when the marker was not found. A 0.6.0 image gives `false` |
+| `other.env` | string or `null` | variant name of the image in the second slot, as `sys.env`; `null` when the marker was not found or the image has no variant byte |
 | `other.elf` | string or `null` | as `running.elf`, from the app description in the second slot; `null` when the slot is empty, overwritten or not scanned yet. Equal to `running.elf` = the same image in both slots |
 | `last.result` | string | the last upload since the device started: `none`, `ok`, `error` |
 | `last.error` | string | error word of the last failed upload; empty when none |
@@ -993,6 +998,8 @@ the main loop. The snapshot is filled by `firmware/src/app_status.cpp`.
 | all ages (`ageMs`) | `millis()` taken AFTER copying the snapshot, minus the stamp; a negative result = 0 |
 | `radio.time` | with `s.radio.haveTime`: `20YY-MM-DD hh:mm`, otherwise `null` |
 | `audio.volumeMax` | constant `AUDIO_VOLUME_MAX` |
+| `audio.toneHz`, `toneSet` | `beeptone::effective(settingsToneHz(), BeeperConfig().freqFrontHz)`, `beeptone::storedValid(...)` |
+| `audio.toneDefaultHz`, `toneMinHz`, `toneMaxHz` | `BeeperConfig().freqFrontHz`, constants `beeptone::MIN_HZ`, `MAX_HZ` |
 | `wifi.blocked`, `lanAdmin`, `hostname` | `s.wifi.blockedByFaults`, `settingsLanAdmin()`, constant `NET_HOSTNAME` |
 | `wifi.staIp`, `staRssi` | `null` without a connection |
 | `log.*`, `trace.*` | `diagHeads()` |
