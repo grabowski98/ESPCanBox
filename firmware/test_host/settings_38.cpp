@@ -5,11 +5,14 @@
 //     of bits read by the radio 9E F8 FE FF F7; S8 = car state of 17.11.2026, result of the rule) and V1-V2;
 //   - too short frames and "unchanged" fields;
 //   - Decoder class: start without 260 (the first 38 with zeros, the second with content), pair 38 + 3C after 81 01,
-//     81 01 before 361 does not send 3C, 260 with length 6 does not change the state.
+//     81 01 before 361 does not send 3C, 260 with length 6 does not change the state;
+//   - 227 LED bits for the radio (vset::holdButtonLeds): reverse dip and ignition off, frames copied from
+//     can_20261111_191045.log (412.6-413.2 s, 420.1-420.7 s, 746.1-747.2 s).
 // With captures as arguments (one or more CAN + UART files): replays the capture through Decoder
 // and at every 38 / 3C frame of the Simple Soft box compares its content with what Decoder computes
 // at the same moment; also counts the pairs 38 + 3C in our stream after every radio command 81 01.
-// For the three captures of 11.11.2026 together the expected result is 38 of 38 frames 38 and 9 of 9 frames 3C.
+// For the three captures of 11.11.2026 together the expected result is 38 frames 38 (25 equal, 13 differing only by
+// the blind spot bit the box cleared on a 227 LED dip and we hold) and 9 of 9 frames 3C.
 //
 // Run: bash tools/run_host_tests.sh (README.md, section on tests on recordings).
 #include <cmath>
@@ -24,6 +27,7 @@
 #include "candump.h"
 #include "car_state.h"
 #include "decoder.h"
+#include "psa_signals.h"
 #include "vehicle_settings.h"
 #include "xp_protocol.h"
 
@@ -357,6 +361,133 @@ static void testDecoder() {
     }
 }
 
+// ---------- 227 LED bits for the radio: hold around reverse / ignition edges ----------
+struct LedRig {
+    CarModel car;
+    vehicle::VehicleSettings s;
+    vset::ButtonLedHold h;
+    // One frame at time 'ms' through the same path as Decoder: CarModel, psa::decodeSettings, holdButtonLeds.
+    void feed(uint32_t ms, uint32_t id, const char* hex) {
+        CanFrame f;
+        hexFrame(id, hex, f);
+        car.onCanFrame(f, ms, true);
+        const uint8_t what = psa::decodeSettings(f, s);
+        if (id == 0x227 && (what & vehicle::SETTINGS_VALUES)) vset::holdButtonLeds(car.state(), ms, s, h);
+    }
+    bool bs(uint8_t v) const {
+        const vehicle::SettingItem& it = s.at(vehicle::SettingId::BLIND_SPOT);
+        return it.known && it.value == v;
+    }
+    // 0F6 with content 'hex' every 500 ms in [from, to) (the car sends 0F6 every 500 ms).
+    void body(uint32_t from, uint32_t to, const char* hex) {
+        for (uint32_t t = from; t < to; t += 500) feed(t, 0x0F6, hex);
+    }
+    bool radar(uint8_t v) const {
+        const vehicle::SettingItem& it = s.at(vehicle::SettingId::PARKING_SENSORS);
+        return it.known && it.value == v;
+    }
+};
+
+static void testLedHold() {
+    // Times in ms = capture time of can_20261111_191045.log * 1000 (engine running, 0F6 = 8E).
+    LedRig r;
+    r.feed(405000, 0x0F6, "8E581E23225C5C24");              // first 0F6: ignition on counts from here
+    r.feed(405100, 0x227, "0000110000");
+    check(r.bs(1) && r.radar(0), "227 within IGNITION_SETTLE_MS, nothing settled yet: provisional values shown");
+    r.body(405500, 412700, "8E581E23225C5C24");
+    r.feed(412600, 0x227, "0000110000");
+    r.feed(412700, 0x0F6, "8E581E23225C5C24");
+    check(r.bs(1) && r.radar(0), "settled 227 (412.600 s): blind spot 1, sensors 0");
+    r.feed(412881, 0x0F6, "8E581E23225C5CA4");              // reverse engaged
+    r.feed(412921, 0x227, "0000100000");                    // LED dip 40 ms later
+    check(r.bs(1), "reverse engaged, 227 3.0 = 0 (412.921 s): blind spot stays 1");
+    r.feed(413100, 0x227, "0000100000");
+    check(r.bs(1), "reversing (413.100 s): blind spot stays 1");
+    r.body(413200, 420200, "8E581E23225C5CA4");
+    r.feed(420100, 0x227, "0000100000");
+    r.feed(420200, 0x0F6, "8E581E23225C5CA4");
+    r.feed(420234, 0x0F6, "8E581E23225C5C24");              // reverse released
+    r.feed(420271, 0x227, "0000110000");
+    r.feed(420600, 0x227, "0000110000");
+    check(r.bs(1), "reverse released (420.234 s): blind spot 1 throughout");
+    // A real change of the setting after the settle time is taken.
+    r.feed(421100, 0x227, "0000100000");
+    r.feed(421200, 0x0F6, "8E581E23225C5C24");
+    check(r.bs(0), "227 3.0 = 0 with ignition on, 866 ms after reverse released: blind spot 0 (real change)");
+    r.feed(421600, 0x227, "4000110000");
+    check(r.bs(1) && r.radar(1), "next settled 227: blind spot 1, sensors 1");
+    r.feed(422100, 0x227, "0000110000");
+    check(r.bs(1) && r.radar(0), "next settled 227: sensors 0 again");
+    // Ignition off: 8E -> 86 -> 80, the LED goes out and stays out.
+    r.body(421700, 746203, "8E5A1E23235D5C24");
+    r.feed(746103, 0x227, "0000110000");
+    check(r.bs(1) && r.radar(0), "settled 227 (746.103 s): blind spot 1, sensors 0");
+    r.feed(746203, 0x0F6, "8E5A1E23235D5C24");
+    r.feed(746383, 0x0F6, "865A1E23235C5C24");
+    r.feed(746427, 0x227, "0000100000");
+    check(r.bs(1), "0F6 = 86 then 227 3.0 = 0 (746.427 s): blind spot stays 1");
+    r.feed(746603, 0x227, "0000100000");
+    r.feed(746703, 0x0F6, "865A1E23235D5C24");
+    r.feed(746744, 0x0F6, "805A1E23235D5C24");
+    r.feed(747103, 0x227, "0000100000");
+    r.feed(747203, 0x0F6, "805A1E23235D5C24");
+    for (uint32_t t = 747603; t < 800000; t += 500) {
+        r.feed(t, 0x227, "0000100000");
+        r.feed(t + 100, 0x0F6, "805A1E23235D5C24");
+    }
+    check(r.bs(1) && r.radar(0), "ignition off for 53 s: blind spot 1, sensors 0 (last valid values)");
+    // Ignition on again: the lamp test (227 1.6 = 1, centralka_can_20261119_150048.log 487.778 s) is not shown.
+    r.feed(800100, 0x0F6, "885A1E23235D5C24");
+    r.feed(800200, 0x227, "5000100000");
+    r.body(800600, 803700, "885A1E23235D5C24");
+    r.feed(803500, 0x227, "4000100000");
+    check(r.bs(1) && r.radar(0), "lamp test after ignition on (settled values exist): blind spot 1, sensors 0");
+    r.feed(804000, 0x227, "0000110000");
+    check(r.bs(1) && r.radar(0), "227 3.9 s after ignition on: settled again");
+    // A 227 shorter than 3 bytes decodes as unknown: the remembered values are shown.
+    r.feed(804050, 0x227, "0000");
+    check(r.bs(1) && r.radar(0), "227 of 2 bytes (known=false): blind spot 1, sensors 0 (remembered)");
+    // Ignition byte change without a new ignition on (88 -> 8E, engine start): PROVISIONAL for
+    // BUTTON_LED_SETTLE_MS, settled values exist, so the remembered ones stay; taken again after the settle time.
+    r.feed(804100, 0x0F6, "8E5A1E23235D5C24");
+    r.feed(804200, 0x227, "4000100000");
+    check(r.bs(1) && r.radar(0), "227 100 ms after 0F6 88 -> 8E: blind spot 1, sensors 0 (held)");
+    r.feed(804600, 0x0F6, "8E5A1E23235D5C24");
+    r.feed(804700, 0x227, "4000100000");
+    check(r.bs(0) && r.radar(1), "227 600 ms after 0F6 88 -> 8E: blind spot 0, sensors 1 (settled, taken)");
+    // Device start-up while reversing (first 0F6 already with reverse): nothing remembered, the value passes.
+    LedRig p;
+    p.body(1000, 2100, "8E581E23225C5CA4");
+    p.feed(1700, 0x227, "0000100000");
+    check(p.bs(0) && p.radar(0), "start-up in reverse, nothing remembered: 227 value passes (blind spot 0)");
+    // A stale 0F6 (no 0F6 for more than 1.5 s): no new value either.
+    LedRig q;
+    q.body(1000, 5000, "8E581E23225C5C24");                 // last 0F6 at 4500
+    q.feed(4700, 0x227, "0000110000");
+    q.feed(7000, 0x227, "0000100000");
+    check(q.bs(1), "0F6 older than FRESH_0F6_LED_MS: blind spot stays 1");
+
+    // Decoder: frame 38 for the radio keeps DATA[4] bit 7 (blind spot) through reverse.
+    Sim d;
+    d.run(4100);                                            // 0F6 = 88 every 500 ms, past IGNITION_SETTLE_MS
+    d.can(frame(0x260, {0xA4, 0x1C, 0x8F, 0xBB, 0xC5, 0x50, 0x00}));
+    d.can(frame(0x227, {0x00, 0x00, 0x11, 0x00, 0x00}));
+    d.run(100);
+    const uint8_t* s38 = d.d.settings38();
+    const bool before = (s38[3] & 0x80) != 0;
+    size_t mark = d.tx.size();
+    d.can(frame(0x0F6, {0x88, 0, 0, 0, 0, 0, 0x60, 0x80}));   // reverse engaged
+    d.run(40);
+    d.can(frame(0x227, {0x00, 0x00, 0x10, 0x00, 0x00}));
+    d.run(50);
+    d.can(frame(0x0F6, {0x88, 0, 0, 0, 0, 0, 0x60, 0x00}));   // reverse released
+    d.run(40);
+    d.can(frame(0x227, {0x00, 0x00, 0x11, 0x00, 0x00}));
+    d.run(100);
+    check(before && (d.d.settings38()[3] & 0x80) && d.count(0x38, mark) == 0,
+          "Decoder: reverse with the 227 dip: no new 38, blind spot bit stays 1");
+}
+
 // ---------- replay of a CAN + UART capture ----------
 static uint32_t toMs(double sec) { return (uint32_t)(std::llround(sec * 1e6) / 1000); }
 
@@ -380,6 +511,7 @@ static bool parseUartLine(const char* line, double& ts, int& which, std::vector<
 
 struct Totals {
     unsigned ok38 = 0, bad38 = 0, early38 = 0, ok3C = 0, bad3C = 0, early3C = 0;
+    unsigned held38 = 0;   // only the blind spot bit differs: box 0 (227 LED dip), we hold 1 (vset::holdButtonLeds)
     unsigned on81 = 0, pairs = 0, only38 = 0, noAcc = 0, missing = 0;
 };
 
@@ -445,8 +577,16 @@ static bool replay(const char* path, Totals& sum) {
                         continue;
                     }
                     const uint8_t* m = d.settings38();
+                    uint8_t boxHeld[5];
+                    std::memcpy(boxHeld, f.data + 1, 5);
+                    boxHeld[3] |= 0x80;                       // DATA[4] bit 7 = blind spot
                     if (sameMasked(m, f.data + 1)) {
                         t.ok38++;
+                    } else if (!(f.data[4] & 0x80) && (m[3] & 0x80) && sameMasked(m, boxHeld)) {
+                        t.held38++;
+                        std::printf("  HELD 38 %.3f s: box %02X %02X %02X %02X %02X, rule %02X %02X %02X %02X %02X "
+                                    "(box passes the 227 blind spot LED dip)\n",
+                                    ts, f.data[1], f.data[2], f.data[3], f.data[4], f.data[5], m[0], m[1], m[2], m[3], m[4]);
                     } else {
                         t.bad38++;
                         std::printf("  DIFFERENCE 38 %.3f s: box %02X %02X %02X %02X %02X, rule %02X %02X %02X %02X %02X\n",
@@ -490,13 +630,14 @@ static bool replay(const char* path, Totals& sum) {
         else t.missing++;
     }
 
-    std::printf("%s: box frame 38 matching %u, different %u, before the first 260 %u; frame 3C matching %u, different %u, "
-                "before the first 361 %u\n",
-                baseName(path), t.ok38, t.bad38, t.early38, t.ok3C, t.bad3C, t.early3C);
+    std::printf("%s: box frame 38 matching %u, blind spot held %u, different %u, before the first 260 %u; frame 3C matching %u, "
+                "different %u, before the first 361 %u\n",
+                baseName(path), t.ok38, t.held38, t.bad38, t.early38, t.ok3C, t.bad3C, t.early3C);
     std::printf("  radio commands 81 01: %u; after them pair 38 + 3C: %u, 38 alone (before 361): %u, without ACC: %u, none: %u\n",
                 t.on81, t.pairs, t.only38, t.noAcc, t.missing);
     sum.ok38 += t.ok38;
     sum.bad38 += t.bad38;
+    sum.held38 += t.held38;
     sum.early38 += t.early38;
     sum.ok3C += t.ok3C;
     sum.bad3C += t.bad3C;
@@ -514,14 +655,16 @@ int main(int argc, char** argv) {
         testVectors();
         testShortAndKeep();
         testDecoder();
+        testLedHold();
     } else {
         Totals sum;
         bool opened = true;
         for (int i = 1; i < argc; i++) opened = replay(argv[i], sum) && opened;
         check(opened, "all captures opened");
         char what[200];
-        std::snprintf(what, sizeof(what), "frame 38: %u of %u match the box (radio bit mask 9E F8 FE FF F7)",
-                      sum.ok38, sum.ok38 + sum.bad38);
+        std::snprintf(what, sizeof(what),
+                      "frame 38: %u of %u match the box (radio bit mask 9E F8 FE FF F7), %u differ only by the held blind spot bit",
+                      sum.ok38, sum.ok38 + sum.held38 + sum.bad38, sum.held38);
         check(sum.bad38 == 0 && sum.ok38 > 0, what);
         std::snprintf(what, sizeof(what), "frame 3C: %u of %u match the box", sum.ok3C, sum.ok3C + sum.bad3C);
         check(sum.bad3C == 0 && sum.ok3C > 0, what);
@@ -529,8 +672,10 @@ int main(int argc, char** argv) {
                       sum.pairs + sum.only38, sum.on81 - sum.noAcc, sum.noAcc);
         check(sum.missing == 0, what);
         if (argc == 4) {
-            // The three captures of 11.11.2026 together: 38 of 38 and 9 of 9.
-            check(sum.ok38 == 38 && sum.bad38 == 0, "three captures of 11.11: 38 of 38 frames 38");
+            // The three captures of 11.11.2026 together: 38 frames 38 (25 equal, 13 with the blind spot bit held
+            // where the box passed the 227 LED dip after a reverse or ignition-off edge) and 9 of 9 frames 3C.
+            check(sum.ok38 == 25 && sum.held38 == 13 && sum.bad38 == 0,
+                  "three captures of 11.11: 38 frames 38 = 25 equal + 13 blind spot held");
             check(sum.ok3C == 9 && sum.bad3C == 0, "three captures of 11.11: 9 of 9 frames 3C");
         }
     }

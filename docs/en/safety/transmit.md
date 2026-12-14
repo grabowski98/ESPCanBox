@@ -197,7 +197,9 @@ A request goes through these checks in this order. The first one that fails give
 7. controller state: bus-off or transmit error counter (TEC) at 32 or more latches the gate. A
    controller that is not running, a receive error counter (REC) above 0, or a bus error less than
    100 ms ago gives a temporary refusal (`CONTROLLER`);
-8. frame limit (`RATE`): at most **10 frames in any 60 s**.
+8. frame limit (`RATE`): at most **30 frames in any 60 s**. The release frame after an acknowledged
+   `1A9` press (`-DCAN_TX_1A9_RELEASE=1` only) is the second half of the same press: it passes every
+   check above but is not counted, at most one per counted frame and within 3 s of it.
 
 The console prints the refusal as text. What to do:
 
@@ -213,7 +215,7 @@ The console prints the refusal as text. What to do:
 | `BUS_QUIET` | `bus is quiet` | the car is asleep: open it and switch the ignition on |
 | `FLASH_BUSY` | `flash write in progress` | wait until the update or the settings write ends, then send again |
 | `CONTROLLER` | `CAN controller not ready` | temporary: a settings change retries by itself. If it repeats, see [Frames lost or bus errors](../troubleshooting/index.md#frames-lost-or-bus-errors) |
-| `RATE` | `frame count limit` | wait: at most 10 frames in any 60 s |
+| `RATE` | `frame count limit` | wait: at most 30 frames in any 60 s |
 
 ## The transmitter window
 

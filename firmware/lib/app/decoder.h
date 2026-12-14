@@ -267,6 +267,8 @@ private:
     vehicle::ClimateState climate_;
     vehicle::DoorState doorState_;
     vehicle::VehicleSettings settings_;
+    // PSA AEE2010: last 227 LED values read under valid conditions (vset::holdButtonLeds, vehicle_settings.h).
+    vset::ButtonLedHold ledHold_;
     // The car state frame for the radio (doors + setting values) is built incrementally: the encoder gets
     // its previous content (RadioProtocol::encodeCarState). The side swap is a radio option, on by default.
     RadioFrame carStateFrame_;

@@ -64,11 +64,14 @@ void radioUartPoll(uint32_t nowMs, Decoder& decoder) {
         int c = port.read();
         if (c < 0) break;
         RadioFrame f;
-        if (parser && parser->feed((uint8_t)c, rxMs, f) == RadioRxParser::FRAME) {
+        const RadioRxParser::Result r = parser ? parser->feed((uint8_t)c, rxMs, f) : RadioRxParser::NONE;
+        if (r == RadioRxParser::FRAME || r == RadioRxParser::FRAME_NO_ACK) {
             // Order per radio frame: acknowledgement F3 -> decoder -> preview.
             // Acknowledgement BEFORE the decoder and the preview: in the program with network the console line also goes
             // to the panel (a short wait for the lock, up to 2 ms) and must not delay the reply to the radio.
-            if (txEnabled && RADIO_PROTOCOL_SELECTED.sendAck) {   // acknowledgement of the protocol (XP: F3, like the box)
+            // FRAME_NO_ACK (XP: the malformed C5 of the radio) gets no acknowledgement, as in all earlier firmware;
+            // the box answers it with F0, which is not sent here (radio reaction not measured).
+            if (radioRxNeedsAck(r) && txEnabled && RADIO_PROTOCOL_SELECTED.sendAck) {   // XP: F3, like the box
                 port.write(RADIO_PROTOCOL_SELECTED.ackByte);
                 stats.acksSent++;
             }

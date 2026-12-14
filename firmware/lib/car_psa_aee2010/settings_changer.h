@@ -20,7 +20,8 @@
 // BUSY), so the console shows it; a newer command for the same item replaces it without a report.
 //
 // Button items (frame 1A9) with -DCAN_TX_1A9_RELEASE=1: RELEASE_DELAY_MS after the press was acknowledged on
-// the bus, one release frame (1A9 20 7F FF 00 FF 00 50 00) goes through the same gate (all its conditions apply).
+// the bus, one release frame (1A9 20 7F FF 00 FF 00 50 00) goes through the same gate (all its conditions apply)
+// as its follow-up frame (CanTxGate::requestFollowUp): not counted in the per-minute limit.
 // While the gate has its pause after the press (500 ms) the release waits (without asking the gate), at most
 // RELEASE_GIVEUP_MS from its due time, then given up (takeReleaseEvent: "not sent"). A press without an
 // acknowledgement gets no release. The press report (ACCEPTED / NOT ACCEPTED) does not wait for the release;

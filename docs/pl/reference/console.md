@@ -425,6 +425,9 @@ Znaczniki, które możesz spotkać: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[ca
 `[audio]`, `[vset]`, `[cantx]`, `[climate]`, `[sound]`, `[radio_rx]`, `[can]`, `[wifi]`, `[www]`,
 `[ota]`, `[sleep]`, `[diag]`, `[lang]`, `[settings]`, `[con]`.
 
+Po `car watch` urządzenie samo wysyła `#car`, gdy zmieni się pole (sprawdzane co 50 ms), i co 2 s;
+zmiana `rev` (bieg wsteczny) idzie od razu, bez czekania na krok 50 ms.
+
 Format nagrania z polecenia `dump` (`(s.mmm) can0 ID#DATA`) jest taki sam jak w nagraniach
 w `firmware/test_data/captures/` i w pliku, który pobiera panel.
 

@@ -210,6 +210,10 @@ void Decoder::onCanFrameCarData(const CanFrame& f, uint32_t now) {
     // version 0.7.0 behaviour (constant setting bytes, see begin()).
     if (cfg_.settingsFromCan && car.decodeSettings) {
         const uint8_t what = car.decodeSettings(f, settings_);
+        // PSA AEE2010: the 227 LED bits are wrong around reverse and ignition edges and with the ignition off;
+        // the radio keeps the last value read under valid conditions (vset::holdButtonLeds).
+        if (psaCar_ && f.id == psa::ID_BUTTON_LEDS && (what & vehicle::SETTINGS_VALUES))
+            vset::holdButtonLeds(car_.state(), now, settings_, ledHold_);
         if ((what & vehicle::SETTINGS_VALUES) && rp.encodeCarState &&
             rp.encodeCarState(doorState_, settings_, doorSwap_, carStateFrame_)) {
             haveCarStateFrame_ = true;

@@ -18,6 +18,7 @@
 #include "console.h"
 #include "diag_hub.h"
 #include "http_server.h"
+#include "http_watch.h"      // GET /api/watch: sender task, session close hook
 #include "ota.h"
 #include "settings.h"
 #include "send_deadline.h"    // total send deadline per response (sessSend)
@@ -241,10 +242,13 @@ bool httpServerStart() {
     cfg.lru_purge_enable = true;          // when all connections are taken close the least recently used one
     cfg.recv_wait_timeout = HTTP_RECV_TIMEOUT_S;
     cfg.send_wait_timeout = HTTP_SEND_TIMEOUT_S;
-    cfg.open_fn = onOpen;                 // total deadlines: headers (sessRecv), response (sessSend); close_fn default
+    cfg.open_fn = onOpen;                 // total deadlines: headers (sessRecv), response (sessSend)
+    cfg.close_fn = watchOnSockClose;      // forgets a /api/watch stream whose socket the server closes, then close()
     // uri_match_fn stays NULL: exact address comparison (registration order in http_server.h).
 
     s_stopRequested = false;
+    // /api/watch sender task (once, static memory). A failure only disables /api/watch (503 busy).
+    if (!watchBegin()) conLogf("[www] watch: sender task did not start");
     httpd_handle_t h = nullptr;
     esp_err_t e = httpd_start(&h, &cfg);
     if (e != ESP_OK || h == nullptr) {
@@ -267,6 +271,7 @@ void httpServerStop() {
     s_stopRequested = true;               // first: long loops end at the next portion
     httpd_handle_t h = s_server;
     if (h == nullptr) return;
+    watchServerStop();                    // the /api/watch stream ends before the server closes its socket
     httpd_stop(h);                        // waits for the running request to end
     s_server = nullptr;
 }

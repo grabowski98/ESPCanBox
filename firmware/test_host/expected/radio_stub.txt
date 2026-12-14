@@ -31,14 +31,6 @@ example: steering=0 trip=2 temp=0 eco=0 climate=0 car_state=4 present=0
  335900 setting fatigue_detection known=1 value=0
  336040 setting stop_start known=1 value=0
  391802 economy mode 0
- 412921 setting blind_spot known=1 value=0
- 420271 setting blind_spot known=1 value=1
- 424171 setting blind_spot known=1 value=0
- 440921 setting blind_spot known=1 value=1
- 470372 setting blind_spot known=1 value=0
- 473672 setting blind_spot known=1 value=1
- 495572 setting blind_spot known=1 value=0
- 497632 setting blind_spot known=1 value=1
  502326 climate ac=1 recirc=0 demist=0 rear=0 fan=0 air=7/7 temp=46/45 half degrees
  504325 climate ac=1 recirc=0 demist=0 rear=0 fan=0 air=7/7 temp=45/45 half degrees
  508324 climate ac=1 recirc=0 demist=0 rear=0 fan=0 air=7/7 temp=45/46 half degrees
@@ -64,7 +56,6 @@ example: steering=0 trip=2 temp=0 eco=0 climate=0 car_state=4 present=0
  691704 outside temperature 13 half degrees
  707703 outside temperature 12 half degrees
  746385 setting stop_start known=1 value=1
- 746427 setting blind_spot known=1 value=0
  755703 outside temperature 13 half degrees
  795703 outside temperature 12 half degrees
 psa_aee2010: steering=4092 trip=1385 temp=941 eco=4725 climate=1878 car_state=9246 present=922

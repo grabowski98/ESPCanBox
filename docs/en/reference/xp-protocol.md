@@ -159,12 +159,15 @@ The radio commands `84` (rows of the radio sound screen) and `8A` (buttons of th
 screen) were recorded on 2026-11-19 with an owner marker before each press
 (`firmware/test_data/captures/centralka_konsola_20261119_150048.txt`; the numbers and names are
 in `radios/xp-simple-soft/provenance.md`). The firmware prints them with their names and sends
-nothing to the car. `C2` (tuner) is recognised and ignored. Frame `C5` is not recognised: it was
-seen only with a length byte that does not match its data, and its meaning was never measured.
-The measured shape is `2E C5 02 d0 d1 d2 d3 d4 CHK`: length byte 2, five data bytes, checksum over
-all five. The parser drops it as before (nothing is handed over, no acknowledgement) and counts it
-apart (`length mismatch=` in the `radio` command, `rxLengthMismatch` in the panel API), so it no
-longer shows up as one bad checksum and three bytes outside frames.
+nothing to the car. `C2` (tuner) is recognised and ignored. Frame `C5` comes from the radio (its
+meaning is unverified). It was seen only with a length byte that does not match its data: the
+measured shape is `2E C5 02 d0 d1 d2 d3 d4 CHK`, checksum `~(C5 + 02 + d0..d4)`. The parser reads
+all nine bytes as one frame, even when `d3`, `d4` or `CHK` is `2E`, `FF` or `F3`, and hands it over
+with the five data bytes; the firmware recognises it and does not use it. It gets no acknowledgement
+(the box answers `F0`; how the radio reacts to `F0` or to no answer was not measured). It is counted
+apart (`length mismatch=` in the `radio` command, `rxLengthMismatch` in the panel API), not as a bad
+checksum and three bytes outside frames. Firmware up to 2.2.0 dropped it; a `2E` among its last
+three bytes could then cost the next frame.
 
 ## Not known
 

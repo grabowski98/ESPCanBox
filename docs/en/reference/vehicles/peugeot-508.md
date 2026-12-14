@@ -193,7 +193,8 @@ Bit `227` 3.0 toggles with the blind spot button and also clears in reverse and 
 its exact meaning on this car is not determined. In reverse it clears about 40 ms after the gear is
 engaged and returns about 40 ms after it is released (`can_20261111_151209.log`, all 20 reverse cycles),
 so the firmware treats the blind spot state as unknown (`80 0C` refused, nothing sent) while reverse is
-engaged and for 500 ms after it is released.
+engaged and for 500 ms after it is released. The radio data (XP frame `38`) keep the last value of
+`227` 3.0 and 1.6 read under valid conditions (see [XP frame 38](#xp-frame-38)).
 
 > [!CAUTION]
 > **Not in the default transmit build**
@@ -252,13 +253,14 @@ according to XP frame `3C`. See also the [XP radio protocol](../xp-protocol.md).
 | `DATA[0]` bits 7, 6, 5, 4, 3 | doors: front (two), rear (two), boot | `1A1` door message | CAN side measured; bit positions in `38` unverified (no door change recorded in `38`) |
 | `DATA[0]` bit 2 | set with ignition on | | measured |
 | `DATA[2]` bit 4 | parking assist | `260` 5.7 | measured (changed together, 2 times) |
-| `DATA[4]` bit 7 | blind spot | `227` 3.0 | measured (3 changes) |
+| `DATA[4]` bit 7 | blind spot | `227` 3.0; the radio gets the last value read with ignition on (`0F6` byte 1 `88`/`8E`), not in reverse, at least 500 ms after a reverse or ignition byte change and 3.5 s after ignition on; otherwise the held value (`vset::holdButtonLeds`) | measured (3 changes) |
 | `DATA[4]` bit 6 | Stop and Start | `3E1` byte 4 bits 7-6 | measured (1 change) |
 | `DATA[4]` bits 3-0 | language | `260` 1.6-1.2 through a table | only Polish (`260` code 9 -> radio 8) measured; other codes are not translated (the field keeps its value) |
 | other bits | rear wiper, fatigue detection, instrument colour, ambient light, lighting times, daytime lights, sound set, welcome function, door unlocking, fuel units | `260`, `217`, `227` | unverified |
 
-The complete rule in the firmware reproduces all 38 frames `38` recorded from the box, with 0
-differences (host test `settings_38`). For the unverified bits this only shows agreement with a
+Of the 38 frames `38` recorded from the box, the firmware reproduces 25 exactly; the other 13 differ
+only in `DATA[4]` bit 7: the box passes the `227` 3.0 LED dip in reverse and after engine off, the
+firmware holds the last valid value (`vset::holdButtonLeds`, host test `settings_38`). For the unverified bits this only shows agreement with a
 value that did not change during the recordings.
 
 `3C` is built from `361`. One value was recorded: `361` = `A0 66 C8 0A 00 00` gives `3C` =

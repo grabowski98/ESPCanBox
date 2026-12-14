@@ -167,12 +167,15 @@ Polecenia radia `84` (wiersze ekranu dźwięku w radiu) i `8A` (przyciski ekranu
 nagrano 19.11.2026 ze znacznikiem właściciela przed każdym naciśnięciem
 (`firmware/test_data/captures/centralka_konsola_20261119_150048.txt`; numery i nazwy są w
 `radios/xp-simple-soft/provenance.md`). Program wypisuje je z nazwami i nic nie wysyła do auta.
-Ramkę `C2` (tuner) program rozpoznaje i pomija. Ramki `C5` program nie rozpoznaje: widziano ją tylko
-z bajtem długości niezgodnym z danymi, a jej znaczenia nigdy nie zmierzono.
-Zmierzona postać to `2E C5 02 d0 d1 d2 d3 d4 CHK`: bajt długości 2, pięć bajtów danych, suma
-kontrolna ze wszystkich pięciu. Parser odrzuca ją jak wcześniej (niczego nie przekazuje dalej, nie
-wysyła potwierdzenia) i liczy ją osobno (`length mismatch=` w poleceniu `radio`, `rxLengthMismatch`
-w API panelu), więc nie pokazuje się już jako jedna zła suma kontrolna i trzy bajty poza ramkami.
+Ramkę `C2` (tuner) program rozpoznaje i pomija. Ramka `C5` przychodzi z radia
+(jej znaczenia nie zweryfikowano). Widziano ją tylko z bajtem długości niezgodnym z danymi: zmierzona postać
+to `2E C5 02 d0 d1 d2 d3 d4 CHK`, suma kontrolna `~(C5 + 02 + d0..d4)`. Parser czyta wszystkie
+dziewięć bajtów jako jedną ramkę, także gdy `d3`, `d4` albo `CHK` to `2E`, `FF` lub `F3`, i przekazuje
+ją dalej z pięcioma bajtami danych; program ją rozpoznaje i nie używa. Nie dostaje potwierdzenia
+(skrzynka odpowiada `F0`; jak radio reaguje na `F0` albo na brak odpowiedzi, nie zmierzono). Jest
+liczona osobno (`length mismatch=` w poleceniu `radio`, `rxLengthMismatch` w API panelu), nie jako
+zła suma kontrolna i trzy bajty poza ramkami. Program do wersji 2.2.0 ją odrzucał; `2E` wśród jej
+trzech ostatnich bajtów mogło wtedy kosztować następną ramkę.
 
 ## Nie wiadomo {#not-known}
 

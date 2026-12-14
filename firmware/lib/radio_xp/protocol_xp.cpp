@@ -100,6 +100,7 @@ uint8_t decodeRadioFrame(const RadioFrame& f, RadioInfo& info) {
         case RADIO_TUNER:
         case RADIO_VARIANT:
         case RADIO_TEXT:
+        case RADIO_C5:                     // malformed frame (xp_protocol.h); meaning unverified, nothing uses it
             break;                         // known, unused for now
         default:
             info.unknownCount++;

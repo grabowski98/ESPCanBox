@@ -10,8 +10,10 @@ OK    CAN_TX_1A9_RELEASE=0: nothing more
 OK    CAN_TX_1A9_RELEASE=0: nothing more
 --- next command while the release is due ---
 OK    order: press 05, press 0C; no release
---- per-minute limit ---
-OK    9 frames in the last minute: the press is the 10th frame (no release needed)
+--- per-minute limit (30 counted frames; the release is not counted) ---
+OK    29 frames in the last minute: the press is the 30th frame (no release)
+OK    30 frames in the last minute: the press is refused (RATE), nothing sent, no release
+OK    refused press: gate refusals counted = 1 (expected 1)
 --- gate allow list ---
 OK    release content NOT on the list (byte 4 = 00 refused)
 OK    00 7F FF 00 FF 00 10 00 NOT on the list
@@ -26,7 +28,7 @@ OK    press line, ACCEPTED, no release line; [diag] press=1 release=0
       [vset] radar switch = 1: frame 1A9 not acked on the bus, car state unchanged
       [diag] wakes=0 park-flips-asleep=0 1A9 press=0 release=0 compared=-
 OK    send() refused by the controller: NOT ACKED line, [diag] press=0 release=0
-button_release: 12 checks, 0 errors
+button_release: 14 checks, 0 errors
 ### code=0
 ### button_release CAN_TX_1A9_RELEASE=1
 CAN_TX_EXPERIMENTAL = 1, CAN_TX_1A9_RELEASE = 1
@@ -43,8 +45,9 @@ OK    controller not ready: release retried, given up 1200 ms after the press (l
 --- next command while the release is due ---
 OK    order: press 05, release, press 0C, release (the second command waits until the first release is finished)
 OK    two releases, both acked
---- per-minute limit ---
-OK    9 frames in the last minute: the press is refused (no room for press + release), nothing sent
+--- per-minute limit (30 counted frames; the release is not counted) ---
+OK    29 frames in the last minute: the press is the 30th, its release still goes out (not counted)
+OK    30 frames in the last minute: the press is refused (RATE), nothing sent, no release
 OK    refused press: gate refusals counted = 1 (expected 1)
 --- gate allow list ---
 OK    release content on the list
@@ -61,5 +64,5 @@ OK    press line, ACCEPTED, release line; [diag] press=1 release=1
       [vset] radar switch = 1: frame 1A9 not acked on the bus, car state unchanged
       [diag] wakes=0 park-flips-asleep=0 1A9 press=0 release=0 compared=-
 OK    send() refused by the controller: NOT ACKED line, [diag] press=0 release=0
-button_release: 16 checks, 0 errors
+button_release: 17 checks, 0 errors
 ### code=0

@@ -90,6 +90,7 @@ A short map. The script itself (`firmware/tools/run_host_tests.sh`) has a commen
 | `radio_stub` | a foreign radio protocol gets car-neutral data for the radio screen | two recordings |
 | `settings_backup` | panel language codes and the settings export / import text | synthetic |
 | `api_line`, `tablet_lines` | the USB lines for the tablet app: `api` requests and `#api` responses, `#car`, `#car2`, `#key` | synthetic |
+| `watch_stream` | the `GET /api/watch` line ring and chunked sender: dropped-lines comment, long lines, stalled client | synthetic |
 | `usb_ota` | firmware update over the USB console: `ota` lines and `#ota` replies, SHA-256 test vectors, full upload to a fake flash, repeated line, wrong offset, bad hash, timeout, abort, image checks | synthetic |
 | `ota_rollback` | going back to the previous program: the checks of `POST /api/ota/rollback` in order (shared by Wi-Fi and USB, consents, mode marker) and the scan of the other slot in 4 KB steps (marker across chunks, no marker, read error, cancel) | synthetic images |
 | `fw_variant` | firmware variant name from the marker (`lib/core/fw_variant.h`): every environment of `platformio.ini` and the experimental transmit builds give their own name, image without the variant byte | synthetic |

@@ -208,7 +208,9 @@ odmowę:
 7. stan kontrolera: bus-off albo licznik błędów nadawania (TEC) równy 32 lub więcej blokuje
    bramę. Kontroler, który nie działa, licznik błędów odbioru (REC) powyżej 0 albo błąd magistrali
    sprzed mniej niż 100 ms dają chwilową odmowę (`CONTROLLER`);
-8. limit ramek (`RATE`): najwyżej **10 ramek w dowolnych 60 s**.
+8. limit ramek (`RATE`): najwyżej **30 ramek w dowolnych 60 s**. Puszczenie po potwierdzonym
+   naciśnięciu `1A9` (tylko `-DCAN_TX_1A9_RELEASE=1`) to druga połowa tego samego naciśnięcia: przechodzi
+   wszystkie powyższe warunki, ale nie jest liczone, najwyżej jedno na liczoną ramkę i w ciągu 3 s od niej.
 
 Konsola wypisuje odmowę jako tekst. Co zrobić:
 
@@ -224,7 +226,7 @@ Konsola wypisuje odmowę jako tekst. Co zrobić:
 | `BUS_QUIET` | `bus is quiet` | auto śpi: otwórz je i włącz zapłon |
 | `FLASH_BUSY` | `flash write in progress` | poczekaj, aż skończy się aktualizacja albo zapis ustawień, i wyślij jeszcze raz |
 | `CONTROLLER` | `CAN controller not ready` | chwilowe: zmiana ustawienia sama ponawia próbę. Jeśli się powtarza, zobacz [Zgubione ramki albo błędy magistrali](../troubleshooting/index.md#frames-lost-or-bus-errors) |
-| `RATE` | `frame count limit` | poczekaj: najwyżej 10 ramek w dowolnych 60 s |
+| `RATE` | `frame count limit` | poczekaj: najwyżej 30 ramek w dowolnych 60 s |
 
 ## Okno nadajnika {#the-transmitter-window}
 

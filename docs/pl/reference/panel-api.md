@@ -49,7 +49,8 @@ API jest tylko w programach zbudowanych z obsługą sieci: w środowiskach `list
 `XXXX` to cztery cyfry szesnastkowe z końca adresu MAC układu.
 
 Port 80, HTTP/1.1, **bez szyfrowania**. Serwer obsługuje zapytania **po kolei, jedno naraz** (jedno
-zadanie). Przyjmuje do 7 połączeń; gdy wszystkie są zajęte, zamyka najdłużej nieużywane. Wgrywanie
+zadanie). Przyjmuje do 8 połączeń (7 dla panelu i 1 dla strumienia `GET /api/watch`); gdy wszystkie są
+zajęte, zamyka najdłużej nieużywane. Wgrywanie
 programu (`POST /api/ota`) blokuje wszystkie inne zapytania aż do końca.
 
 Linia zapytania i nagłówki muszą przyjść w ciągu 3 s od pierwszego bajtu (termin łączny,
@@ -271,7 +272,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
          "boot":2893471123,"uptimeMs":734512,"resetReason":"deepsleep",
          "heapFree":182344,"heapMin":151208,"heapLargest":110580,
          "loopBusyPct":7,"cpu0Pct":12,"loopMaxUs":1840,"loopsPerSec":992,
-         "stackLoopFree":5120,"stackHttpFree":4368,"stackWifiFree":2210,"tempC":41.5,
+         "stackLoopFree":5120,"stackHttpFree":4368,"stackWifiFree":2210,"stackWatchFree":2600,"tempC":41.5,
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
@@ -318,6 +319,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
 | `loopMaxUs` | liczba, µs | najdłuższy przebieg pętli głównej w ostatniej pełnej sekundzie, razem z przerwą 1 ms; w spoczynku ok. 1000..2000 |
 | `loopsPerSec` | liczba | przebiegi pętli głównej w ostatniej pełnej sekundzie (w spoczynku ok. 1000) |
 | `stackLoopFree`, `stackHttpFree`, `stackWifiFree` | liczba, bajty | najmniejszy zapas stosu pętli głównej, zadania WWW i zadania Wi-Fi od startu |
+| `stackWatchFree` | liczba, bajty | najmniejszy zapas stosu zadania wysyłającego `/api/watch` od startu (0 = brak zadania) |
 | `tempC` | liczba z 1 miejscem po przecinku albo `null` | temperatura układu ESP32; `null`, gdy odczyt się nie udał (czujnik obejmuje 10..50 °C) |
 | `otaState` | napis | stan działającego programu: `none` (wgrany kablem), `valid` (wgrany przez Wi-Fi i potwierdzony), `pending` (czeka na potwierdzenie) |
 | `otaBusy` | wartość logiczna | trwa wgrywanie programu. Serwer obsługuje jedno zapytanie naraz, więc klient HTTP w praktyce zawsze widzi `false`; pole jest dla kompletności |
@@ -416,14 +418,14 @@ Znaczenie pól `0E1` w aucie wzorcowym, z ich statusem, opisuje [Peugeot 508 SW]
 | `ok` | wartość logiczna | port UART wystartował |
 | `txEnabled` | wartość logiczna | nadawanie do radia jest włączone (tylko tryb dekoder) |
 | `heard` | wartość logiczna | radio odezwało się co najmniej raz od startu |
-| `ageMs` | liczba albo `null` | czas od ostatniej ramki z radia; `null` przy `heard` = `false` |
+| `ageMs` | liczba albo `null` | czas od ostatniej ramki z radia (liczy się też wadliwa `C5`); `null` przy `heard` = `false` |
 | `on` | wartość logiczna | radio zgłosiło „włączone”. Przy `heard` = `false` pola `on`, `volume`, `muted`, `source` mają wartości domyślne (`false`, 0, zera), a nie odczyt: panel pokazuje „—” |
 | `volume` | liczba 0..36 | głośność radia |
 | `muted` | wartość logiczna | wyciszone |
 | `source` | tablica 8 liczb 0..255 | surowe dane ramki źródła dźwięku (`C0`) |
 | `time` | napis `YYYY-MM-DD hh:mm` albo `null` | czas podany przez radio |
 | `rxFrames`, `rxAcks`, `rxBadChecksum`, `rxBadLength`, `rxTimeouts`, `rxStray` | liczba | odbiór: dobre ramki, potwierdzenia, zła suma kontrolna, zła długość, urwane ramki, bajty poza ramkami |
-| `rxLengthMismatch` | liczba | wadliwe ramki `C5` radia (bajt długości 2, pięć bajtów danych, suma po wszystkich pięciu): rozpoznane i odrzucone, nie liczą się do `rxBadChecksum` / `rxStray` |
+| `rxLengthMismatch` | liczba | wadliwe ramki `C5` radia (bajt długości 2, pięć bajtów danych, suma po wszystkich pięciu): rozpoznane i przekazane dalej bez potwierdzenia (do 2.2.0: odrzucane), nie liczą się do `rxFrames`, `rxBadChecksum` / `rxStray` |
 | `txFrames`, `txAcks`, `txSuppressed` | liczba | wysłane ramki, wysłane potwierdzenia, ramki przygotowane, ale niewysłane (tryb `listen`) |
 | `txQueue`, `txQueueCap` | liczba | ramki czekające na wysłanie i rozmiar kolejki |
 | `txDropped`, `keysDropped` | liczba | ramki i zdarzenia przycisków zgubione, bo kolejka była pełna |
@@ -551,6 +553,50 @@ linie kończą się tylko znakiem `\n`:
 - Plik obejmuje ramki od najstarszej w pamięci do numeru `trace.head` z chwili rozpoczęcia
   pobierania. Gdy w czasie pobierania ramki wypadają z pamięci, linia `# lost N frames` zaznacza
   to miejsce.
+
+### GET /api/watch {#get-apiwatch}
+
+Linie auta dla tabletu jako jeden niekończący się strumień: dokładnie te linie, które konsola USB
+wysyła po `car watch` ([Konsola](console.md)), bajt w bajt. Klient dostaje każdą zmianę od razu,
+zamiast odpytywać `/api/status`. Starszy program odpowiada `404`.
+
+Bez parametrów. Logowanie jak przy każdym zapytaniu `/api/...` (odczyt, także z sieci domowej).
+Błędy przed pierwszym bajtem: `401`, `429`, `503 not_ready`, `503 busy` (strumień nie ruszył).
+Potem odpowiedź nie kończy się, dopóki klient jest połączony; urządzenie kończy ją zamknięciem
+połączenia.
+
+Nagłówki: `Content-Type: text/plain; charset=utf-8`, `Transfer-Encoding: chunked`,
+`Cache-Control: no-store`. Linia kończy się tylko znakiem `\n`; kawałek zawiera jedną lub więcej
+całych linii.
+
+```text
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=-
+#key 9F 1
+#key 9F 0
+# watch: dropped 3 lines
+```
+
+- Na starcie: od razu jedna linia `#car` i jedna `#car2`. Potem `#car` po każdej zmianie
+  (sprawdzane co 50 ms, zmiana wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#key`
+  przy każdym zdarzeniu klawisza. Znaczenie pól: `firmware/lib/core/tablet_lines.h`.
+- Każda inna linia zaczynająca się od `#` to komentarz. `# watch: dropped N lines`: klient czytał
+  za wolno, w tym miejscu przepadło N linii (urządzenie trzyma najwyżej 2 KB niewysłanych linii,
+  około 5 s). Następna linia `#car` (najpóźniej po 2 s) znów podaje pełny stan.
+- **Jeden klient naraz.** Nowe `/api/watch` zamyka starszy strumień.
+- Klient, który przez 10 s nic nie przyjmuje, zostaje rozłączony (`WATCH_STALL_MS`). Te 10 s liczy
+  się dopiero wtedy, gdy zapełni się sieciowy bufor wysyłania (około 5,7 KB, czyli mniej więcej
+  15–20 s linii), więc zawieszony klient albo zerwane Wi-Fi zostaje wykryte najpóźniej po około
+  30 s, a klient, który znów zacznie czytać, może najpierw dostać linie sprzed około 20 s. Martwy
+  klient odpada też przy pierwszym błędzie wysyłania. Otwarty strumień liczy się jako aktywność panelu
+  (urządzenie nie zasypia dla niego tak samo jak przy odpytywaniu).
+- Strumień nie zależy od przełącznika USB `car watch` i go nie włącza. Wysyłanie nigdy nie każe
+  czekać pracy CAN ani radia: linie idą przez bufor pierścieniowy i osobne zadanie
+  (`firmware/src/net/http_watch.cpp`).
+
+```sh
+curl -N -u admin:PASSWORD http://10.50.8.1/api/watch
+```
 
 ## 5. Polecenia {#5-commands}
 
@@ -1048,6 +1094,9 @@ panelem możesz pracować bez płytki. Musi zachować:
   urządzenia); `lang` = język zapisany przez `POST /api/lang`, polecenie konsoli `lang` albo import;
 - **ustawienia:** `POST /api/lang`, `GET` / `POST /api/settings` z tymi samymi sprawdzeniami
   i szczegółami błędów co program (parser to uproszczona kopia w Pythonie);
+- **`GET /api/watch`:** te same nagłówki i niekończąca się odpowiedź w kawałkach, jeden klient
+  naraz; `#car` (po zmianie i co 2 s) i `#car2` (co 1 s) zbudowane z odtwarzanego nagrania według
+  zasad programu. Nie wysyła linii `#key` (makieta nie ma klawiszy radia) i nigdy nie gubi linii;
 - `--demo-radio`: radio, które odpowiada, z przykładowymi wartościami `GET /api/status` z rozdziału 3; tylko do zrzutów ekranu;
 - `--screenshot`, `--supply-v V`, `--password-stdin`: stały napis kompilacji i skrót, nazwa sieci jak w urządzeniu, odczyt napięcia 12 V i hasło ze standardowego wejścia; używa ich `tools/make_screenshots.py`.
 

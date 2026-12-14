@@ -273,7 +273,7 @@ void loop() {
     else outputsAllOff();
 
     radioUartPoll(now, decoder);
-    cmdPollCarWatch(now);         // "#car" / "#car2" / "#key" lines for the tablet app (only after "car watch")
+    cmdPollCarWatch(now);         // "#car" / "#car2" / "#key" lines for the tablet app (after "car watch" or GET /api/watch)
     txWindowOpen();               // a radio command may have just opened the window: refresh the flag
 
     // --- sensor sound ---

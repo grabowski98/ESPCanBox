@@ -39,21 +39,53 @@ OK    260 5.7 = 0: one 38 with DATA[2] bit 4 = 0
 OK    driver door: 38 = 84 + the same settings states
 OK    90 71: frame 71 and one 38 and one 3C (3C here too: a deviation from the box)
 OK    without ACC: 81 01 sends nothing; after ACC is on, one 38 and one 3C
+OK    227 within IGNITION_SETTLE_MS, nothing settled yet: provisional values shown
+OK    settled 227 (412.600 s): blind spot 1, sensors 0
+OK    reverse engaged, 227 3.0 = 0 (412.921 s): blind spot stays 1
+OK    reversing (413.100 s): blind spot stays 1
+OK    reverse released (420.234 s): blind spot 1 throughout
+OK    227 3.0 = 0 with ignition on, 866 ms after reverse released: blind spot 0 (real change)
+OK    next settled 227: blind spot 1, sensors 1
+OK    next settled 227: sensors 0 again
+OK    settled 227 (746.103 s): blind spot 1, sensors 0
+OK    0F6 = 86 then 227 3.0 = 0 (746.427 s): blind spot stays 1
+OK    ignition off for 53 s: blind spot 1, sensors 0 (last valid values)
+OK    lamp test after ignition on (settled values exist): blind spot 1, sensors 0
+OK    227 3.9 s after ignition on: settled again
+OK    227 of 2 bytes (known=false): blind spot 1, sensors 0 (remembered)
+OK    227 100 ms after 0F6 88 -> 8E: blind spot 1, sensors 0 (held)
+OK    227 600 ms after 0F6 88 -> 8E: blind spot 0, sensors 1 (settled, taken)
+OK    start-up in reverse, nothing remembered: 227 value passes (blind spot 0)
+OK    0F6 older than FRESH_0F6_LED_MS: blind spot stays 1
+OK    Decoder: reverse with the 227 dip: no new 38, blind spot bit stays 1
 
-40 checks, 0 errors
+59 checks, 0 errors
 ### code=0
 ### settings_38 can_20261111_190551.log can_20261111_190817.log can_20261111_191045.log
-can_20261111_190551.log: box frame 38 matching 5, different 0, before the first 260 2; frame 3C matching 5, different 0, before the first 361 0
+can_20261111_190551.log: box frame 38 matching 5, blind spot held 0, different 0, before the first 260 2; frame 3C matching 5, different 0, before the first 361 0
   radio commands 81 01: 4; after them pair 38 + 3C: 4, 38 alone (before 361): 0, without ACC: 0, none: 0
-can_20261111_190817.log: box frame 38 matching 7, different 0, before the first 260 0; frame 3C matching 4, different 0, before the first 361 0
+can_20261111_190817.log: box frame 38 matching 7, blind spot held 0, different 0, before the first 260 0; frame 3C matching 4, different 0, before the first 361 0
   radio commands 81 01: 4; after them pair 38 + 3C: 4, 38 alone (before 361): 0, without ACC: 0, none: 0
-can_20261111_191045.log: box frame 38 matching 26, different 0, before the first 260 0; frame 3C matching 0, different 0, before the first 361 0
+  HELD 38 412.925 s: box 02 E7 A9 18 40, rule 02 E0 A9 98 40 (box passes the 227 blind spot LED dip)
+  HELD 38 420.244 s: box 02 E3 A9 18 40, rule 02 E0 A9 98 40 (box passes the 227 blind spot LED dip)
+  HELD 38 424.203 s: box 02 E7 A9 18 40, rule 02 E0 A9 98 40 (box passes the 227 blind spot LED dip)
+  HELD 38 470.380 s: box 02 E7 A9 18 40, rule 02 E0 A9 98 40 (box passes the 227 blind spot LED dip)
+  HELD 38 495.577 s: box 02 E7 A9 18 40, rule 02 E0 A9 98 40 (box passes the 227 blind spot LED dip)
+  HELD 38 497.617 s: box 02 E3 A9 18 40, rule 02 E0 A9 98 40 (box passes the 227 blind spot LED dip)
+  HELD 38 746.436 s: box 02 E1 A9 58 40, rule 02 E0 A9 D8 40 (box passes the 227 blind spot LED dip)
+  HELD 38 746.496 s: box 02 E3 A9 58 40, rule 02 E0 A9 D8 40 (box passes the 227 blind spot LED dip)
+  HELD 38 746.516 s: box 02 E2 A9 58 40, rule 02 E0 A9 D8 40 (box passes the 227 blind spot LED dip)
+  HELD 38 751.036 s: box 02 E3 A9 58 40, rule 02 E0 A9 D8 40 (box passes the 227 blind spot LED dip)
+  HELD 38 754.096 s: box 02 E2 A9 58 40, rule 02 E0 A9 D8 40 (box passes the 227 blind spot LED dip)
+  HELD 38 754.236 s: box 02 E2 A9 58 40, rule 02 E0 A9 D8 40 (box passes the 227 blind spot LED dip)
+  HELD 38 754.350 s: box 02 E2 A9 58 40, rule 02 E0 A9 D8 40 (box passes the 227 blind spot LED dip)
+can_20261111_191045.log: box frame 38 matching 13, blind spot held 13, different 0, before the first 260 0; frame 3C matching 0, different 0, before the first 361 0
   radio commands 81 01: 0; after them pair 38 + 3C: 0, 38 alone (before 361): 0, without ACC: 0, none: 0
 OK    all captures opened
-OK    frame 38: 38 of 38 match the box (radio bit mask 9E F8 FE FF F7)
+OK    frame 38: 25 of 38 match the box (radio bit mask 9E F8 FE FF F7), 13 differ only by the held blind spot bit
 OK    frame 3C: 9 of 9 match the box
 OK    after every 81 01 with ACC pair 38 + 3C: 8 of 8 (without ACC 0)
-OK    three captures of 11.11: 38 of 38 frames 38
+OK    three captures of 11.11: 38 frames 38 = 25 equal + 13 blind spot held
 OK    three captures of 11.11: 9 of 9 frames 3C
 
 6 checks, 0 errors

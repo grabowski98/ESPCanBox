@@ -55,7 +55,8 @@ struct RadioRxStats {
     uint32_t timeouts = 0;       // frame cut off halfway
     uint32_t strayBytes = 0;     // bytes outside frames that are not acknowledgements
     // Frames with a known defect of the sender: more data than the length byte says, checksum valid over the
-    // real data. Recognised only to keep badChecksum / strayBytes meaningful; such a frame is never handed over.
+    // real data. Not counted in 'frames', badChecksum or strayBytes; such a frame is handed over with its real
+    // data (Result FRAME_NO_ACK). Firmware up to 2.2.0 recognised it and dropped it.
     uint32_t lengthMismatch = 0;
 };
 class RadioRxParser {
@@ -64,6 +65,11 @@ public:
         NONE,    // byte accepted, nothing ready
         FRAME,   // a complete valid frame in 'out'
         ACK,     // acknowledgement byte outside a frame
+        // A complete frame in 'out' recognised despite a known defect of the sender (counted in lengthMismatch,
+        // not in 'frames'). Hand it to the logic like FRAME, but send no acknowledgement byte: the original box
+        // answers such a frame differently (XP: F0, docs/en/reference/xp-protocol.md) and the firmware never
+        // acknowledged it, so the radio link behaves as before.
+        FRAME_NO_ACK,
     };
     virtual Result feed(uint8_t byte, uint32_t nowMs, RadioFrame& out) = 0;
     virtual void reset() = 0;
@@ -72,6 +78,10 @@ public:
 protected:
     ~RadioRxParser() = default;     // never deleted through this type (static instances only)
 };
+
+// Does this parser result get the acknowledgement byte? Only a well-formed FRAME does; FRAME_NO_ACK never
+// (see above). Used by the UART task, tested in test_host/xp_codec.cpp.
+inline bool radioRxNeedsAck(RadioRxParser::Result r) { return r == RadioRxParser::FRAME; }
 
 // Time to give RadioRxParser::feed when the bytes are read from a receive buffer once per loop pass
 // (src/radio_uart.cpp). Found in a code review: with the loop time a stalled pass (e.g. a flash write over 30 ms)
@@ -99,7 +109,7 @@ private:
 // What the radio told us about itself (filled by RadioProtocol::decodeRadioFrame; shown in the console and
 // the web panel). A protocol fills only the fields it has.
 struct RadioInfo {
-    bool everHeard = false;        // at least one valid frame arrived from the radio
+    bool everHeard = false;        // at least one frame (FRAME or FRAME_NO_ACK) arrived from the radio
     uint32_t lastFrameMs = 0;
     bool radioOn = false;
     uint8_t volume = 0;

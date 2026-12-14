@@ -50,4 +50,44 @@ int formatCar2Line(const char* const values[CAR2_FIELDS], char* out, size_t cap)
 // The "#key KK S" line with '\n'.
 int formatKeyLine(uint8_t code, uint8_t state, char* out, size_t cap);
 
+// "car watch": how often the "#car" line is built and compared with the last one sent.
+const uint32_t CAR_CHECK_MS = 50;
+// Whether "car watch" should build and compare the "#car" line now: every CAR_CHECK_MS, and at once when
+// the reverse value (the "rev" field) differs from the one at the last check, so the rear camera app does
+// not wait up to CAR_CHECK_MS. lastCheckMs / lastRev are the values of the last check.
+bool carCheckDue(uint32_t nowMs, uint32_t lastCheckMs, uint8_t rev, uint8_t lastRev);
+
+// "car watch": "#car2" (slowly changing data) at most every CAR2_MS.
+const uint32_t CAR2_MS = 1000;
+// State of one "car watch" pass, kept by the caller between calls (all zero at start).
+struct CarWatchState {
+    uint32_t checkMs = 0;   // time of the last "#car" check
+    uint32_t car2Ms = 0;    // time of the last "#car2" line
+    uint8_t rev = 0;        // reverse value at the last check
+};
+// What the caller does in this pass: when checkCar, first "#car2" if sendCar2, then build and compare "#car".
+struct CarWatchStep {
+    bool checkCar = false;
+    bool sendCar2 = false;
+};
+// One "car watch" decision; updates st. "#car2" is never sent in the pass where reverse changed, so the
+// "#car" line with the new "rev" goes out first; "#car2" follows at the next check (car2Ms unchanged).
+CarWatchStep carWatchStep(uint32_t nowMs, uint8_t rev, CarWatchState& st);
+
+// "car watch" has two consumers: USB (after "car watch") and the Wi-Fi stream GET /api/watch. Where the lines
+// of one pass go. Key lines go to every active consumer. A new Wi-Fi client (gen differs from genSeen) gets the
+// current "#car" and "#car2" at once (firstLines, Wi-Fi only); in that pass the periodic "#car" / "#car2" do
+// not go to Wi-Fi again, so the client starts with exactly one of each. USB output never depends on Wi-Fi.
+struct WatchRoute {
+    bool run = false;           // some consumer is active; false: the caller only moves the key cursor to the end
+    bool usb = false;           // lines of this pass go to USB
+    bool wifiKeys = false;      // "#key" lines of this pass go to Wi-Fi
+    bool firstLines = false;    // send the current "#car" and "#car2" to Wi-Fi now
+    bool seedCarLast = false;   // that "#car" counts as the last sent one (only while USB is off: USB never loses
+                                // a changed line)
+    bool wifiPeriodic = false;  // the periodic "#car" / "#car2" of this pass go to Wi-Fi
+};
+// One routing decision; updates genSeen when a new Wi-Fi client is served (not while Wi-Fi is off).
+WatchRoute watchRoute(bool usbOn, bool wifiOn, uint32_t gen, uint32_t& genSeen);
+
 }  // namespace tablet

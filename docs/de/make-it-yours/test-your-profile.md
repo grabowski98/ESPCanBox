@@ -3,8 +3,8 @@
 > [!NOTE]
 > **Maschinelle Übersetzung, Prüfung ausstehend**
 >
-> Diese Seite wurde automatisch übersetzt. Verbindlich ist die englische Seite. Fehler in der
-> Übersetzung melden: [Übersetzungen](../../en/contributing/translations.md#send-your-work).
+> Diese Seite wurde maschinell übersetzt und noch von niemandem geprüft. Maßgeblich ist die
+> englische Fassung. Übersetzungsfehler melden Sie bitte hier: [Übersetzungen](../../en/contributing/translations.md#send-your-work).
 
 Bevor Ihr Profil in die Nähe des Autos kommt, lassen Sie es auf Ihrem PC laufen. Ein **Host-Test**
 schickt eine Aufzeichnung Frame für Frame durch denselben Decoder-Code, der auf dem Gerät läuft, und
@@ -16,34 +16,34 @@ etwas kaputtmacht.
 Nichts wird geflasht, und kein Port wird geöffnet. Sie brauchen weder die Platine noch das Auto.
 
 Diese Seite setzt das Tutorial von [Ein Fahrzeugprofil schreiben](write-a-profile.md) mit dem
-erfundenen Profil `mine` fort. Jeder Befehl wurde an einer Kopie des Repositorys ausgeführt. Alle
-Befehle laufen im Ordner `firmware`, in Git Bash.
+erfundenen Profil `mine` fort. Jeder Befehl wurde in einer Kopie des Repositorys ausgeführt. Alle
+Befehle führen Sie im Ordner `firmware` in Git Bash aus.
 
 > [!TIP]
 > **Zuerst ein Probelauf**
 >
 > Bevor Sie Ihre eigenen Frames in `car_mine` eintragen, können Sie die Kopie und die
-> Umbenennungen prüfen. Machen Sie die Schritte 2 bis 4 mit den Vorlagenwerten in `car_mine`
-> und mit `run_file mine_car test_host/synthetic/example_car.log` in Schritt 3. Die Ausgabe
-> muss mit `example profile works on every axis` und `### code=0` enden. Ändern Sie dann das
-> Profil auf Ihr Auto und tragen Sie Ihre eigene Aufzeichnung in die Zeile `run_file` ein.
+> Umbenennungen prüfen. Führen Sie die Schritte 2 bis 4 aus, solange noch die Vorlagenwerte in
+> `car_mine` stehen, und verwenden Sie in Schritt 3 `run_file mine_car test_host/synthetic/example_car.log`. Die Ausgabe
+> muss mit `example profile works on every axis` und `### code=0` enden. Passen Sie danach das
+> Profil an Ihr Auto an und tragen Sie Ihre eigene Aufzeichnung in die Zeile `run_file` ein.
 
 ## Was Sie brauchen {#what-you-need}
 
-- Git Bash unter Windows, oder eine Shell unter Linux oder macOS;
+- Git Bash unter Windows oder eine Shell unter Linux oder macOS;
 - `uv`: Das Testskript bekommt darüber einen C++-Compiler (Paket `ziglang`; der erste Lauf lädt ihn
   herunter und braucht dafür einmal Internet), oder Sie setzen Ihren eigenen mit `CXX=g++`.
   Details: [Host-Tests](../../en/testing/host-tests.md);
 - Ihr Profil in `firmware/lib/car_<name>/`;
 - eine Aufzeichnung Ihres Autos mit Markierungen ([Den Bus aufzeichnen](record.md)), bereinigt mit
-  `python -I ../tools/sanitize_capture.py`, wenn Sie sie teilen werden ([Ihr Auto teilen](contribute.md)).
+  `python -I ../tools/sanitize_capture.py`, wenn Sie sie teilen wollen ([Ihr Auto teilen](contribute.md)).
 
 ## Schritt 1: die Aufzeichnung ablegen {#step-1-put-the-recording-in-place}
 
 | Aufzeichnung | Wohin |
 |---|---|
 | eine echte Aufzeichnung Ihres Autos | `firmware/test_data/captures/`, mit einer Zeile in dessen `README.md` (was, wie aufgezeichnet, welcher Test sie nutzt) |
-| von Hand geschriebene Frames, um einen Fall auszuprobieren | `firmware/test_host/synthetic/`, mit einem Kommentar oben, der sagt, dass die Frames erfunden sind |
+| von Hand geschriebene Frames, um einen Fall auszuprobieren | `firmware/test_host/synthetic/`, mit einem Kommentar am Anfang, dass die Frames erfunden sind |
 
 Das Format ist das übliche, `(seconds) can0 ID#DATA`. Zeilen, die keine CAN-Frames sind
 (Kommentare, UART-Zeilen), überspringt der Test. Handgeschriebene Dateien für Profiltests
@@ -51,9 +51,9 @@ gehören nach `test_host/synthetic/`, nicht nach `test_data/synthetic/`: Dieser 
 `can_diff.py`.
 
 Eine von Hand geschriebene Datei ist ein guter Anfang, weil Sie genau wissen, was passieren soll.
-Die im Tutorial genutzte, `test_host/synthetic/mine_car.log`, begann so (das Tutorial-Auto von
-[Ein Profil schreiben](write-a-profile.md); diese Datei ist nicht im Repository, schreiben Sie also
-Ihre eigene):
+Die im Tutorial verwendete Datei `test_host/synthetic/mine_car.log` begann so (das Tutorial-Auto aus
+[Ein Profil schreiben](write-a-profile.md); diese Datei liegt nicht im Repository, schreiben Sie
+also Ihre eigene):
 
 ```text
 # Invented frames for the "mine" profile (tutorial). Not a real car.
@@ -168,14 +168,14 @@ So lesen Sie es:
 
 Was sich in Ihrer eigenen Ausgabe zu prüfen lohnt:
 
-- ACC geht mit Ihrem Frame „Zündung an“ an und 2.5 s nach Zündung aus wieder aus. Im Ausschnitt
-  geht es nie aus, weil die Wiedergabe 1 s nach dem letzten Frame endet.
+- ACC schaltet mit Ihrem Frame „Zündung an“ ein und 2,5 s nach „Zündung aus“ wieder ab. Im
+  Ausschnitt schaltet es nie ab, weil die Wiedergabe 1 s nach dem letzten Frame endet.
 - Der Beleuchtungsausgang geht 1 s nach dem letzten Licht-Frame aus (im Tutorial-Lauf: Licht-Frame
   bei 1100 ms, `ill=0` bei 2101 ms). Wiederholt Ihr Auto seinen Licht-Frame, passiert das nicht.
 - Jede Taste ergibt `state=1`, dann alle 200 ms `state=2`, solange sie gehalten wird, dann
   `state=0`.
-- Der Ton beginnt mit der ersten Zone unter 7 und wird nur mit Pieptonabstand `0x00` zum Dauerton.
-- Eine Taste zeigt einen anderen Code als erwartet: siehe [Das Radio zuordnen](radio-mapping.md).
+- Der Ton beginnt mit der ersten Zone unter 7 und wird nur mit Pieptonintervall `0x00` zum Dauerton.
+- Zeigt eine Taste einen anderen Code als erwartet, lesen Sie [Das Radio zuordnen](radio-mapping.md).
   Standard-Umbelegungen kommen aus dem Fahrzeugprofil; das Beispielprofil hat keine, daher zeigt der
   Beispieltest SRC als `code=21 state=1`, unverändert gesendet.
 
@@ -211,7 +211,7 @@ Erwartet: `OK     mine_car` und `All tests match the references.`
 
 ## Eine schnellere Schleife für einen Test {#a-faster-loop-for-one-test}
 
-Das ganze Skript brauchte im Tutorial-Lauf 30 bis 50 Sekunden. Während Sie am Profil arbeiten,
+Das komplette Skript brauchte im Tutorial-Lauf 30 bis 50 Sekunden. Während Sie am Profil arbeiten,
 können Sie nur Ihren Test kompilieren und ausführen. Führen Sie zuerst einmal das ganze Testskript
 aus: Es lädt den Compiler in den `uv`-Cache, und der Befehl unten nutzt diesen Cache (`--offline`).
 Aus dem Ordner `firmware`, in Git Bash:

@@ -23,7 +23,7 @@ Jak zgłosić problem z bezpieczeństwem: `SECURITY.md` w głównym katalogu rep
   w kompilacji z `-DCAN_TX_EXPERIMENTAL=1`. Lista to stałe dane w pamięci flash; w czasie pracy
   urządzenia nic nie może jej rozszerzyć.
 - Nadawanie wymaga też uzbrojenia (`cantx on`) i restartu. Brama wysyła po jednej ramce, w
-  odstępach co najmniej 500 ms, najwyżej 10 na minutę, i trzyma nadajnik włączony najwyżej
+  odstępach co najmniej 500 ms, najwyżej 30 na minutę (puszczenie `1A9` po naciśnięciu nie jest liczone), i trzyma nadajnik włączony najwyżej
   20 ms. Szczegóły: [Nadawanie na magistralę CAN](transmit.md).
 - Środowisko z nadawaniem nie kompiluje się z profilem `generic` ani z pustą listą.
 

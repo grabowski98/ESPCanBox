@@ -1,11 +1,11 @@
 // Host test: XP protocol frames (lib/radio_xp/xp_protocol.h).
 // xp::encode and xp::Parser round trip; bad checksum, bad length (> 40), truncated frame
-// (30 ms timeout), garbage on the line, acknowledgement bytes FF / F3 between frames.
-// Checks the behaviour of the current code (changes nothing in it).
+// (30 ms timeout), garbage on the line, acknowledgement bytes FF / F3 between frames, the malformed C5 of the radio.
 //
 // Run: bash tools/run_host_tests.sh (README.md, section on tests on recordings).
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 #include "xp_protocol.h"
 
@@ -39,7 +39,7 @@ static int feedAll(xp::Parser& p, const uint8_t* buf, size_t n, uint32_t ms, xp:
     return frames;
 }
 
-// Reference for the "counters only" test below: the plain state machine of xp::Parser without the watch for the
+// Reference for the random stream test below: the plain state machine of xp::Parser without the rule for the
 // malformed C5 (the parser as it was before lengthMismatch existed). Kept here on purpose, apart from the library.
 struct PlainParser {
     enum State { HDR, CMD, LEN, DATA, CHK } state = HDR;
@@ -173,7 +173,42 @@ int main() {
     }
 
     // --- malformed C5 of the radio: LEN = 2 with 5 data bytes, checksum over all five ---
-    // Bytes as measured on the radio line (captures can_20261111_190551 / 190817). Counted apart, never handed over.
+    // Handed over with its five real data bytes as FRAME_NO_ACK (no acknowledgement), counted in lengthMismatch.
+    {
+        // Exact bytes of one UART read on the radio line in the car: two C5 back to back
+        // (capture can_20261111_190817.log, 220.254073 s, "uartA 2EC5020300000000352EC502000000000038").
+        const uint8_t car[] = {0x2E, 0xC5, 0x02, 0x03, 0x00, 0x00, 0x00, 0x00, 0x35,
+                               0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38};
+        xp::Parser p;
+        xp::Frame f[2];
+        int nf = 0, frames = 0, acks = 0;
+        for (size_t i = 0; i < sizeof(car); i++) {
+            xp::Frame o;
+            const xp::Parser::Result r = p.feed(car[i], 220254, o);
+            if (r == xp::Parser::FRAME_NO_ACK && nf < 2) f[nf++] = o;
+            else if (r == xp::Parser::FRAME) frames++;
+            else if (r == xp::Parser::ACK) acks++;
+        }
+        const uint8_t w0[] = {0x03, 0x00, 0x00, 0x00, 0x00}, w1[] = {0x00, 0x00, 0x00, 0x00, 0x00};
+        check(nf == 2 && frames == 0 && acks == 0 && f[0].cmd == 0xC5 && f[0].len == 5 && !std::memcmp(f[0].data, w0, 5) &&
+                  f[1].cmd == 0xC5 && f[1].len == 5 && !std::memcmp(f[1].data, w1, 5),
+              "car stream 220.254 s: two C5 handed over as FRAME_NO_ACK, 5 data bytes each");
+        check(p.stats().lengthMismatch == 2 && p.stats().frames == 0 && p.stats().badChecksum == 0 &&
+                  p.stats().strayBytes == 0 && p.stats().acks == 0 && p.stats().timeouts == 0 && !p.inFrame(),
+              "car stream 220.254 s: length mismatch 2, no error counted");
+    }
+    {
+        // can_20261111_190817.log, 213.130302 s: "uartA 2EC502031000000025"
+        const uint8_t car[] = {0x2E, 0xC5, 0x02, 0x03, 0x10, 0x00, 0x00, 0x00, 0x25};
+        xp::Parser p;
+        xp::Frame o, last;
+        int n = 0;
+        for (size_t i = 0; i < sizeof(car); i++)
+            if (p.feed(car[i], 100, o) == xp::Parser::FRAME_NO_ACK) { n++; last = o; }
+        const uint8_t w[] = {0x03, 0x10, 0x00, 0x00, 0x00};
+        check(n == 1 && last.len == 5 && !std::memcmp(last.data, w, 5) && p.stats().lengthMismatch == 1,
+              "car stream 213.130 s: C5 03 10 00 00 00 handed over");
+    }
     {
         xp::Parser p;
         const uint8_t c5a[] = {0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38};
@@ -183,7 +218,7 @@ int main() {
                      feedAll(p, c5c, sizeof(c5c), 100, got);
         check(frames == 0 && p.stats().lengthMismatch == 3 && p.stats().badChecksum == 0 && p.stats().strayBytes == 0 &&
                   p.stats().frames == 0 && p.stats().acks == 0 && p.stats().timeouts == 0,
-              "malformed C5 x3: length mismatch 3, no bad checksum, no garbage, no frame");
+              "malformed C5 x3: length mismatch 3, no bad checksum, no garbage, no FRAME (only FRAME_NO_ACK)");
         const uint8_t d[] = {0x01, 0x0A};
         size_t n = xp::encode(xp::makeFrame(0xEA, d, 2), buf, sizeof(buf));
         check(feedAll(p, buf, n, 100, got) == 1 && got.cmd == 0xEA && p.stats().frames == 1,
@@ -192,15 +227,22 @@ int main() {
         // a tail that does not fit the 5-byte checksum stays a line error, counted as before
         xp::Parser q;
         const uint8_t bad[] = {0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x39};
-        check(feedAll(q, bad, sizeof(bad), 100, got) == 0 && q.stats().lengthMismatch == 0 &&
-                  q.stats().badChecksum == 1 && q.stats().strayBytes == 3,
-              "C5 with a wrong tail: 1 bad checksum + 3 garbage bytes, as before");
+        xp::Frame o;
+        int noAck = 0;
+        for (size_t i = 0; i < sizeof(bad); i++)
+            if (q.feed(bad[i], 100, o) == xp::Parser::FRAME_NO_ACK) noAck++;
+        check(noAck == 0 && q.stats().lengthMismatch == 0 && q.stats().badChecksum == 1 && q.stats().strayBytes == 3,
+              "C5 with a wrong tail: nothing handed over, 1 bad checksum + 3 garbage bytes, as before");
         // a well-formed C5 (LEN = 2, 2 data bytes) is an ordinary frame
         const uint8_t d2[] = {0x03, 0x00};
         n = xp::encode(xp::makeFrame(0xC5, d2, 2), buf, sizeof(buf));
         check(feedAll(q, buf, n, 100, got) == 1 && got.cmd == 0xC5 && got.len == 2 && q.stats().lengthMismatch == 0,
-              "well-formed C5: a frame");
-        // another command with a bad checksum followed by three bytes is never reclassified
+              "well-formed C5: a FRAME");
+        // only a well-formed FRAME gets the acknowledgement byte (F3); the malformed C5 never does
+        check(radioRxNeedsAck(xp::Parser::FRAME) && !radioRxNeedsAck(xp::Parser::FRAME_NO_ACK) &&
+                  !radioRxNeedsAck(xp::Parser::ACK) && !radioRxNeedsAck(xp::Parser::NONE),
+              "acknowledgement only for FRAME, never for FRAME_NO_ACK / ACK / NONE");
+        // another command with a bad checksum followed by three bytes is never taken as a C5
         xp::Parser r;
         const uint8_t other[] = {0x2E, 0xC4, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x39};
         check(feedAll(r, other, sizeof(other), 100, got) == 0 && r.stats().lengthMismatch == 0 &&
@@ -208,46 +250,75 @@ int main() {
               "other command, same shape: bad checksum, not a length mismatch");
         // the tail must come in the same burst: after the frame timeout it is plain garbage
         xp::Parser t;
-        xp::Frame o;
         uint32_t now = 100;
+        noAck = 0;
         for (size_t i = 0; i < 6; i++) t.feed(c5a[i], now++, o);
         now += 100;
-        for (size_t i = 6; i < sizeof(c5a); i++) t.feed(c5a[i], now++, o);
-        check(t.stats().lengthMismatch == 0 && t.stats().badChecksum == 1 && t.stats().strayBytes == 3,
-              "C5 tail after a pause: not reclassified");
-        // acknowledgement bytes in the tail are still reported as acks (behaviour towards the caller unchanged)
+        for (size_t i = 6; i < sizeof(c5a); i++)
+            if (t.feed(c5a[i], now++, o) == xp::Parser::FRAME_NO_ACK) noAck++;
+        check(noAck == 0 && t.stats().lengthMismatch == 0 && t.stats().badChecksum == 1 && t.stats().strayBytes == 3 &&
+                  t.stats().timeouts == 0,
+              "C5 tail after a pause: not a C5, 1 bad checksum + 3 garbage bytes, as before");
+        // FF in the tail is a data byte of the C5, not an acknowledgement
         xp::Parser a;
         const uint8_t withAck[] = {0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x39};
         int acks = 0;
-        for (size_t i = 0; i < sizeof(withAck); i++)
-            if (a.feed(withAck[i], 100, o) == xp::Parser::ACK) acks++;
-        check(acks == 1 && a.stats().lengthMismatch == 1 && a.stats().acks == 1 && a.stats().badChecksum == 0 &&
-                  a.stats().strayBytes == 0,
-              "malformed C5 with FF in the tail: the FF is still returned as an ack");
-        // known limit: a 2E in the tail starts a frame in the state machine. The counters stay sane (nothing
-        // goes below zero) and the parser recovers after the frame timeout.
-        xp::Parser h;
-        const uint8_t withHdr[] = {0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0x2E, 0x00, 0x0A};
-        check(feedAll(h, withHdr, sizeof(withHdr), 100, got) == 0 && h.stats().lengthMismatch == 1 &&
-                  h.stats().badChecksum == 0 && h.stats().strayBytes == 0 && h.stats().badLength == 0,
-              "malformed C5 with 2E in the tail: length mismatch 1, other counters 0");
-        check(feedAll(h, buf, n, 200, got) == 1 && got.cmd == 0xC5 && h.stats().timeouts == 1 && h.stats().frames == 1,
-              "after a 2E in the tail and a pause the next frame goes through");
+        noAck = 0;
+        for (size_t i = 0; i < sizeof(withAck); i++) {
+            const xp::Parser::Result res = a.feed(withAck[i], 100, o);
+            if (res == xp::Parser::ACK) acks++;
+            if (res == xp::Parser::FRAME_NO_ACK) noAck++;
+        }
+        check(acks == 0 && noAck == 1 && o.data[3] == 0xFF && a.stats().lengthMismatch == 1 && a.stats().acks == 0 &&
+                  a.stats().badChecksum == 0 && a.stats().strayBytes == 0,
+              "malformed C5 with FF in the tail: FF is data, no ack");
+        // FF in a wrong tail: replayed through the state machine, still returned as an ack
+        xp::Parser a2;
+        const uint8_t ffBad[] = {0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x3A};
+        acks = 0;
+        for (size_t i = 0; i < sizeof(ffBad); i++)
+            if (a2.feed(ffBad[i], 100, o) == xp::Parser::ACK) acks++;
+        check(acks == 1 && a2.stats().acks == 1 && a2.stats().badChecksum == 1 && a2.stats().strayBytes == 2 &&
+                  a2.stats().lengthMismatch == 0,
+              "C5 with a wrong tail holding FF: FF still an ack, as before");
+        // 2E in the tail (d4 here) or as the C5 checksum: data, the next frame right after it goes through
+        // (before: the 2E started a frame and the next frame was lost)
+        const uint8_t withHdr[] = {0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0x00, 0x2E, 0x0A};
+        const uint8_t chkHdr[] = {0x2E, 0xC5, 0x02, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x2E};   // ~(C5+02+0A) = 2E
+        const uint8_t* const cases[] = {withHdr, chkHdr};
+        for (int c = 0; c < 2; c++) {
+            xp::Parser h;
+            noAck = 0;
+            for (size_t i = 0; i < 9; i++)
+                if (h.feed(cases[c][i], 100, o) == xp::Parser::FRAME_NO_ACK) noAck++;
+            const bool c5ok = noAck == 1 && o.len == 5 && o.data[4] == cases[c][7] &&
+                              !h.inFrame();
+            check(c5ok && feedAll(h, buf, n, 100, got) == 1 && got.cmd == 0xC5 && got.len == 2 &&
+                      h.stats().lengthMismatch == 1 && h.stats().frames == 1 && h.stats().badChecksum == 0 &&
+                      h.stats().strayBytes == 0 && h.stats().timeouts == 0 && h.stats().badLength == 0,
+                  c == 0 ? "malformed C5 with 2E in the tail: handed over, next frame without a pause goes through"
+                         : "malformed C5 with checksum 2E: handed over, next frame without a pause goes through");
+        }
     }
 
-    // --- the watch for the malformed C5 changes counters only ---
+    // --- the C5 rule against the plain state machine ---
     // A pseudo-random stream (valid frames, malformed C5 with a right and a wrong tail, C5 with a broken checksum,
     // noise, acknowledgement bytes, pauses) goes through xp::Parser and through the plain state machine above.
-    // Every result and every handed-over frame must be the same; badChecksum / strayBytes may differ only by what
-    // was moved to lengthMismatch, and never wrap below zero.
+    // Every FRAME_NO_ACK must be a C5 with 5 data bytes and a valid 5-byte checksum. A FRAME may differ between
+    // the two only where the other parser was busy with another frame at its first byte, or (plain only) where
+    // the frame starts inside the tail of a handed-over C5; all other frames must be the same on the same byte.
     {
         xp::Parser p;
         PlainParser ref;
         uint32_t seed = 0x508C5u;
         auto rnd = [&seed]() { seed = seed * 1664525u + 1013904223u; return (uint8_t)(seed >> 24); };
         uint32_t now = 1000;
-        bool same = true, bounded = true;
-        long bytes = 0;
+        struct Got { long end; xp::Frame f; };
+        std::vector<Got> mine, plain;
+        std::vector<bool> busyMine, busyPlain, inTail;
+        long noAck = 0;
+        bool c5ok = true;
+        long idx = 0;
         for (int round = 0; round < 20000; round++) {
             uint8_t s[16];
             size_t n = 0;
@@ -274,32 +345,57 @@ int main() {
                 s[n++] = 0xFF;
             }
             const size_t cut = rnd() % 16;      // sometimes a pause in the middle of the burst
-            for (size_t i = 0; i < n; i++) {
+            for (size_t i = 0; i < n; i++, idx++) {
                 if (i == cut) now += 31 + rnd();
+                busyMine.push_back(p.inFrame());
+                busyPlain.push_back(ref.state != PlainParser::HDR);
+                inTail.push_back(false);
                 xp::Frame a, b;
                 const xp::Parser::Result ra = p.feed(s[i], now, a);
                 const xp::Parser::Result rb = ref.feed(s[i], now, b);
-                if (ra != rb || (ra == xp::Parser::FRAME && !sameFrame(a, b))) same = false;
-                bytes++;
-                const xp::ParserStats& st = p.stats();
-                if (st.badChecksum + st.lengthMismatch != ref.badChecksum || st.strayBytes > ref.strayBytes ||
-                    ref.strayBytes - st.strayBytes > 3 * st.lengthMismatch)
-                    bounded = false;
+                if (ra == xp::Parser::FRAME) mine.push_back({idx, a});
+                if (rb == xp::Parser::FRAME) plain.push_back({idx, b});
+                if (ra == xp::Parser::FRAME_NO_ACK) {
+                    noAck++;
+                    if (a.cmd != 0xC5 || a.len != 5 || xp::checksum(0xC5, 2, a.data) == a.data[2] ||
+                        (uint8_t)~(0xC5 + 0x02 + a.data[0] + a.data[1] + a.data[2] + a.data[3] + a.data[4]) != s[i])
+                        c5ok = false;
+                    for (long k = idx - 2; k <= idx; k++) inTail[k] = true;
+                }
             }
             if ((rnd() & 3) == 0) now += rnd();
         }
+        auto startOf = [](const Got& g) { return g.end - (long)g.f.len - 3; };
+        auto has = [](const std::vector<Got>& v, const Got& g) {
+            for (const Got& x : v)
+                if (x.end == g.end) return sameFrame(x.f, g.f);
+            return false;
+        };
+        long onlyMine = 0, onlyPlain = 0;
+        bool explained = true;
+        for (const Got& g : mine)
+            if (!has(plain, g)) {
+                onlyMine++;
+                if (!busyPlain[startOf(g)]) explained = false;
+            }
+        for (const Got& g : plain)
+            if (!has(mine, g)) {
+                onlyPlain++;
+                if (!busyMine[startOf(g)] && !inTail[startOf(g)]) explained = false;
+            }
         const xp::ParserStats& st = p.stats();
-        check(same, "random stream: results and frames equal to the plain state machine");
-        check(bounded, "random stream: bad checksum + length mismatch = plain bad checksum, garbage never below zero");
-        check(st.frames == ref.frames && st.acks == ref.acks && st.badLength == ref.badLength &&
-                  st.timeouts == ref.timeouts,
-              "random stream: frames, acks, bad length and timeouts equal to the plain state machine");
-        check(bytes > 100000 && st.frames > 1000 && st.lengthMismatch > 1000 && st.badChecksum > 1000 &&
+        check(c5ok && noAck == (long)st.lengthMismatch, "random stream: every FRAME_NO_ACK is a valid 5-byte C5");
+        check(explained, "random stream: every frame that differs from the plain state machine is explained");
+        check(st.frames == mine.size() && (long)mine.size() - onlyMine == (long)plain.size() - onlyPlain &&
+                  onlyMine + onlyPlain < (long)st.lengthMismatch / 10,
+              "random stream: frames equal to the plain state machine apart from a few next to a C5 tail");
+        check(idx > 100000 && st.frames > 1000 && st.lengthMismatch > 1000 && st.badChecksum > 1000 &&
                   st.timeouts > 100,
               "random stream: every kind of event occurred");
-        std::printf("      bytes=%ld frames=%lu length mismatch=%lu bad checksum=%lu garbage=%lu timeouts=%lu\n", bytes,
+        std::printf("      bytes=%ld frames=%lu length mismatch=%lu bad checksum=%lu garbage=%lu timeouts=%lu "
+                    "only here=%ld only plain=%ld\n", idx,
                     (unsigned long)st.frames, (unsigned long)st.lengthMismatch, (unsigned long)st.badChecksum,
-                    (unsigned long)st.strayBytes, (unsigned long)st.timeouts);
+                    (unsigned long)st.strayBytes, (unsigned long)st.timeouts, onlyMine, onlyPlain);
     }
 
     // --- bad length (> 40): we do not trust the length from the line ---

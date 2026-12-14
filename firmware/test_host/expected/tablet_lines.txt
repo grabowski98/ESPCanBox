@@ -27,5 +27,31 @@ OK    pressed
 OK    released
   #key 05 2
 OK    held
+== car watch check ==
+OK    10 ms after the check, reverse unchanged: wait
+OK    50 ms after the check: check
+OK    reverse engaged 1 ms after the check: at once
+OK    reverse released 1 ms after the check: at once
+OK    right after the immediate check: wait again
+OK    millis() wrap: 36 ms counted, wait
+OK    millis() wrap: 56 ms counted, check
+== car watch step ==
+OK    10 ms, no change: nothing, state kept
+OK    50 ms: #car check, #car2 not yet due
+OK    reverse change with #car2 due: #car only, #car2 time kept
+OK    1 ms after the reverse check: wait
+OK    next check: the skipped #car2 goes out
+OK    reverse released: #car at once
+OK    millis() wrap: 56 ms check, 1040 ms #car2
+== watch route (USB and Wi-Fi consumers) ==
+OK    no consumer: nothing runs, the new client is not marked served
+OK    USB only: USB lines, nothing to Wi-Fi
+OK    new Wi-Fi client, USB off: first lines, no periodic lines in this pass, #car seeded
+OK    next pass: periodic lines to Wi-Fi
+OK    new Wi-Fi client, USB on: first lines, #car not seeded (USB never loses a changed line)
+OK    both consumers: every line to both
+OK    USB output does not depend on Wi-Fi
+OK    USB output does not depend on Wi-Fi
+OK    client counter wrap: still a new client
 failures: 0
 ### code=0

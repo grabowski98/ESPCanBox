@@ -382,12 +382,13 @@ static void testRate() {
     for (int i = 0; i < 40; i++) {                 // 40 commands alternating 1 / 0 every 1.5 s = 60 s
         s.radio80(0x01, (uint8_t)((i + 1) & 1));
         s.step(1500);
-        if (i == 9) sentBefore = (unsigned)s.port.sent.size();
+        if (i == CanTxGate::RATE_MAX - 1) sentBefore = (unsigned)s.port.sent.size();
     }
     char line[200];
-    std::snprintf(line, sizeof(line), "40 commands in 60 s: after 10 commands %u frames, in total %u frames (limit 10 per minute), longest on %lu ms",
-                  sentBefore, (unsigned)s.port.sent.size(), (unsigned long)s.port.maxOnMs);
-    check(sentBefore == 10 && s.port.sent.size() <= 11 && s.port.maxOnMs <= CanTxGate::WINDOW_MS, line);
+    std::snprintf(line, sizeof(line), "40 commands in 60 s: after %u commands %u frames, in total %u frames (limit %u per minute), longest on %lu ms",
+                  (unsigned)CanTxGate::RATE_MAX, sentBefore, (unsigned)s.port.sent.size(), (unsigned)CanTxGate::RATE_MAX,
+                  (unsigned long)s.port.maxOnMs);
+    check(sentBefore == CanTxGate::RATE_MAX && s.port.sent.size() <= (size_t)CanTxGate::RATE_MAX + 1 && s.port.maxOnMs <= CanTxGate::WINDOW_MS, line);
     bool only15B = true;
     for (const CanFrame& f : s.port.sent)
         if (f.id != 0x15B || f.len != 8 || f.data[0] != 0 || f.data[6] != 0 || f.data[7] != 0) only15B = false;

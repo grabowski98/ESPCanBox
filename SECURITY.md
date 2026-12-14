@@ -34,8 +34,8 @@ the bench with the device or the mock device; everything else is a property of t
   length only, not by content**. `1A9` is in the list only in a build with
   `-DCAN_TX_EXPERIMENTAL=1`. The list is constant data in flash; nothing can add to it at run
   time. Transmitting also needs arming (`cantx on`) and a restart, and the gate limits it to one
-  frame at a time, 500 ms apart, at most 10 per minute, with the transmitter enabled for at most
-  20 ms. The build refuses a transmit environment with the `generic` profile or an empty list.
+  frame at a time, 500 ms apart, at most 30 per minute (the 1A9 release after a press is not
+  counted), with the transmitter enabled for at most 20 ms. The build refuses a transmit environment with the `generic` profile or an empty list.
 - **Software is the only barrier on a board where the transmit line of the CAN module is
   connected.** On the prototype board, jumper JP1 in the TX line gives a hardware guarantee of
   listen-only when it is open. On the author's prototype JP1 is closed, so the flashed program

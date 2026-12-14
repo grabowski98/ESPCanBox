@@ -17,7 +17,7 @@ How to report a security problem: `SECURITY.md` in the root of the repository.
   `-DCAN_TX_EXPERIMENTAL=1`. The list is constant data in flash; nothing can add to it while the
   device runs.
 - Transmitting also needs arming (`cantx on`) and a restart. The gate sends one frame at a time,
-  at least 500 ms apart, at most 10 per minute, and keeps the transmitter enabled for at most
+  at least 500 ms apart, at most 30 per minute (the 1A9 release after a press is not counted), and keeps the transmitter enabled for at most
   20 ms. Details: [Transmitting on the CAN bus](transmit.md).
 - A transmit environment does not compile with the `generic` profile or with an empty list.
 

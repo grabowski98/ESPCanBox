@@ -418,6 +418,9 @@ The tags you can meet: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[car]`, `[key]`,
 `[vset]`, `[cantx]`, `[climate]`, `[sound]`, `[radio_rx]`, `[can]`, `[wifi]`, `[www]`, `[ota]`,
 `[sleep]`, `[diag]`, `[lang]`, `[settings]`, `[con]`.
 
+After `car watch` the device sends `#car` by itself when a field changes (checked every 50 ms) and every 2 s;
+a change of `rev` (reverse gear) is sent at once, without waiting for the 50 ms step.
+
 The recording format of the `dump` command (`(s.mmm) can0 ID#DATA`) is the same as in the
 recordings in `firmware/test_data/captures/` and in the file the panel downloads.
 

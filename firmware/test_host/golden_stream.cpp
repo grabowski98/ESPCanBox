@@ -376,9 +376,12 @@ int main(int argc, char** argv) {
             uint8_t b = rxFifo.front();
             rxFifo.pop_front();
             xp::Frame f;
-            if (radioParser.feed(b, ms, f) == xp::Parser::FRAME) {
+            const xp::Parser::Result r = radioParser.feed(b, ms, f);
+            if (r == xp::Parser::FRAME) {
                 radioFrames++;
                 if (f.cmd < 0x80) radioFramesLow++;
+                dut.onRadio(f, ms);
+            } else if (r == xp::Parser::FRAME_NO_ACK) {   // malformed C5: handed over like in src/radio_uart.cpp
                 dut.onRadio(f, ms);
             }
         }

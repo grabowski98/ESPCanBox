@@ -43,7 +43,8 @@ The API exists only in the programs built with network: environments `listen_wif
 `XXXX` is four hex digits from the end of the chip MAC address.
 
 Port 80, HTTP/1.1, **no encryption**. The server handles requests **one at a time** (one task).
-It accepts up to 7 connections; when all are taken it closes the least recently used one. A
+It accepts up to 8 connections (7 for the panel and 1 for a `GET /api/watch` stream); when all are
+taken it closes the least recently used one. A
 firmware upload (`POST /api/ota`) blocks all other requests until it ends.
 
 The request line and the headers must arrive within 3 s of the first byte (a total deadline,
@@ -267,7 +268,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
          "boot":2893471123,"uptimeMs":734512,"resetReason":"deepsleep",
          "heapFree":182344,"heapMin":151208,"heapLargest":110580,
          "loopBusyPct":7,"cpu0Pct":12,"loopMaxUs":1840,"loopsPerSec":992,
-         "stackLoopFree":5120,"stackHttpFree":4368,"stackWifiFree":2210,"tempC":41.5,
+         "stackLoopFree":5120,"stackHttpFree":4368,"stackWifiFree":2210,"stackWatchFree":2600,"tempC":41.5,
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
@@ -314,6 +315,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
 | `loopMaxUs` | number, µs | longest main loop pass in the last full second, including the 1 ms pause; at rest about 1000..2000 |
 | `loopsPerSec` | number | main loop passes in the last full second (at rest about 1000) |
 | `stackLoopFree`, `stackHttpFree`, `stackWifiFree` | number, bytes | smallest stack headroom of the main loop, the web task and the Wi-Fi task since start |
+| `stackWatchFree` | number, bytes | smallest stack headroom of the `/api/watch` sender task since start (0 = no task) |
 | `tempC` | number with 1 decimal or `null` | ESP32 chip temperature; `null` when the reading failed (the sensor covers 10..50 °C) |
 | `otaState` | string | state of the running program: `none` (flashed by cable), `valid` (flashed over Wi-Fi and confirmed), `pending` (waits for confirmation) |
 | `otaBusy` | boolean | a firmware upload is running. The server handles one request at a time, so an HTTP client in practice always sees `false`; the field is there for completeness |
@@ -413,14 +415,14 @@ with its status.
 | `ok` | boolean | the UART port started |
 | `txEnabled` | boolean | sending to the radio is on (decoder mode only) |
 | `heard` | boolean | the radio has spoken at least once since start |
-| `ageMs` | number or `null` | time since the last frame from the radio; `null` with `heard` = `false` |
+| `ageMs` | number or `null` | time since the last frame from the radio (the malformed `C5` counts too); `null` with `heard` = `false` |
 | `on` | boolean | the radio reported "on". With `heard` = `false` the fields `on`, `volume`, `muted`, `source` hold defaults (`false`, 0, zeros), not a reading: the panel shows "—" |
 | `volume` | number 0..36 | radio volume |
 | `muted` | boolean | muted |
 | `source` | array of 8 numbers 0..255 | raw data of the sound source frame (`C0`) |
 | `time` | string `YYYY-MM-DD hh:mm` or `null` | time given by the radio |
 | `rxFrames`, `rxAcks`, `rxBadChecksum`, `rxBadLength`, `rxTimeouts`, `rxStray` | number | reception: good frames, acknowledgements, bad checksum, bad length, truncated frames, bytes outside frames |
-| `rxLengthMismatch` | number | malformed `C5` frames of the radio (length byte 2, five data bytes, checksum over all five): recognised and dropped, not counted in `rxBadChecksum` / `rxStray` |
+| `rxLengthMismatch` | number | malformed `C5` frames of the radio (length byte 2, five data bytes, checksum over all five): recognised and handed over without an acknowledgement (up to 2.2.0: dropped), not counted in `rxFrames`, `rxBadChecksum` / `rxStray` |
 | `txFrames`, `txAcks`, `txSuppressed` | number | frames sent, acknowledgements sent, frames prepared but not sent (`listen` mode) |
 | `txQueue`, `txQueueCap` | number | frames waiting to be sent, and the queue size |
 | `txDropped`, `keysDropped` | number | frames and button events lost because a queue was full |
@@ -547,6 +549,48 @@ fixed file name `<slug>_can.log` (`slug` from `project.json`; set in `firmware/s
 - The file covers frames from the oldest in memory up to the number `trace.head` at the start of
   the download. When frames fall out of memory during the download, a line `# lost N frames`
   marks the place.
+
+### GET /api/watch
+
+The tablet car lines as one endless stream: exactly the lines that the USB console sends after
+`car watch` ([Console](console.md)), byte for byte. A client gets every change at once instead of
+polling `/api/status`. Older firmware answers `404`.
+
+No parameters. Login as for every `/api/...` request (read access, also from the home network).
+Errors before the first byte: `401`, `429`, `503 not_ready`, `503 busy` (the stream could not
+start). After that the answer never ends while the client stays; the device ends it by closing
+the connection.
+
+Headers: `Content-Type: text/plain; charset=utf-8`, `Transfer-Encoding: chunked`,
+`Cache-Control: no-store`. One line ends with `\n` only; a chunk holds one or more whole lines.
+
+```text
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=-
+#key 9F 1
+#key 9F 0
+# watch: dropped 3 lines
+```
+
+- At the start: one `#car` and one `#car2` line at once. Then `#car` after every change (checked
+  every 50 ms, a reverse change at once) and at least every 2 s, `#car2` every 1 s, `#key` for
+  every key event. Field meanings: `firmware/lib/core/tablet_lines.h`.
+- Any other line starting with `#` is a comment. `# watch: dropped N lines`: the client read too
+  slowly, N lines were dropped at this place (the device keeps at most 2 KB of unsent lines, about
+  5 s). The next `#car` line (at most 2 s later) gives the full state again.
+- **One client at a time.** A new `/api/watch` closes the older stream.
+- A client that accepts nothing for 10 s is disconnected (`WATCH_STALL_MS`). The 10 s start only
+  when the network send buffer (about 5.7 KB, roughly 15-20 s of lines) is full, so a hung client or
+  a lost Wi-Fi link is noticed after up to about 30 s, and a client that resumes reading may first
+  get lines up to about 20 s old. A dead client is also dropped on the first send error. An open stream counts as panel activity (the device
+  stays awake for it as for polling).
+- The stream does not depend on the USB switch `car watch` and does not turn it on. Sending
+  never makes the CAN or radio work wait: the lines go through a ring buffer and a separate task
+  (`firmware/src/net/http_watch.cpp`).
+
+```sh
+curl -N -u admin:PASSWORD http://10.50.8.1/api/watch
+```
 
 ## 5. Commands
 
@@ -1050,6 +1094,9 @@ work on the panel without a board. It must keep:
   import;
 - **settings:** `POST /api/lang`, `GET` / `POST /api/settings` with the same checks and error
   details as the firmware (the parser is a simplified Python copy);
+- **`GET /api/watch`:** the same headers and chunked endless answer, one client at a time; `#car`
+  (on change and every 2 s) and `#car2` (every 1 s) built from the replayed recording by the
+  rules of the firmware. It sends no `#key` lines (the mock has no radio keys) and never drops lines;
 - `--demo-radio`: a radio that answers, with the example values of `GET /api/status` above; for screenshots only;
 - `--screenshot`, `--supply-v V`, `--password-stdin`: fixed build string and hash, a device-like network name, a 12 V reading and the password on standard input; used by `tools/make_screenshots.py`.
 
