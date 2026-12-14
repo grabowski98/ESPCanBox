@@ -60,9 +60,10 @@ const int HTTP_TASK_CORE = 0;
 const unsigned HTTP_TASK_PRIO = 4;
 // Connections open at the same time. The whole program has 16 sockets, the server reserves 3 for itself. A browser
 // opens up to 6 connections; when full, the server closes the least recently used one (lru_purge_enable = true).
-const uint16_t HTTP_MAX_SOCKETS = 7;
-// Number of addresses: 25 used (2 + one per separate panel dictionary, 5 today, in http_server.cpp,
-// 15 in api_handlers.cpp, 3 in ota.cpp) and spare. The default 8 is not enough: registering the ninth one fails.
+// 7 for the panel + 1 for the single GET /api/watch stream (http_watch.h), so a browser and the tablet stream fit.
+const uint16_t HTTP_MAX_SOCKETS = 8;
+// Number of addresses: 26 used (2 + one per separate panel dictionary, 5 today, in http_server.cpp,
+// 16 in api_handlers.cpp, 3 in ota.cpp) and spare. The default 8 is not enough: registering the ninth one fails.
 // Each slot costs one pointer; a registered address a few dozen bytes of heap, once at server start.
 const uint16_t HTTP_MAX_ROUTES = 32;
 // Server buffer for the request headers (default 1024 bytes). When exceeded the server answers 431
@@ -161,7 +162,7 @@ bool httpStopRequested();
 bool httpRegister(httpd_handle_t server, const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
 
 // src/net/api_handlers.cpp: registers (via httpRegister) GET /api/hello, /api/status, /api/log,
-// /api/frames, /api/table, /api/keymap, /api/settings, /api/trace.log and POST /api/cmd, /api/keymap,
+// /api/frames, /api/table, /api/keymap, /api/settings, /api/trace.log, /api/watch (http_watch.h) and POST /api/cmd, /api/keymap,
 // /api/lang, /api/settings, /api/wifi, /api/password, /api/restart. false = one of the registrations failed.
 // Called by httpServerStart(), in the main loop task, before the server accepts the first request.
 bool apiRegisterRoutes(httpd_handle_t server);

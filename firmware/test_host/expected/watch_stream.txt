@@ -1,0 +1,32 @@
+### watch_stream
+OK    ring: empty after clear
+OK    ring: two lines stored
+OK    ring: lines come out in order, byte for byte
+OK    ring: malformed lines refused
+OK    ring: refused lines are not counted as dropped
+OK    ring: line longer than LINE_BYTES_MAX refused
+OK    ring: line of exactly LINE_BYTES_MAX stored
+OK    ring: 100 lines through the wrap-around, nothing lost
+OK    pop: buffer smaller than the oldest line gives nothing
+OK    pop: one whole line when the second does not fit
+OK    drop: ring full with 16 lines of 128 bytes
+OK    drop: three more lines dropped (producer never waits)
+OK    drop: gap 3 counted
+OK    drop: no room for notice + line, gap 4
+OK    drop: notice and line stored once there is room
+OK    drop: one notice line at the place of the gap, then the new line
+OK    drop: the newest lines were dropped, the oldest kept
+OK    drop: no second notice after the gap is announced
+OK    drop: notice text
+OK    chunk: idle after reset, never stalled
+OK    chunk: loaded
+OK    chunk: framing "A\r\n<data>\r\n"
+OK    chunk: no second load while data is pending
+OK    chunk: partial send continues where it stopped
+OK    chunk: stalled 10 s after the last accepted byte
+OK    chunk: all sent, idle
+OK    chunk: largest chunk "200\r\n" + 512 + CRLF
+OK    chunk: 0 or too long refused
+OK    chunk: raw head sent as is
+ALL OK (0 failures)
+### code=0

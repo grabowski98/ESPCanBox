@@ -125,9 +125,19 @@ struct Sim {
         inv();
         return r;
     }
+    // Follow-up request (CanTxGate::requestFollowUp), same frame as req().
+    TxRefuse reqFollow(uint32_t id = 0x15B, uint8_t len = 8) {
+        CanFrame f;
+        f.id = id;
+        f.len = len;
+        for (int i = 0; i < 8; i++) f.data[i] = (uint8_t)(0x10 + i);
+        TxRefuse r = gate.requestFollowUp(f, c, now);
+        inv();
+        return r;
+    }
     // Request, then steps until a result (at most 100 ms). Returns the result or NONE.
-    TxOutcome sendOne() {
-        if (req() != TxRefuse::OK) return TxOutcome::NONE;
+    TxOutcome sendOne(bool followUp = false) {
+        if ((followUp ? reqFollow() : req()) != TxRefuse::OK) return TxOutcome::NONE;
         TxOutcome o = TxOutcome::NONE;
         for (int i = 0; i < 100; i++) {
             step();
@@ -270,7 +280,7 @@ static void testNormalSend() {
 static void testRate(uint32_t start, const char* what) {
     Sim s(start);
     unsigned ok = 0;
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < CanTxGate::RATE_MAX; i++) {
         if (s.sendOne() == TxOutcome::ACKED) ok++;
         s.step(600);                                       // after a 500 ms pause
     }
@@ -282,8 +292,108 @@ static void testRate(uint32_t start, const char* what) {
     s.step(20);
     TxRefuse rAfter = s.req();
     char line[200];
-    std::snprintf(line, sizeof(line), "%s: 10 frames accepted, 11th RATE, before 60 s RATE, 60 s after the first OK", what);
-    check(ok == 10 && r11 == TxRefuse::RATE && rBefore == TxRefuse::RATE && rAfter == TxRefuse::OK && s.clean(), line);
+    std::snprintf(line, sizeof(line), "%s: %u frames accepted, next one RATE, before 60 s RATE, 60 s after the first OK",
+                  what, (unsigned)CanTxGate::RATE_MAX);
+    check(CanTxGate::RATE_MAX == 30 && ok == CanTxGate::RATE_MAX && r11 == TxRefuse::RATE && rBefore == TxRefuse::RATE && rAfter == TxRefuse::OK && s.clean(), line);
+}
+
+// Follow-up frame (the 1A9 release after a press): not counted, one per counted frame, every other check applies.
+static void testFollowUp() {
+    std::printf("--- follow-up frame: outside the per-minute limit ---\n");
+    {
+        Sim s;
+        check(s.reqFollow() == TxRefuse::RATE && s.port.onCount == 0, "no counted frame before: follow-up RATE, transmitter never on");
+    }
+    {
+        Sim s;
+        bool first = s.sendOne() == TxOutcome::ACKED;
+        bool busy = s.reqFollow() == TxRefuse::BUSY;              // gate pause after the counted frame
+        s.step(600);
+        bool fu = s.sendOne(true) == TxOutcome::ACKED;
+        s.step(600);
+        TxRefuse again = s.reqFollow();
+        check(first && busy && fu && again == TxRefuse::RATE && s.port.sent.size() == 2 &&
+                  s.gate.rateFree(s.now) == CanTxGate::RATE_MAX - 1 && s.clean(),
+              "counted frame, follow-up during the pause BUSY, then sent; it uses no slot; a second follow-up RATE");
+    }
+    {
+        Sim s;
+        unsigned ok = 0;
+        for (int i = 0; i < CanTxGate::RATE_MAX; i++) {
+            if (s.sendOne() == TxOutcome::ACKED) ok++;
+            s.step(600);
+        }
+        TxRefuse counted = s.req();
+        bool fu = s.sendOne(true) == TxOutcome::ACKED;
+        check(ok == CanTxGate::RATE_MAX && counted == TxRefuse::RATE && fu && s.gate.rateFree(s.now) == 0 &&
+                  s.port.sent.size() == (size_t)CanTxGate::RATE_MAX + 1 && s.clean(),
+              "limit full (30 counted): a counted request RATE, the follow-up of the 30th still sent");
+    }
+    {
+        Sim s;
+        s.sendOne();
+        s.step(CanTxGate::FOLLOW_UP_MS);
+        check(s.reqFollow() == TxRefuse::RATE && s.port.sent.size() == 1, "credit older than FOLLOW_UP_MS: follow-up RATE");
+    }
+    {
+        // millis() wrap between the counted frame and the follow-up (credit age uses unsigned subtraction).
+        Sim s(0xFFFFFF00u);
+        bool first = s.sendOne() == TxOutcome::ACKED;
+        s.step(600);
+        bool wrapped = s.now < 0x1000u;
+        bool fu = s.sendOne(true) == TxOutcome::ACKED;
+        check(first && wrapped && fu && s.port.sent.size() == 2 && s.clean(), "millis() wrap: follow-up 600 ms after the counted frame sent");
+    }
+    {
+        Sim s(0xFFFFFF00u);
+        s.sendOne();
+        s.step(CanTxGate::FOLLOW_UP_MS);
+        check(s.now < 0x1000u && s.reqFollow() == TxRefuse::RATE && s.port.sent.size() == 1,
+              "millis() wrap: credit older than FOLLOW_UP_MS: follow-up RATE");
+    }
+    {
+        Sim s;
+        s.sendOne();
+        s.step(600);
+        s.c.ignitionOk = false;
+        TxRefuse ign = s.reqFollow();
+        s.c.ignitionOk = true;
+        s.c.busAlive = false;
+        TxRefuse quiet = s.reqFollow();
+        s.c.busAlive = true;
+        TxRefuse id = s.reqFollow(0x123);
+        TxRefuse len = s.reqFollow(0x15B, 7);
+        bool fu = s.sendOne(true) == TxOutcome::ACKED;
+        check(ign == TxRefuse::IGNITION && quiet == TxRefuse::BUS_QUIET && id == TxRefuse::ID_NOT_ALLOWED &&
+                  len == TxRefuse::BAD_LEN && fu && s.port.sent.size() == 2,
+              "follow-up checks ignition, bus, allow list, length; a refusal keeps the credit, then sent");
+    }
+    {
+        Sim s;
+        s.sendOne();
+        s.step(600);
+        s.gate.setArmed(false);
+        TxRefuse dis = s.reqFollow();
+        s.gate.setArmed(true);
+        TxRefuse rearmed = s.reqFollow();
+        check(dis == TxRefuse::DISARMED && rearmed == TxRefuse::RATE && s.port.sent.size() == 1,
+              "disarm: follow-up DISARMED, after re-arming the credit is gone (RATE)");
+    }
+    {
+        Sim s;
+        s.sendOne();
+        s.step(600);
+        s.gate.latchFault(TxFault::OUTSIDE);
+        TxRefuse f = s.reqFollow();
+        s.gate.clearFault();
+        TxRefuse after = s.reqFollow();
+        check(f == TxRefuse::FAULT && after == TxRefuse::RATE && s.port.sent.size() == 1,
+              "latch: follow-up FAULT, after clearFault the credit is gone (RATE)");
+    }
+    {
+        Sim s(1000, false);
+        check(s.reqFollow() == TxRefuse::NOT_BUILT, "build without transmit: follow-up NOT_BUILT");
+    }
 }
 
 static void testConditions() {
@@ -606,9 +716,10 @@ int main() {
     testExperimentalOff();
 #endif
     testNormalSend();
-    std::printf("--- limit of 10 frames per minute ---\n");
+    std::printf("--- limit of 30 frames per minute ---\n");
     testRate(1000, "start 1 s");
     testRate(0xFFFFFFFFu - 3000u, "millisecond counter wraps through zero meanwhile");
+    testFollowUp();
     testConditions();
     testArbitration();
     testFaults();

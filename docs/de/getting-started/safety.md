@@ -1,139 +1,142 @@
 # Sicherheit zuerst
 
 > [!NOTE]
-> **Maschinelle Übersetzung, Prüfung ausstehend**
+> **Maschinell übersetzt, noch nicht geprüft**
 >
-> Diese Seite wurde automatisch übersetzt. Verbindlich ist die englische Seite. Fehler in der
-> Übersetzung melden: [Übersetzungen](../../en/contributing/translations.md#send-your-work).
+> Diese Seite wurde automatisch übersetzt. Maßgeblich ist die englische Seite. Fehler in der
+> Übersetzung können Sie hier melden: [Übersetzungen](../../en/contributing/translations.md#send-your-work).
 
-Lesen Sie diese Seite, bevor Sie etwas bauen, flashen oder anschließen. Sie ist absichtlich kurz.
+Lesen Sie diese Seite, bevor Sie irgendetwas bauen, flashen oder anschließen. Sie ist bewusst kurz
+gehalten.
 
 ## Begriffe auf diesen Seiten {#words-used-on-these-pages}
 
 - **das Gerät**: die ESP32-S3-Platine dieses Projekts;
-- **die Box** oder **CAN-Box**: die nachgerüstete Interface-Box, die mit dem Radio verkauft wird;
-- **das Radio**: das Android-Autoradio;
+- **die Box** oder **CAN-Box**: das Nachrüst-Interface, das dem Radio beiliegt;
+- **das Radio**: das Android-Autoradio (Headunit);
 - **nur Mithören** (listen-only): Das Gerät empfängt CAN-Frames und sendet nichts auf den
   Fahrzeugbus;
 - **TWAI**: der im ESP32-S3 eingebaute CAN-Controller;
-- **SLNT**: der Silent-Pin des CAN-Transceiver-Moduls; High = sein Sender ist aus;
+- **SLNT**: der Silent-Pin des CAN-Transceiver-Moduls; High = Sender des Moduls abgeschaltet;
 - **BSI**: das Bordnetzsteuergerät des Autos;
 - **`JP1`**: ein Jumper auf der Prototyp-Platine in der TX-Leitung zum CAN-Modul;
-- **Umgebung**: ein benannter Satz von Build-Optionen; er legt fest, was das Programm tun kann.
+- **Umgebung** (Build-Umgebung, in PlatformIO „environment“): ein benannter Satz von
+  Build-Optionen; er legt fest, was das Programm kann.
 
-Das [Glossar](../../en/contributing/glossary.md) listet weitere Begriffe.
+Weitere Begriffe stehen im [Glossar](../../en/contributing/glossary.md).
 
 ## Was dieses Projekt ist {#what-this-project-is}
 
-- Ein Hobbyprojekt, bereitgestellt **so, wie es ist**, ohne jede Gewähr. Die Nutzung erfolgt auf eigenes Risiko.
-- Es wurde an **einem Auto** (einem Peugeot 508 SW von 2015) mit einem Android-Radio entwickelt
-  und gemessen. An jedem anderen Auto ist jeder Frame **unbestätigt** (unverified), bis Sie ihn
-  selbst aufgezeichnet haben.
-- Es ist **nicht** für Dinge gedacht, die Menschen schützen. Schließen Sie es nicht an Bremsen,
-  Lenkung, Airbags, Motorsteuerung oder einen Bus an, der diese überträgt.
-- Das Projekt ist nicht mit Peugeot, Stellantis, Simple Soft, Raise, Junsun oder FYT verbunden.
-  Ihre Namen stehen hier nur, um zu sagen, was getestet wurde.
+- Ein Hobbyprojekt, ohne Mängelgewähr („as is“) und ohne jede Garantie. Die Nutzung erfolgt auf
+  eigene Gefahr.
+- Es wurde an **einem Auto** (einem Peugeot 508 SW, Baujahr 2015) mit einem Android-Radio
+  entwickelt und gemessen. An jedem anderen Auto gilt jeder Frame als **unbestätigt**
+  (unverified), bis Sie ihn selbst aufgezeichnet haben.
+- Es ist **nicht** für sicherheitsrelevante Aufgaben gedacht. Schließen Sie es nicht an Bremsen,
+  Lenkung, Airbags, Motorsteuerung oder an einen Bus an, über den diese kommunizieren.
+- Das Projekt steht in keiner Verbindung zu Peugeot, Stellantis, Simple Soft, Raise, Junsun oder
+  FYT. Die Namen werden nur genannt, um zu sagen, womit getestet wurde.
 
 ## Das Gerät hört standardmäßig nur mit {#the-device-listens-by-default}
 
-Auf der Fahrzeugseite ist das Gerät ein CAN-Empfänger. In jedem normalen Build **hört es nur
-mit**:
+Zum Auto hin ist das Gerät ein reiner CAN-Empfänger. In jedem normalen Build **hört es nur mit**:
 
-- der TWAI-Controller läuft im Modus „nur Mithören“ (er sendet nicht einmal das Bestätigungsbit
-  ACK);
-- das Programm hält den Pin `SLNT` des CAN-Transceivers auf High, damit der Sender des Chips aus
-  ist;
+- der TWAI-Controller läuft im Listen-only-Modus (er sendet nicht einmal das ACK-Bit);
+- das Programm hält den Pin `SLNT` des CAN-Transceivers auf High, sodass der Sender des Chips
+  abgeschaltet ist;
 - die Builds `listen`, `decoder`, `listen_wifi`, `decoder_wifi` und `listen_generic_wifi`
-  enthalten den Sendecode überhaupt nicht (das Verzeichnis `firmware/src/can_tx/` wird nicht
-  kompiliert; `firmware/tools/check_no_can_tx.sh` prüft die kompilierten Programme).
+  enthalten überhaupt keinen Sendecode (das Verzeichnis `firmware/src/can_tx/` wird nicht
+  mitkompiliert; `firmware/tools/check_no_can_tx.sh` prüft die fertig kompilierten Programme).
 
 > [!CAUTION]
-> **Senden kann den Zustand des Autos ändern**
+> **Senden kann den Zustand des Autos verändern**
 >
 > Flashen Sie `decoder_tx_wifi` nur, wenn Sie
-> [Senden auf dem CAN-Bus](../../en/safety/transmit.md) gelesen haben und das Risiko bewusst in Kauf
-> nehmen. Senden Sie nie Frames, die Sie nicht selbst am Auto aufgezeichnet haben.
+> [Senden auf dem CAN-Bus](../../en/safety/transmit.md) gelesen haben und das Risiko in Kauf
+> nehmen. Senden Sie niemals Frames, die Sie nicht selbst an diesem Auto aufgezeichnet haben.
 
-Nur eine Umgebung, `decoder_tx_wifi`, kann auf den Fahrzeugbus senden. Das tut sie erst, wenn
-Sie sie absichtlich scharf schalten und das Gerät neu starten:
+Nur `decoder_tx_wifi` (und dasselbe Programm für Platine v2, `decoder_tx_wifi_v2`) kann auf den
+Fahrzeugbus senden, und das auch erst, nachdem Sie es bewusst scharf geschaltet und das Gerät neu
+gestartet haben:
 
 | Build | Frames, die er auf den Fahrzeugbus senden darf |
 |---|---|
-| alle Umgebungen außer `decoder_tx_wifi` | keine |
-| `decoder_tx_wifi` (Standard) | nur Frame `15B`, nur nach ID und Länge geprüft, nach `cantx on` und einem Neustart |
-| `decoder_tx_wifi` mit `-DCAN_TX_EXPERIMENTAL=1` in Ihrer eigenen `platformio_override.ini` | `15B`, dazu der Versuchs-Frame `1A9` (nur die Tasten Einparkhilfe und Toter Winkel) |
+| alle Umgebungen außer `decoder_tx_wifi` und `decoder_tx_wifi_v2` | keine |
+| `decoder_tx_wifi` (Standard) | nur Frame `15B`, geprüft werden nur ID und Länge, nach `cantx on` und einem Neustart |
+| `decoder_tx_wifi` mit `-DCAN_TX_EXPERIMENTAL=1` in Ihrer eigenen `platformio_override.ini` | `15B` und zusätzlich der Versuchs-Frame `1A9` (nur die Tasten für Einparkhilfe und Toter-Winkel-Warner) |
 
-Die Klimaanlage über das Radio zu steuern, funktioniert mit diesem Projekt **nicht**. Bei `15B`
-hat das BSI die Einstellungen angenommen (sichtbar in Frame `260`), aber die sichtbare Wirkung im
-Auto wurde **nicht geprüft**. Was jeder Frame am Referenzauto bewirkt hat:
+Die Klimaanlage vom Radio aus zu steuern, funktioniert mit diesem Projekt **nicht**. Bei `15B`
+hat das BSI die Einstellungen übernommen (zu sehen in Frame `260`), ob sich im Auto aber sichtbar
+etwas geändert hat, wurde **nicht geprüft**. Was jeder einzelne Frame am Referenzauto bewirkt hat:
 [Senden auf dem CAN-Bus](../../en/safety/transmit.md).
 
 ## Hardware-Sperre auf der Prototyp-Platine {#hardware-lock-on-the-prototype-board}
 
-Die [Prototyp-Platine](../../en/hardware/prototype-pcb.md) hat laut Zeichnung eine Hardware-Sperre:
-Der Pin `SLNT` des CAN-Moduls wird über einen Widerstand auf 3.3 V gezogen, und der Jumper
-`JP1` bleibt **offen**. Mit offenem `JP1` kann kein Programm auf den Bus senden.
+Die [Prototyp-Platine](../../en/hardware/prototype-pcb.md) hat laut Schaltplan eine
+Hardware-Sperre: Der Pin `SLNT` des CAN-Moduls liegt über einen Pull-up-Widerstand auf 3,3 V, und
+der Jumper `JP1` bleibt **offen**. Solange `JP1` offen ist, kann kein Programm auf den Bus senden.
 
-Die eigene Platine des Autors wurde später für Sendetests geändert (`JP1` geschlossen, `SLNT`
-an GPIO6). Auf so einer Platine entscheidet **nur die Firmware**, ob das Gerät sendet. Lassen
-Sie `JP1` offen, es sei denn, Sie bauen bewusst die Sende-Firmware.
+Die Platine des Autors wurde später für Sendetests umgebaut (`JP1` geschlossen, `SLNT` an
+GPIO6). Bei so einer Platine entscheidet **allein die Firmware**, ob das Gerät sendet. Lassen Sie
+`JP1` offen, es sei denn, Sie bauen ganz bewusst die Sende-Firmware.
 
 ## Bevor Sie anfangen {#before-you-start}
 
-Diese Regeln stammen aus der Entstehung des Projekts selbst. Befolgen Sie sie in dieser
-Reihenfolge.
+Diese Regeln stammen aus der Entwicklung dieses Projekts selbst. Halten Sie sie in dieser
+Reihenfolge ein.
 
-1. **Erst messen, dann anschließen.** Finden Sie heraus, welche Pins CAN führen, welcher Bustyp
-   es ist (High-Speed oder fehlertoleranter Low-Speed-CAN) und wie schnell er ist: mit einem
-   Multimeter und besser mit einem Oszilloskop oder Logikanalysator. Schließen Sie nichts an den
-   Bus an, bevor Sie das wissen. Die Seite [Ihren CAN-Bus finden](../make-it-yours/find-your-bus.md)
-   zeigt, wie.
-2. **Kein Terminator.** Der Fahrzeugbus ist schon terminiert. Schalten Sie den 120-Ω-Terminator
-   Ihres CAN-Moduls aus und fügen Sie keinen hinzu.
-3. **Zuerst mithören.** Auf dem Schreibtisch ist jeder Build, der nur mithört, in Ordnung. Im
-   Auto nutzen Sie `listen` oder `listen_wifi` nur am Referenzauto (Peugeot 508, Profil
-   PSA AEE2010); in jedem anderen Auto nur `listen_generic_wifi` (generisches Profil: zeichnet
-   Frames auf, sendet nichts an das Radio). Aufzeichnen, dekodieren, vergleichen. Senden kommt
-   zuletzt, wenn überhaupt.
+1. **Erst messen, dann anschließen.** Finden Sie heraus, auf welchen Pins CAN liegt, um welchen
+   Bustyp es sich handelt (High-Speed oder fehlertoleranter Low-Speed-CAN) und mit welcher
+   Bitrate er läuft: mit einem Multimeter, besser noch mit einem Oszilloskop oder Logikanalysator.
+   Schließen Sie nichts an den Bus an, solange Sie das nicht wissen. Wie das geht, zeigt die Seite
+   [Ihren CAN-Bus finden](../make-it-yours/find-your-bus.md).
+2. **Kein Abschlusswiderstand.** Der Fahrzeugbus ist bereits terminiert. Schalten Sie den
+   120-Ω-Abschlusswiderstand Ihres CAN-Moduls ab und setzen Sie keinen zusätzlichen ein.
+3. **Zuerst nur mithören.** Auf dem Schreibtisch können Sie jeden Mithör-Build verwenden. Im Auto
+   nehmen Sie `listen` oder `listen_wifi` nur am Referenzauto (Peugeot 508, Profil PSA AEE2010);
+   in jedem anderen Auto ausschließlich `listen_generic_wifi` (generisches Profil: zeichnet Frames
+   auf, sendet nichts an das Radio). Aufzeichnen, dekodieren, vergleichen. Senden kommt ganz zum
+   Schluss, wenn überhaupt.
 4. **Keine Schreibzugriffe auf Steuergeräte des Autos.** Dieses Projekt macht keine Diagnose und
-   schreibt nie in Module des Autos (BSI oder andere). Fügen Sie keinen solchen Code hinzu.
-5. **Eine Quelle pro Draht.** Nutzen Sie den Decoder-Modus (`decoder`, `decoder_wifi`) nur bei
-   abgezogener nachgerüsteter CAN-Box. Zwei Sender an der Datenleitung des Radios oder zwei
-   Quellen am ACC-Draht bedeuten kurzgeschlossene Ausgänge.
-6. **Erst Prüftisch, dann Auto.** Versorgen Sie die Trägerplatine aus einem Labornetzteil mit
-   Strombegrenzung (etwa 100 mA beim ersten Einschalten), bevor Sie sie ins Auto bringen. Das
-   ESP32-S3-Board allein am USB-Kabel braucht kein Labornetzteil. Siehe
+   schreibt nie in Steuergeräte des Autos (weder ins BSI noch in andere). Bauen Sie keinen solchen
+   Code ein.
+5. **Pro Leitung nur eine Quelle.** Verwenden Sie den Decoder-Modus (`decoder`, `decoder_wifi`)
+   nur, wenn die nachgerüstete CAN-Box abgesteckt ist. Zwei Sender auf der Datenleitung zum Radio
+   oder zwei Quellen auf der ACC-Leitung bedeuten kurzgeschlossene Ausgänge.
+6. **Erst auf den Prüftisch, dann ins Auto.** Versorgen Sie die Trägerplatine aus einem
+   Labornetzteil mit Strombegrenzung (etwa 100 mA beim ersten Einschalten), bevor Sie damit ins
+   Auto gehen. Das ESP32-S3-Board allein am USB-Kabel braucht kein Labornetzteil. Siehe
    [Prüftisch-Test](../quick-start/bench-test.md).
 
 ## 12 V und die Batterie {#12-v-and-the-battery}
 
 > [!WARNING]
-> **Eingangsschutz vor dem Auto bestücken**
+> **Eingangsschutz bestücken, bevor es ins Auto geht**
 >
-> Bestücken Sie auf der Prototyp-Platine die Überspannungsschutzdiode `D2` (SMBJ18A) und
-> nehmen Sie einen Eingangskondensator für 35 V oder mehr, bevor Sie die Platine ans Auto
-> anschließen. Lassen Sie die Sicherungen eingesetzt; eine Drahtbrücke statt einer Sicherung
-> ist nur für den Prüftisch.
+> Bestücken Sie auf der Prototyp-Platine die Schutzdiode `D2` (SMBJ18A) gegen Überspannungsspitzen
+> und verwenden Sie einen Eingangskondensator mit mindestens 35 V Spannungsfestigkeit, bevor Sie
+> die Platine im Auto anschließen. Lassen Sie die Sicherungen drin; eine Drahtbrücke anstelle
+> einer Sicherung ist nur auf dem Prüftisch zulässig.
 
-- Das Gerät hängt an Dauerplus 12 V (wie die CAN-Box, die es ersetzt). Nach 30 s Stille auf dem
-  Bus geht es in den Tiefschlaf. Der Schlafmodus und die Stromaufnahme im Schlaf wurden an der
-  Hardware **noch nicht gemessen**. Messen Sie den Ruhestrom des Autos mit und ohne Gerät, bevor
-  Sie es tagelang angeschlossen lassen.
-- Mit eingeschaltetem WLAN braucht das Gerät mehr Strom. Die Firmware schaltet das WLAN aus,
-  wenn das Auto schläft und niemand das Panel benutzt.
+- Das Gerät hängt an Dauerplus (12 V), genau wie die CAN-Box, die es ersetzt. Nach 30 s Ruhe auf
+  dem Bus geht es in den Tiefschlaf. Der Schlafmodus und die Stromaufnahme im Schlaf wurden an der
+  Hardware **noch nicht gemessen**. Messen Sie den Ruhestrom des Autos
+  mit und ohne Gerät, bevor Sie es tagelang angeschlossen lassen.
+- Mit eingeschaltetem WLAN zieht das Gerät mehr Strom. Die Firmware schaltet das WLAN ab, wenn das
+  Auto schläft und niemand das Panel benutzt.
 
 ## Das Web-Panel und Aktualisierungen über WLAN {#the-web-panel-and-updates-over-wi-fi}
 
-Die `*_wifi`-Builds öffnen ein eigenes WLAN mit einem Web-Panel. Beachten Sie die Grenzen:
+Die `*_wifi`-Builds spannen ein eigenes WLAN mit einem Web-Panel auf. Beachten Sie die Grenzen:
 
-- das Panel nutzt einfaches HTTP; verschlüsselt ist nur das WLAN selbst (WPA2);
+- das Panel arbeitet mit unverschlüsseltem HTTP; verschlüsselt ist nur das WLAN selbst (WPA2);
 - das Gerätepasswort ist zugleich der WLAN-Schlüssel;
-- Firmware-Images, die über WLAN geschickt werden, sind **nicht signiert**. Wer das Passwort
-  hat, kann ein anderes Programm flashen. Auf einer Platine ohne Hardware-Sperre könnte dieses
+- Firmware-Images, die über WLAN hochgeladen werden, sind **nicht signiert**. Wer das Passwort
+  kennt, kann ein anderes Programm flashen. Auf einer Platine ohne Hardware-Sperre könnte dieses
   Programm senden.
 
 Mehr dazu auf der Seite [Sicherheitsmodell](../../en/safety/security.md).
 
 ## Weiter {#next}
 
-[Was Sie brauchen](../../en/getting-started/requirements.md): Platine, Teile und Werkzeug.
+[Was Sie brauchen](../../en/getting-started/requirements.md): Platine, Bauteile und Werkzeug.

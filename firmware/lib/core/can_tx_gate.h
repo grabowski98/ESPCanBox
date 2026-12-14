@@ -11,7 +11,10 @@
 //     given to begin(); identifier, length and a content validator per frame.
 //     PSA AEE2010 (lib/car_psa_aee2010/tx_allowlist.cpp): 15B by default; 1A9 only in a build with
 //     -DCAN_TX_EXPERIMENTAL=1. A profile without a list (generic) refuses every frame;
-//   - one frame at a time, the next one no earlier than 500 ms after the transmitter is closed, at most 10 per minute;
+//   - one frame at a time, the next one no earlier than 500 ms after the transmitter is closed, at most 30 per minute;
+//   - a follow-up frame (requestFollowUp: the second half of one action, e.g. the release after a button press)
+//     passes every check above except the per-minute limit; it needs a credit that only an accepted counted
+//     request gives (one credit, used once, valid FOLLOW_UP_MS), so at most one follow-up per counted frame;
 //   - the transmitter (SLNT low) is open only for the duration of one frame, at most 20 ms;
 //   - FAULT latch after transmitter events: until clearFault() or a restart.
 // No Arduino framework header, no dynamic memory, no delay(): one machine step = one pass of the main loop.
@@ -39,7 +42,7 @@ enum class TxRefuse : uint8_t {
     ID_NOT_ALLOWED,   // frame not on the list
     BAD_LEN,          // length other than the one in the allow list
     BUSY,             // a send or the pause after it is in progress (temporary refusal)
-    RATE,             // 10 frames in the last minute
+    RATE,             // 30 frames in the last minute (follow-up: no credit from a counted request)
     IGNITION,         // no fresh body frame with ignition ON or ENGINE (PSA AEE2010: 0F6)
     BUS_QUIET,        // no traffic on the bus
     FLASH_BUSY,       // program update, flash write or a pending settings write
@@ -90,7 +93,7 @@ struct TxStats {
     uint32_t sent = 0;       // frames handed to the controller (every attempt, including a retry after arbitration)
     uint32_t acked = 0;      // acknowledged by another node
     uint32_t failed = 0;     // finished without acknowledgement (including window overrun)
-    uint32_t refused = 0;    // requests rejected by request(), plus refusals reported with noteRefused()
+    uint32_t refused = 0;    // requests rejected by request() or requestFollowUp()
     TxFault fault = TxFault::NONE;   // latch reason (kept until clearFault)
     uint16_t tec = 0, rec = 0;       // from the last port read (request, end of pause)
 };
@@ -112,7 +115,8 @@ public:
     // 2 ticks = at least 1 ms of real time, thousands of times more than the delays in Table 8.
     static const uint32_t OPEN_SETTLE_MS = 2;
     static const uint32_t RATE_WINDOW_MS = 60000;
-    static const uint8_t RATE_MAX = 10;             // frames per minute
+    static const uint8_t RATE_MAX = 30;             // counted frames per minute (follow-up frames not counted)
+    static const uint32_t FOLLOW_UP_MS = 3000;      // a follow-up credit is valid this long after its counted request
     static const uint8_t ARB_RETRIES = 2;           // retries after lost arbitration, within the same window
     static const uint8_t FAIL_LATCH = 3;            // failed sends in a row before the latch
     static const uint16_t TEC_LATCH = 32;
@@ -122,19 +126,21 @@ public:
     // gate uses (nullptr or an empty list = every frame refused). Only the pointer to the const list is kept.
     void begin(CanTxPort* port, const vehicle::CarProfile* car);
     void setArmed(bool on);                         // DISARMED <-> IDLE; the latch stays
-    // Request to send one frame. OK = accepted (transmitter open, result via takeOutcome()).
-    TxRefuse request(const CanFrame& f, const TxConditions& c, uint32_t nowMs);
+    // Request to send one frame. OK = accepted (transmitter open, result via takeOutcome()). Counts in the
+    // per-minute limit and, when accepted, gives one follow-up credit (replacing an unused older one).
+    TxRefuse request(const CanFrame& f, const TxConditions& c, uint32_t nowMs) { return requestImpl(f, c, nowMs, false); }
+    // Follow-up frame of the action started by the last accepted request (the 1A9 release after a press).
+    // Same checks as request() (allow list, state, conditions, controller health) except the per-minute limit;
+    // instead it needs the credit of the last accepted request, not used yet and younger than FOLLOW_UP_MS
+    // (otherwise RATE). The credit is spent only when the follow-up is accepted.
+    TxRefuse requestFollowUp(const CanFrame& f, const TxConditions& c, uint32_t nowMs) { return requestImpl(f, c, nowMs, true); }
     void tick(const TxConditions& c, uint32_t nowMs);   // once per loop pass
     bool takeOutcome(TxOutcome& out);               // result of the last accepted send (one-shot)
     // The frame of the last accepted request was handed to the controller (port send() returned true at least
     // once). false when the send ended FAILED before that (flash busy, send() refused, forceClose while opening).
     bool handedOver() const { return handedOver_; }
-    // How many more requests the per-minute limit would accept now (0..RATE_MAX). Read only: changes no
-    // limit. Used to refuse a button press when its release frame would not fit in the limit.
+    // How many more counted requests the per-minute limit would accept now (0..RATE_MAX). Read only.
     uint8_t rateFree(uint32_t nowMs) const;
-    // Counts a refusal decided by the caller before request() (the rateFree() check above). Statistics only:
-    // no state, limit or transmitter change.
-    void noteRefused() { stats_.refused++; }
     void forceClose();                              // before sleep, restart, update: transmitter disabled
     void latchFault(TxFault reason);                // also from outside (SettingsChanger)
     void clearFault();                              // FAULT -> IDLE
@@ -158,6 +164,10 @@ private:
     TxOutcome outcome_ = TxOutcome::NONE;
     uint32_t rateMs_[RATE_MAX] = {0};   // times of accepted requests within the last minute
     bool rateUsed_[RATE_MAX] = {false};
+    bool followCredit_ = false;    // one follow-up allowed (given by an accepted counted request)
+    uint32_t tFollowCredit_ = 0;   // when the credit was given
+
+    TxRefuse requestImpl(const CanFrame& f, const TxConditions& c, uint32_t nowMs, bool followUp);
 
     void pruneRate(uint32_t nowMs);
     void close(uint32_t nowMs);

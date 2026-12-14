@@ -67,7 +67,7 @@ OK    invariants
 OK    forceClose during a send: transmitter off
 OK    after forceClose no further frames, invariants
 --- frame limit and a long run ---
-OK    40 commands in 60 s: after 10 commands 10 frames, in total 10 frames (limit 10 per minute), longest on 4 ms
+OK    40 commands in 60 s: after 30 commands 30 frames, in total 30 frames (limit 30 per minute), longest on 4 ms
 OK    every frame: ID 15B, 8 bytes, bytes 1, 7, 8 = 00; invariants
 --- default build (CAN_TX_EXPERIMENTAL = 0): no 1A9, no climate frame ---
 OK    radio 8A 04 01 sends nothing, transmitter never enabled

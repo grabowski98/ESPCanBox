@@ -3,29 +3,29 @@
 > [!NOTE]
 > **Traducción automática, pendiente de revisión**
 >
-> Esta página se ha traducido automáticamente. El texto vinculante es la página en inglés.
-> Si encuentras un error, consulta [cómo enviar una corrección](../../en/contributing/translations.md#send-your-work).
+> Esta página es una traducción automática. En caso de duda, la que vale es la versión en inglés.
+> Si encuentras un error, mira [cómo enviar una corrección](../../en/contributing/translations.md#send-your-work).
 
-Tienes una grabación con marcadores ([Graba el bus](record.md)). Ahora buscas los bits que
-cambiaron cuando hiciste algo en el coche. Esta página lo hace paso a paso con grabaciones reales
-del coche de referencia, con la herramienta `firmware/tools/can_diff.py`.
+Ya tienes una grabación con marcadores ([Graba el bus](record.md)). Ahora toca buscar los bits que
+cambiaron cuando hiciste algo en el coche. En esta página se hace paso a paso, con grabaciones
+reales del coche de referencia y la herramienta `firmware/tools/can_diff.py`.
 
 La herramienta solo lee archivos. Necesita Python 3 y nada más. Todos los comandos de abajo se
 ejecutan desde la carpeta del repositorio.
 
-Los ejemplos usan grabaciones que están en el repositorio. Tu propia grabación de `record.py` está
-en la carpeta `logs` junto a la carpeta del repositorio, en un archivo cuyo nombre termina en
-`_can_YYYYMMDD_HHMMSS.log`. Pon su ruta en su lugar, por ejemplo
-`python -I firmware/tools/can_diff.py ../logs/<nombre del archivo> --list`.
+Los ejemplos usan grabaciones que están en el repositorio. La grabación que hagas tú con
+`record.py` está en la carpeta `logs`, junto a la del repositorio, en un archivo cuyo nombre
+termina en `_can_YYYYMMDD_HHMMSS.log`. Pon su ruta en lugar de la del ejemplo; así:
+`python -I firmware/tools/can_diff.py ../logs/<file name> --list`.
 
 ## Bytes y bits {#bytes-and-bits}
 
 Una trama CAN tiene un ID (tres cifras hexadecimales, por ejemplo `0F6`) y hasta 8 bytes de datos.
-Este proyecto los numera así:
+En este proyecto se numeran así:
 
-- bytes desde **1**: el byte 1 es el primer byte de datos (`data[0]` en el código C++);
-- bits **7..0** dentro de un byte, el bit 0 es el menos significativo;
-- forma corta `byte.bit`: `8.7` = byte 8, bit 7.
+- los bytes, desde **1**: el byte 1 es el primer byte de datos (`data[0]` en el código C++);
+- los bits de un byte, **7..0**; el bit 0 es el menos significativo;
+- forma abreviada `byte.bit`: `8.7` = byte 8, bit 7.
 
 Ejemplo: la trama `0F6#884D1E2182585828` tiene byte 1 = `88`, byte 2 = `4D`, ... byte 8 = `28`.
 
@@ -36,8 +36,7 @@ Para ver los bits, escribe cada cifra hexadecimal como cuatro cifras binarias:
 | `24` | `0010 0100` |
 | `A4` | `1010 0100` |
 
-`24` y `A4` solo se diferencian en el bit de más a la izquierda, así que el cambio está en el
-bit 7.
+`24` y `A4` solo se diferencian en el bit de más a la izquierda, así que lo que cambia es el bit 7.
 
 ## Qué hace la herramienta {#what-the-tool-does}
 
@@ -46,19 +45,20 @@ Para cada marcador, `can_diff.py` compara dos ventanas de tiempo:
 - **antes** (before): los segundos justo antes del marcador (3 s por defecto, `--before`);
 - **después** (after): los segundos justo después (5 s por defecto, `--after`).
 
-Lista cada bit que estaba fijo en "antes" y cambió en "después". Dos filtros quitan la mayor parte
-del ruido:
+Muestra cada bit que estaba fijo en «antes» y cambió en «después». Dos filtros eliminan la mayor
+parte del ruido:
 
-- **contadores**: un byte o medio byte que avanza la misma cantidad en casi todas las tramas de
-  toda la grabación (contadores cíclicos, temporizadores). La herramienta los imprime una vez
-  arriba y nunca los incluye en los resultados.
-- **fondo**: un bit que ya cambiaba en la ventana "antes" se ignora para ese marcador (el
-  "ignored: N background bits" de la salida).
+- **contadores**: un byte o medio byte que avanza siempre lo mismo en casi todas las tramas de la
+  grabación (contadores cíclicos, temporizadores). La herramienta los muestra una vez al principio
+  y nunca los incluye en los resultados.
+- **fondo**: un bit que ya cambiaba en la ventana «antes» se ignora para ese marcador (es el
+  «ignored: N background bits» de la salida).
 
-También lista los ID que solo aparecen después del marcador ("new IDs") y los ID que desaparecen.
+También muestra los ID que solo aparecen después del marcador («new IDs») y los que dejan de
+aparecer.
 
 Primero comprueba que la herramienta funciona en tu ordenador. El archivo sintético es un coche
-inventado con respuestas conocidas:
+inventado cuyas respuestas se conocen:
 
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/synthetic/marker_demo.log --selftest
@@ -72,16 +72,16 @@ Opciones útiles:
 
 | Opción | Qué hace |
 |---|---|
-| `--list` | lista los marcadores con sus números y tiempos, y para |
+| `--list` | muestra los marcadores con su número y su hora, y termina |
 | `--marker N` | solo el marcador N (se puede repetir) |
 | `--match TEXT` | solo los marcadores cuyo texto contiene TEXT |
-| `--after S`, `--before S` | longitud de las ventanas en segundos |
+| `--after S`, `--before S` | duración de las ventanas en segundos |
 | `--id 0F6,21F` | solo estos ID |
 | `--summary` | para los marcadores elegidos: en cuántos de ellos cambió cada bit |
-| `--export OUT` | escribe solo las líneas CAN en OUT, para otros programas |
+| `--export OUT` | escribe solo las líneas CAN en OUT, para usarlas con otros programas |
 
 Los marcadores son las líneas de comentario que empiezan por `# STEP`, `# MARK`, `# MARKER` o
-`# KROK` (la palabra polaca usada en las grabaciones de referencia). Otro patrón se indica con
+`# KROK` (la palabra polaca que se usa en las grabaciones de referencia). Para otro patrón, usa
 `--marker-regex`.
 
 ## Encuentra los marcadores {#find-the-markers}
@@ -99,22 +99,22 @@ counters (never reported): 0E6:8H 10B:5L 236:5 3F6:3H
 ...
 ```
 
-La línea de contadores se lee así: en `0E6` cuenta el medio byte alto (`H`) del byte 8, en `10B`
-el medio byte bajo (`L`) del byte 5, en `236` el byte 5 entero, en `3F6` el medio byte alto del
+La línea de contadores se lee así: en `0E6` cuenta el medio byte alto (`H`) del byte 8; en `10B`,
+el medio byte bajo (`L`) del byte 5; en `236`, el byte 5 entero; en `3F6`, el medio byte alto del
 byte 3. La herramienta nunca los incluirá en los resultados.
 
 ## Ejemplo 1: marcha atrás (`0F6`) {#example-1-reverse-gear-0f6}
 
-El paso 17 de esta grabación dice, en polaco, "marcha atrás: meter 3 s, quitar, 3 veces (sin
-obstáculo)". El paso duró unos 27 s, así que usa una ventana "después" larga:
+El paso 17 de esta grabación dice, en polaco, «marcha atrás: meterla 3 s, quitarla, 3 veces (sin
+obstáculo)». El paso duró unos 27 s, así que usa una ventana «después» larga:
 
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261110_190421.log --marker 17 --after 25
 ```
 
-Sin `--id` la herramienta lista 13 ID: `0A1 0B6 0E1 0E6 0F6 10B 128 161 227 236 2AD 3E7 3F6`.
-La trama de los sensores de aparcamiento `0E1` también cambia, y los valores lentos derivan
-durante 25 s. Busca el bit que cambia **tantas veces como hiciste la acción**. Aquí está en
+Sin `--id`, la herramienta muestra 13 ID: `0A1 0B6 0E1 0E6 0F6 10B 128 161 227 236 2AD 3E7 3F6`.
+La trama de los sensores de aparcamiento `0E1` también cambia, y los valores lentos van derivando
+durante esos 25 s. Busca el bit que cambia **tantas veces como repetiste la acción**. Aquí está en
 `0F6`:
 
 ```
@@ -133,26 +133,26 @@ marker 17, line 43732, at 597.094 s
       bits: 8.7 0->1 x7 @+8.67s
 ```
 
-Cómo leerlo:
+Cómo se lee:
 
 - `byte 8: 24 A4 24 ...` es la secuencia de valores que tomó el byte, sin repeticiones;
-- `8.7 0->1 x7 @+8.67s`: el bit 8.7 valía 0 antes del marcador, cambió 7 veces, la primera a los
+- `8.7 0->1 x7 @+8.67s`: el bit 8.7 valía 0 antes del marcador y cambió 7 veces; la primera, a los
   8.67 s del marcador.
 
-El bit 8.7 pasó a 1 y volvió una y otra vez, al ritmo de la acción. El byte 2 cambió una vez,
-cerca del final: eso no es la acción.
+El bit 8.7 pasó a 1 y volvió a 0 una y otra vez, al ritmo de la acción. El byte 2 cambió una sola
+vez, cerca del final: eso no es la acción.
 
-El plan decía tres veces; el bit pasó a 1 cuatro veces en la ventana. La grabación no dice por qué.
-Fíate de lo que muestra el archivo, contrástalo con tus notas y confirma una señal en una segunda
-grabación.
+El plan decía tres veces, pero dentro de la ventana el bit pasó a 1 cuatro veces. La grabación no
+explica por qué. Fíate de lo que muestra el archivo, cotéjalo con tus notas y confirma la señal en
+una segunda grabación.
 
-Resultado: marcha atrás = `0F6` 8.7 (medido (measured): `can_20261110_190421.log`, paso 17; el
-mismo bit está en `vehicles/peugeot-508-sw-2015/508.dbc`).
+Resultado: marcha atrás = `0F6` 8.7 (medido: `can_20261110_190421.log`, paso 17; el mismo bit
+figura en `vehicles/peugeot-508-sw-2015/508.dbc`).
 
-## Ejemplo 2: encendido y motor (`0F6` byte 1) {#example-2-ignition-and-engine-0f6-byte-1}
+## Ejemplo 2: contacto y motor (`0F6` byte 1) {#example-2-ignition-and-engine-0f6-byte-1}
 
-Algunas señales no son un bit sino un byte entero con unos pocos valores. El paso 3 dice "arrancar
-el motor, 10 s sin moverse":
+Algunas señales no son un bit, sino un byte entero con unos pocos valores. El paso 3 dice
+«arrancar el motor, 10 s parado»:
 
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261110_190421.log --marker 3 --after 10 --id 0F6
@@ -170,29 +170,29 @@ marker 3, line 4078, at 416.094 s
       bits: 8.6 0->1 x1 @+6.12s, 8.2 0->1 x1 @+4.07s
 ```
 
-Aquí la lista de bits confunde, pero los **valores del byte** cuentan la historia: `88` antes,
-luego `90 91 89 8A` mientras gira el motor de arranque, y luego `8E` con el motor en marcha. Con
-más grabaciones de encendido quitado, encendido puesto y arranque del motor, el coche de referencia
-da `80` apagado, `88` encendido, `90`/`91`/`89`/`8A` arrancando, `8E` en marcha, `86`/`84`
-apagándose (medido: grabaciones con pasos de encendido y motor, `508.dbc`).
+Aquí la lista de bits despista, pero los **valores del byte** lo dicen todo: `88` antes, luego
+`90 91 89 8A` mientras gira el motor de arranque y después `8E` con el motor en marcha. Con más
+grabaciones de contacto quitado, contacto puesto y arranque, el coche de referencia da `80`
+apagado, `88` contacto, `90`/`91`/`89`/`8A` arrancando, `8E` en marcha y `86`/`84` apagándose
+(medido: grabaciones con pasos de contacto y motor, `508.dbc`).
 
-El byte 8 también cambió (`20 24 64`). No se sabe qué significan esos dos bits. No le des un
+El byte 8 también cambió (`20 24 64`). No se sabe qué significan esos dos bits. No le atribuyas un
 significado a un bit solo porque cambió al mismo tiempo.
 
-Para el primer encendido no hay "antes": el bus estaba dormido, y todos los ID son "nuevos" en el
-marcador (ver [Graba](record.md#how-markers-get-their-time)). En ese caso lee directamente las
-primeras tramas. La primera trama `0F6` de esta grabación es:
+Para el primer encendido no hay «antes»: el bus estaba dormido y todos los ID son «nuevos» en el
+marcador (mira [Graba el bus](record.md#how-markers-get-their-time)). En ese caso, lee
+directamente las primeras tramas. La primera trama `0F6` de esta grabación es:
 
 ```
 (398.212947) can0 0F6#884D1E2182585828
 ```
 
-Byte 1 = `88`: encendido puesto.
+Byte 1 = `88`: contacto puesto.
 
 ## Ejemplo 3: un botón del volante (`21F`) {#example-3-a-steering-wheel-button-21f}
 
-Un caso limpio. El paso 3 de `can_20261111_190817.log` dice "volante: volumen + tres veces, cada
-2 s". Esta vez sin `--id`:
+Un caso limpio. El paso 3 de `can_20261111_190817.log` dice «volante: volumen + tres veces, cada
+2 s». Esta vez, sin `--id`:
 
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261111_190817.log --marker 3 --after 4.5
@@ -211,23 +211,23 @@ marker 3, line 6809, at 223.999 s
   new IDs (absent before, present after): 1A5(4)
 ```
 
-Un bit: `21F` 1.3 (byte 1 = `08` mientras el botón está pulsado). La ventana de 4.5 s contiene dos
-de las tres pulsaciones: 4 cambios. El siguiente marcador llega 4.5 s después, así que una ventana
-más larga mezclaría el paso siguiente.
+Un solo bit: `21F` 1.3 (byte 1 = `08` mientras el botón está pulsado). La ventana de 4.5 s abarca
+dos de las tres pulsaciones: 4 cambios. El marcador siguiente llega 4.5 s después, así que con una
+ventana más larga se mezclaría el paso siguiente.
 
-El ID nuevo `1A5` no viene del botón. En esta grabación estaba conectada la caja CAN de posventa, y
-envía `1A5` (el nivel de volumen) unos milisegundos después de que la radio cambie el volumen
-(medido: [Peugeot 508 SW](../../en/reference/vehicles/peugeot-508.md)). Otros dispositivos
-del bus también reaccionan a tu acción. Graba una vez sin ellos si puedes.
+El ID nuevo `1A5` no viene del botón. En esta grabación estaba conectada la caja CAN de posventa,
+que envía `1A5` (el nivel de volumen) unos milisegundos después de que la radio cambie el volumen
+(medido: [Peugeot 508 SW](../../en/reference/vehicles/peugeot-508.md)). Otros dispositivos del bus
+también reaccionan a lo que haces. Si puedes, haz una grabación sin ellos.
 
-Resultado: volumen + = `21F` 1.3 (medido: `can_20261111_190817.log` y `can_20261111_191045.log`
+Resultado: volumen + = `21F` 1.3 (medido: `can_20261111_190817.log` y `can_20261111_191045.log`,
 con la línea UART hacia la radio).
 
 ## Ejemplo 4: sensores de aparcamiento (`0E1`) {#example-4-parking-sensors-0e1}
 
-Una trama llena de campos. El paso 18 de `can_20261111_191045.log` dice "sensores traseros: marcha
-atrás metida, acerca un objeto al parachoques trasero hasta el tono continuo, retíralo, quita la
-marcha atrás". Este archivo empieza en el paso 13, así que el paso 18 es el marcador 6
+Una trama llena de campos. El paso 18 de `can_20261111_191045.log` dice «sensores traseros: marcha
+atrás metida, acerca un objeto al parachoques trasero hasta que suene el tono continuo, retíralo,
+quita la marcha atrás». Este archivo empieza en el paso 13, así que el paso 18 es el marcador 6
 (compruébalo con `--list`):
 
 ```
@@ -252,30 +252,30 @@ marker 6, line 18775, at 421.532 s
       bits: 5.7 1->0 x2 @+17.56s, 5.6 1->0 x2 @+17.82s, 5.5 1->0 x4 @+17.56s
 ```
 
-Cuando muchos bits vecinos cambian a la vez, forman un solo campo. Divide los bytes en grupos de
+Cuando muchos bits contiguos cambian a la vez, forman un solo campo. Divide los bytes en grupos de
 bits que se mueven juntos:
 
 | Campo | Dónde | Qué hacen aquí los valores | Significado en el coche de referencia |
 |---|---|---|---|
 | estado trasero, estado delantero | byte 1, bits 7-5 y 4-2 | `90` = `100 100 00`: trasero 4, delantero 4 | 4 activo, 5 en espera (medido) |
-| petición de sonido | 2.4 | 1 mientras el coche pita | medido |
+| petición de pitido | 2.4 | 1 mientras el coche pita | medido |
 | lados | 2.7-2.6 | `D0`: los dos lados | medido |
-| intervalo de pitidos | byte 3, bits 5-0 | `3F`, y luego valores que bajan a medida que el objeto se acerca | `3F` sin sonido, `39` ... `0B` pitidos, `00` tono continuo (medido) |
-| zonas de los sensores | bytes 4-6, 3 bits cada una | los valores bajan a medida que el objeto se acerca | 0 lo más cerca ... 7 lejos (medido) |
+| intervalo de los pitidos | byte 3, bits 5-0 | `3F`, y luego valores que bajan a medida que se acerca el objeto | `3F` sin sonido, `39` ... `0B` pitidos, `00` tono continuo (medido) |
+| zonas de los sensores | bytes 4-6, 3 bits cada una | los valores bajan a medida que se acerca el objeto | 0 el más cercano ... 7 lejos (medido) |
 
 Significados: `vehicles/peugeot-508-sw-2015/508.dbc` y
 [Peugeot 508 SW](../../en/reference/vehicles/peugeot-508.md#parking-sensors-0e1).
 
-El bit 1.5 también cambió (`B4` a `90`), pero no está en la lista: ya se movía en la ventana
-"antes", que se solapa con el final del paso de la marcha atrás. El filtro de fondo puede ocultar
-un bit real. Si esperas un bit y no lo ves, mueve la ventana: con `--before 1` esta ejecución
-muestra también `1.5 1->0 x2`. Los valores del byte (`B0 B4 90 B0`) se muestran siempre completos.
+El bit 1.5 también cambió (de `B4` a `90`), pero no sale en la lista: ya se movía en la ventana
+«antes», que se solapa con el final del paso de la marcha atrás. El filtro de fondo puede ocultar
+un bit real. Si esperas un bit y no lo ves, desplaza la ventana: con `--before 1`, esta ejecución
+también muestra `1.5 1->0 x2`. Los valores del byte (`B0 B4 90 B0`) se muestran siempre completos.
 
-## Repite la acción, cuenta los aciertos {#repeat-the-action-count-the-hits}
+## Repite la acción y cuenta los aciertos {#repeat-the-action-count-the-hits}
 
-La mejor prueba es un bit que cambia en **cada** marcador de la misma acción y en ningún otro. Con
-un marcador por repetición, `--match` y `--summary` lo cuentan por ti. En el archivo sintético (un
-coche inventado, tres aperturas de puerta y tres pulsaciones de un botón):
+La mejor prueba es un bit que cambia en **todos** los marcadores de una misma acción y en ningún
+otro. Con un marcador por repetición, `--match` y `--summary` hacen la cuenta por ti. En el archivo
+sintético (un coche inventado, tres aperturas de puerta y tres pulsaciones de un botón):
 
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/synthetic/marker_demo.log --match door --summary
@@ -289,47 +289,47 @@ summary of 3 markers: 1 3 5
   3/3  300 2.5
 ```
 
-`3/3  300 2.5` = en la trama `300`, el bit 2.5 (byte 2, bit 5) cambió en los tres marcadores
-de la puerta. Con `--match volume` la respuesta es
-`3/3  310 1.3`. Las 4 líneas rotas están puestas a propósito: la herramienta se salta las líneas
-que parecen tramas pero están dañadas (número impar de cifras hexadecimales, más de 8 bytes, un ID
-de 4 cifras).
+`3/3  300 2.5` = en la trama `300`, el bit 2.5 (byte 2, bit 5) cambió en los tres marcadores de la
+puerta. Con `--match volume`, la respuesta es `3/3  310 1.3`. Las 4 líneas rotas están puestas a
+propósito: la herramienta se salta las líneas que parecen tramas pero están dañadas (número impar
+de cifras hexadecimales, más de 8 bytes, un ID de 4 cifras).
 
 ## Cada cuánto llega una trama {#how-often-a-frame-comes}
 
-Algunas señales necesitan una trama que se repita con suficiente frecuencia (mira la
-[Lista de adaptación](porting-checklist.md)). La herramienta no muestra el periodo. Léelo en el
-archivo:
+Algunas señales necesitan una trama que se repita con la frecuencia suficiente (mira la
+[Lista de adaptación](porting-checklist.md)). La herramienta no muestra el periodo, así que sácalo
+del archivo:
 
 1. Abre la grabación en un editor de texto.
 2. Busca `can0 0F6#` (pon tu ID en lugar de `0F6`).
-3. Resta los tiempos de dos líneas seguidas. En `can_20261111_191045.log`:
+3. Resta las horas de dos líneas consecutivas. En `can_20261111_191045.log`:
    336.199989 - 335.699989 = 0.5 s.
-4. Comprueba varios pares. Una trama que solo se envía al cambiar tiene huecos largos e
+4. Comprueba varios pares. Una trama que solo se envía cuando cambia algo tiene huecos largos e
    irregulares.
 
-En Git Bash, `grep "can0 0F6#" <archivo> | head -5` imprime las cinco primeras líneas de un ID.
+En Git Bash, `grep "can0 0F6#" <file> | head -5` muestra las cinco primeras líneas de un ID.
 
 ## De los bits a los valores {#from-bits-to-values}
 
-Un campo se convierte en un número con una **escala** y un **desplazamiento** (offset):
+Un campo se convierte en un número con un **factor de escala** y un **desplazamiento** (offset):
 
 ```
 value = raw × scale + offset
 ```
 
 Ejemplo del coche de referencia: temperatura exterior = `0F6` byte 7, escala 0.5, desplazamiento
--40, es decir `value / 2 - 40` °C (medido: coincide con la temperatura que la caja CAN envió a la
-radio en 21 de 21 tramas, `can_20261111_191045.log`). En la trama `0F6#884D1E2182585828` de arriba,
-byte 7 = `58` = 88, y 88 / 2 - 40 = 4 °C.
+-40, es decir, `value / 2 - 40` °C (medido: coincide con la temperatura que la caja CAN envió a la
+radio en 21 de 21 tramas, `can_20261111_191045.log`). En la trama `0F6#884D1E2182585828` de
+arriba, byte 7 = `58` = 88, y 88 / 2 - 40 = 4 °C.
 
-Para encontrar una escala, graba el valor en dos puntos conocidos (por ejemplo la temperatura que
-muestra el cuadro de instrumentos, o el volumen de la radio) y compara.
+Para dar con la escala, graba el valor en dos puntos conocidos (por ejemplo, la temperatura que
+muestra el cuadro de instrumentos o el volumen de la radio) y compara.
 
-### Escríbelo en un archivo DBC {#write-it-into-a-dbc-file}
+### Pásalo a un archivo DBC {#write-it-into-a-dbc-file}
 
-Un archivo DBC es un archivo de texto que lista tramas y señales. Muchas herramientas CAN lo leen.
-El archivo del coche de referencia es `vehicles/peugeot-508-sw-2015/508.dbc`. Una línea por señal:
+Un archivo DBC es un archivo de texto con la lista de tramas y señales. Lo leen muchas
+herramientas CAN. El del coche de referencia es `vehicles/peugeot-508-sw-2015/508.dbc`. Una línea
+por señal:
 
 ```
 BO_ 246 BODY_STATE: 8 CAR
@@ -338,9 +338,9 @@ BO_ 246 BODY_STATE: 8 CAR
 
 - `246` es el ID en decimal (`0F6` hex = 246).
 - `63|1@0+`: bit de inicio 63, longitud 1 bit, `@0` = orden de bytes big-endian (también llamado
-  Motorola; elige este en SavvyCAN o cantools), `+` = sin signo.
-  Con `@0`, bit de inicio = (byte - 1) × 8 + bit del bit más alto del campo: byte 8 bit 7 =
-  7 × 8 + 7 = 63. El intervalo de pitidos, byte 3 bits 5-0, es `21|6@0+`.
+  Motorola; es el que tienes que elegir en SavvyCAN o cantools), `+` = sin signo.
+  Con `@0`, bit de inicio = (byte - 1) × 8 + bit, tomando el bit más alto del campo: byte 8 bit 7 =
+  7 × 8 + 7 = 63. El intervalo de los pitidos, byte 3 bits 5-0, es `21|6@0+`.
 - `(1,0)` = escala y desplazamiento; la temperatura exterior tiene `(0.5,-40)`.
 
 Pon a cada señal un comentario que empiece por su estado (`measured: ...` con la grabación, o
@@ -349,11 +349,11 @@ coche: [Escribe un perfil de coche](write-a-profile.md).
 
 ## SavvyCAN y otras herramientas {#savvycan-and-other-tools}
 
-SavvyCAN es un programa de escritorio gratuito para análisis CAN que lee archivos DBC y archivos de
-registro en varios formatos. Este proyecto **no tiene enlace en vivo** con él: el firmware no tiene
-GVRET ni un protocolo parecido. Trabajas con archivos grabados. No se ha comprobado si tu versión
-de SavvyCAN abre directamente el formato de grabación de este proyecto; si rechaza las líneas de
-comentario o `uartA`, exporta antes las líneas CAN:
+SavvyCAN es un programa de escritorio gratuito para analizar CAN que lee archivos DBC y archivos
+de registro en varios formatos. Este proyecto **no se conecta en directo** con él: el firmware no
+implementa GVRET ni ningún protocolo parecido. Se trabaja con archivos grabados. No se ha
+comprobado si tu versión de SavvyCAN abre directamente el formato de grabación de este proyecto;
+si rechaza las líneas de comentario o las `uartA`, exporta antes las líneas CAN:
 
 ```
 python -I firmware/tools/can_diff.py my_recording.log --export frames_only.log
@@ -361,15 +361,16 @@ python -I firmware/tools/can_diff.py my_recording.log --export frames_only.log
 
 ## Límites de la herramienta {#limits-of-the-tool}
 
-- Un marcador no tiene tiempo propio: recibe el tiempo de la siguiente trama CAN. En un bus dormido
-  ese es el momento en que el bus despierta.
-- Una señal que cambia despacio (temperatura, combustible) puede no cambiar dentro de la ventana.
-- Un bit que ya se movía antes del marcador queda oculto (ver el ejemplo 4).
-- El filtro de contadores busca pasos regulares. Un contador que salta, o una suma de verificación,
-  no se reconoce y aparece como un bit inquieto en todas las ventanas.
+- Un marcador no tiene hora propia: recibe la de la siguiente trama CAN. Con el bus dormido, esa
+  es la hora en que despierta el bus.
+- Una señal que cambia despacio (temperatura, combustible) puede no llegar a cambiar dentro de la
+  ventana.
+- Un bit que ya se movía antes del marcador queda oculto (mira el ejemplo 4).
+- El filtro de contadores busca pasos regulares. Un contador que salta, o una suma de
+  comprobación, no se reconoce y aparece como un bit que cambia sin parar en todas las ventanas.
 - Solo se leen ID de 11 bits (tres cifras hexadecimales).
 
-Lo que no se sabe después de decodificar: qué hace el coche con un valor que no viste cambiar. Una
-señal que encontraste está medida para las acciones que grabaste, nada más.
+Lo que sigue sin saberse después de decodificar: qué hace el coche con un valor que no has visto
+cambiar. Una señal que encontraste está medida para las acciones que grabaste, y nada más.
 
 Siguiente: [Escribe un perfil de coche](write-a-profile.md).

@@ -3,37 +3,37 @@
 > [!NOTE]
 > **Maschinelle Übersetzung, Prüfung ausstehend**
 >
-> Diese Seite wurde automatisch übersetzt. Verbindlich ist die englische Seite. Fehler in der
-> Übersetzung melden: [Übersetzungen](../../en/contributing/translations.md#send-your-work).
+> Diese Seite wurde maschinell übersetzt und noch von niemandem geprüft. Maßgeblich ist die
+> englische Fassung. Übersetzungsfehler melden Sie bitte hier: [Übersetzungen](../../en/contributing/translations.md#send-your-work).
 
-Ein **Fahrzeugprofil** sagt der Firmware, wie sie ein Auto liest: die Busgeschwindigkeit, welche
-Bits die Lenkradtasten sind, wo Zündung, Rückwärtsgang, Licht und Parksensoren stehen. Es ist eine
+Ein **Fahrzeugprofil** sagt der Firmware, wie sie die Daten eines Autos liest: die Busgeschwindigkeit,
+welche Bits zu den Lenkradtasten gehören, wo Zündung, Rückwärtsgang, Licht und Parksensoren stehen. Es ist eine
 konstante Struktur in C++ (`vehicle::CarProfile`, definiert in `firmware/lib/core/car_profile.h`),
-die in das Programm kompiliert wird. Sie wählen das Profil beim Bauen der Firmware; während das
-Gerät läuft, kann es sich nicht ändern.
+die fest ins Programm kompiliert wird. Sie wählen das Profil beim Bauen der Firmware; im laufenden
+Betrieb lässt es sich nicht ändern.
 
 Diese Seite führt Sie von Ihren dekodierten Frames zu einem Profil, das sich bauen lässt. Die
 nächste Seite, [Ihr Profil testen](test-your-profile.md), prüft es an einer Aufzeichnung auf Ihrem
 PC.
 
 Jeder Schritt auf dieser Seite wurde an einer Kopie des Repositorys mit einem erfundenen Auto
-ausprobiert. Wo dabei etwas schiefging, sagt die Seite das und zeigt die Meldung, die Sie sehen
-werden.
+ausprobiert. Wo dabei etwas schiefging, steht das hier, zusammen mit der Meldung, die Sie dann
+sehen.
 
 > [!CAUTION]
 > **Ihr eigenes Profil hört am Fahrzeugbus nur mit**
 >
 > Ein mit `-DCAR_PROFILE=CUSTOM` gebautes Profil kann nie auf den Fahrzeug-CAN-Bus senden. Die
-> sendende Umgebung `decoder_tx_wifi` verweigert damit den Build und bricht ab mit
+> Build-Umgebung mit Sendefunktion, `decoder_tx_wifi`, lässt sich damit nicht bauen und bricht ab mit
 > `CAN transmit is not allowed with CAR_PROFILE=CUSTOM (listen-only; add a named profile in src/config.h)`.
-> Versuchen Sie nicht, das zu umgehen. Senden für ein neues Auto braucht gemessene Frames, im
-> Code geschriebene Inhaltsprüfungen und Tests: siehe
+> Versuchen Sie nicht, das zu umgehen. Senden bei einem neuen Auto erfordert gemessene Frames, im
+> Code festgeschriebene Inhaltsprüfungen und Tests: siehe
 > [Senden auf dem CAN-Bus](../../en/safety/transmit.md).
 
 ## Was ein Profil abdeckt {#what-a-profile-covers}
 
-Seien Sie sich darüber im Klaren, bevor Sie anfangen. Ein Profil trägt nur einen Teil dessen, was
-das Gerät im Referenzauto (Peugeot 508 SW 2015, Profil `psa_aee2010`) tut.
+Machen Sie sich das klar, bevor Sie anfangen: Ein Profil deckt nur einen Teil dessen ab, was das
+Gerät im Referenzauto (Peugeot 508 SW 2015, Profil `psa_aee2010`) leistet.
 
 | Funktion | Über Ihr Profil | Hinweise |
 |---|---|---|
@@ -43,12 +43,12 @@ das Gerät im Referenzauto (Peugeot 508 SW 2015, Profil `psa_aee2010`) tut.
 | Licht an | ja | Funktion `decodeLights`; steuert den Beleuchtungsausgang |
 | Parksensoren und der Piepton aus dem Lautsprecher des Geräts | ja | Funktion `decodeParking` |
 | Sende-Freigabeliste | **nein**: das Feld bleibt leer (`nullptr, 0`) | ein `CUSTOM`-Profil kann nicht senden (siehe oben) |
-| Frames, die die VIN tragen | aufgeführt, nur zur Information | `privacyIds`; die Firmware nutzt es nicht |
+| Frames, die die VIN enthalten | aufgeführt, nur zur Information | `privacyIds`; die Firmware nutzt es nicht |
 | Türen, Kofferraum und Motorhaube | ja | Funktion `decodeDoors` -> `vehicle::DoorState` |
 | Bordcomputer | ja, mit Einschränkung | Funktion `decodeTrip` -> `vehicle::TripData`. Die Werte behalten die Kodierung des Referenzautos (ihre Bedeutung ist nicht geprüft): füllen Sie sie nur, wenn Ihr Auto dieselbe verwendet |
 | Außentemperatur, Energiesparmodus | ja | Funktionen `decodeOutsideTemp`, `decodeEcoMode` |
 | Zustand der Klimaanlage | ja | Funktion `decodeClimate` -> `vehicle::ClimateState` |
-| Lenkwinkel | ja, mit Einschränkung | Funktion `decodeSteering`; Skala am Referenzauto nicht geprüft |
+| Lenkwinkel | ja, mit Einschränkung | Funktion `decodeSteering`; Skalierung am Referenzauto nicht geprüft |
 | Fahrzeugeinstellungen (was das Radio anzeigt) | ja | Funktion `decodeSettings` -> `vehicle::VehicleSettings` (Einträge mit neutralen Kennungen) |
 | Fahrzeugeinstellungen vom Radio aus ändern | **nein** | nur das Referenzprofil `psa_aee2010`, hinter der Sendesperre (Gate) |
 
@@ -58,9 +58,9 @@ einen neutralen Typ aus `firmware/lib/core/vehicle_signals.h`; das Radioprotokol
 seinen eigenen Frame. Der Abschnitt „Fahrzeugdaten für den Radiobildschirm“ in Schritt 3 listet
 sie auf.
 
-Mit dem XP-Radioprotokoll gibt ein Profil eines anderen Autos dem Radio daher: den Stromzustand
+Mit dem XP-Radioprotokoll liefert das Profil eines anderen Autos dem Radio also: den Stromzustand
 (ACC), Tastendrücke, das Parksensorbild, das Hindernis-Flag und jede Fahrzeugdaten-Funktion, die
-das Profil ausfüllt. Das Ändern von Fahrzeugeinstellungen vom Radio aus bleibt beim Referenzauto.
+das Profil ausfüllt. Das Ändern von Fahrzeugeinstellungen vom Radio aus bleibt dem Referenzauto vorbehalten.
 
 ## Bevor Sie anfangen {#before-you-start}
 
@@ -74,8 +74,8 @@ Sie brauchen:
 - die Build-Werkzeuge aus [Die Firmware flashen](../quick-start/flash.md): `uv` und unter Windows
   Git Bash.
 
-Sie brauchen nicht jedes Signal. Ein Profil nur mit der Zündung ist schon nützlich: Es kann ACC des
-Radios schalten. Lassen Sie alles weg, was Sie nicht gemessen haben.
+Sie brauchen nicht jedes Signal. Schon ein Profil, das nur die Zündung kennt, ist nützlich: Es kann
+den ACC-Eingang des Radios schalten. Lassen Sie alles weg, was Sie nicht gemessen haben.
 
 ## Schritt 1: die Vorlage kopieren {#step-1-copy-the-template}
 
@@ -88,8 +88,8 @@ Feld. Sie wird nur für die Host-Tests kompiliert, nie in die Firmware.
 > Die Vorlage nutzt die Frames `100`, `200`, `300` und `400`. Die Beispiele auf dieser Seite und
 > auf [Ihr Profil testen](test-your-profile.md) stammen von einem **zweiten** erfundenen Auto,
 > dem „Tutorial-Auto“ (Frames `2C0`, `1F0`, `350`, `2C8`), das beim Ausprobieren dieser Seiten
-> ausgedacht wurde. Seine Aufzeichnung ist nicht im Repository; die Ausschnitte zeigen nur, wie
-> Ihre eigenen Werte aussehen. In Ihrer Kopie ersetzen Sie die Werte der Vorlage durch die Frames
+> ausgedacht wurde. Seine Aufzeichnung ist nicht im Repository; die Ausschnitte zeigen nur beispielhaft,
+> wie Ihre eigenen Werte aussehen. In Ihrer Kopie ersetzen Sie die Werte der Vorlage durch die Frames
 > Ihres Autos.
 
 Wählen Sie einen kurzen Namen für Ihr Profil, in Kleinbuchstaben, zum Beispiel `mine`. Öffnen
@@ -105,8 +105,8 @@ mv profile_example.cpp profile_mine.cpp
 cd ../..
 ```
 
-Dateinamen müssen in ganz `firmware/lib/` eindeutig sein: Alle Bibliotheken teilen einen
-Include-Pfad, und `tools/check_layering.py` meldet einen Header-Namen, der doppelt vorkommt.
+Dateinamen müssen in ganz `firmware/lib/` eindeutig sein: Alle Bibliotheken teilen sich einen
+gemeinsamen Include-Pfad, und `tools/check_layering.py` meldet einen Header-Namen, der doppelt vorkommt.
 
 ## Schritt 2: in den Dateien umbenennen {#step-2-rename-inside-the-files}
 
@@ -144,8 +144,8 @@ Arbeiten Sie in dieser Reihenfolge:
    keine Namen, nur ihre Reihenfolge zählt. Lassen Sie daher den Kommentar neben jeder Zeile
    stehen.
 
-Wollen Sie die Kopie und die Umbenennungen prüfen, bevor Sie einen Wert ändern? Machen Sie zuerst
-den Probelauf auf [Ihr Profil testen](test-your-profile.md).
+Wollen Sie die Kopie und die Umbenennungen prüfen, bevor Sie einen Wert ändern? Dann machen Sie zuerst
+den Probelauf aus [Ihr Profil testen](test-your-profile.md).
 
 Die Felder der Profil-Konstante, der Reihe nach:
 
@@ -162,7 +162,7 @@ Die Felder der Profil-Konstante, der Reihe nach:
 | `decodeBody` | Ihre Funktion für Zündung und Rückwärtsgang, oder `nullptr` |
 | `decodeLights` | Ihre Licht-Funktion, oder `nullptr` |
 | `powerOutputs` | `true` nur, wenn `decodeBody` die Zündung zuverlässig liest; `false` hält alle 12-V-Ausgänge aus |
-| `keyRemapDefaults`, `keyRemapDefaultCount` | `nullptr, 0`: Jede Taste erreicht das Radio mit ihrem eigenen Code. Zeilen `{from, to}` (XP-Codes) nur für Umbelegungen, die Sie standardmäßig wollen; siehe [Das Radio zuordnen](radio-mapping.md#default-remappings-come-from-the-car-profile) |
+| `keyRemapDefaults`, `keyRemapDefaultCount` | `nullptr, 0`: Jede Taste erreicht das Radio mit ihrem eigenen Code. Zeilen `{from, to}` (Codes des Radioprotokolls, mit dem Sie bauen: XP-Codes beim Standardprotokoll, Ihre eigenen Codes mit `-DRADIO_PROTOCOL=CUSTOM`) nur für Umbelegungen, die Sie standardmäßig wollen; siehe [Das Radio zuordnen](radio-mapping.md#default-remappings-come-from-the-car-profile) |
 
 Ein `nullptr` ist immer erlaubt: Dieses Signal wird dann nie erzeugt.
 
@@ -171,12 +171,12 @@ Ein `nullptr` ist immer erlaubt: Dieses Signal wird dann nie erzeugt.
 Die Dokumentation und die Fahrzeugseiten zählen CAN-Bytes ab **1** (Byte 1 = das erste Datenbyte).
 In C++ ist das erste Byte `f.data[0]`, und das Feld `byteIndex` der Tabellen ist derselbe Index.
 Eine Taste, die Sie als „Byte 1, Bit 2“ notiert haben, ist also `byteIndex 0, mask 0x04`. Prüfen
-Sie das zweimal: Das ist der Fehler, der am leichtesten passiert.
+Sie das zweimal: Dieser Fehler passiert am leichtesten.
 
 ### Bitrate {#bit-rate}
 
 `src/can_bus.cpp` kennt diese Geschwindigkeiten: 50000, 100000, 125000, 250000, 500000 und
-1000000 bit/s. Jeder andere Wert kompiliert, aber der CAN-Controller startet nicht: Die Konsole
+1000000 bit/s. Jeder andere Wert lässt sich kompilieren, aber der CAN-Controller startet nicht: Die Konsole
 zeigt `# can=FAIL`, die Status-LED wird rot, und die 12-V-Ausgänge bleiben aus. Das ist der sichere
 Zustand, kein Absturz.
 
@@ -196,7 +196,7 @@ fahrzeugneutrale `vehicle::Ignition` um (`firmware/lib/core/vehicle_signals.h`):
 | `ENGINE` | Motor läuft |
 | `TRANSITION` | alles andere, was nicht aus ist: Anlassen, Ausschalten, ein Wert, den Sie nicht kennen |
 
-Behalten Sie den Rohwert Ihres Autos in `ignitionRaw`. Er wird nur in der Konsole und im Panel
+Legen Sie den Rohwert Ihres Autos in `ignitionRaw` ab. Er wird nur in der Konsole und im Panel
 angezeigt.
 
 Beispiel aus dem erfundenen Auto dieses Tutorials (Frame `2C0`: Byte 2 = Zündung, Byte 4 Bit 6 =
@@ -217,11 +217,11 @@ bool decodeBody(const CanFrame& f, vehicle::BodyState& out) {
 }
 ```
 
-Wie die allgemeine Logik das nutzt (`firmware/lib/core/power_policy.h`):
+So verwendet die fahrzeugunabhängige Logik diese Werte (`firmware/lib/core/power_policy.h`):
 
 - ACC ist in jedem Zustand außer `OFF` an, das Anlassen schaltet das Radio also nicht aus.
-- ACC geht 2.5 s, nachdem die Zündung auf `OFF` geht, aus.
-- Der Frame muss laufend weiter eintreffen. Fehlt er länger als 1 s, gilt die Zündung als aus
+- ACC schaltet 2,5 s nach dem Wechsel der Zündung auf `OFF` ab.
+- Der Frame muss regelmäßig weiter eintreffen. Fehlt er länger als 1 s, gilt die Zündung als aus
   ([wie Sie die Periode messen](decode.md#how-often-a-frame-comes)). Im Referenzauto
   kommt der Zündungs-Frame `0F6` alle 500 ms (gemessen: Aufzeichnung
   `can_20261111_191045.log`). Kommt Ihr Zündungs-Frame seltener als einmal pro Sekunde, fallen die
@@ -252,9 +252,9 @@ Beginnen Sie mit `out = vehicle::ParkingState();`, damit jedes Feld, das Sie nic
 Was das Gerät damit macht (`firmware/lib/core/parking_beeper.h`):
 
 - Es piept ab der ersten Zone unter 7 auf einer aktiven Seite, auch wenn das Auto keinen Ton
-  anfordert; das Tempo kommt von der nächstgelegenen Zone;
+  anfordert; das Tempo richtet sich nach der nächstgelegenen Zone;
 - es spielt den Dauerton **nur**, wenn `soundRequest` gesetzt ist und `intervalRaw` `0x00` ist.
-  Meldet Ihr Auto keinen Abstand, berechnen Sie einen aus der Zone, wie es die Vorlage tut;
+  Meldet Ihr Auto kein Intervall, berechnen Sie eines aus der Zone, wie es die Vorlage tut;
 - es verstummt, wenn 400 ms lang kein Parksensor-Frame kam. Im Referenzauto kommt der Frame alle
   100 ms.
 
@@ -300,10 +300,10 @@ Regeln aus dem Code (`firmware/lib/core/car_profile.h`, `firmware/lib/app/xp_key
 - eine Zeile, deren Muster vorliegt, wenn nichts gedrückt ist, meldet eine dauernd gehaltene Taste.
   Mit `value` = `0x00` passiert das leicht; geben Sie jeder Zeile ein Muster, das nur ein Druck
   erzeugt;
-- Druck = sofort ein Ereignis, dann alle 200 ms „gehalten“, solange das Muster bleibt, dann
+- Tastendruck = sofort ein Ereignis, dann alle 200 ms „gehalten“, solange das Muster bleibt, dann
   „losgelassen“.
 
-Zwei Arten, wie ein Auto Tasten kodieren kann, beide in der Praxis gesehen:
+Zwei Arten, wie ein Auto Tasten kodieren kann; beide kommen in der Praxis vor:
 
 ```cpp
 // one bit per button (template car: byte 1 bit 0 = volume +, bit 1 = volume -)
@@ -338,8 +338,8 @@ Sie die beiden Namen, wie es das Referenzprofil für Frame `21F` tut.
 
 ## Schritt 4: bauen {#step-4-build-it}
 
-Ihr Profil wird mit drei Build-Flags gewählt, ohne etwas in `src/` zu ändern. Die Datei
-`firmware/platformio_override.sample.ini` hat schon eine Umgebung für ein Profil namens `mine`:
+Ihr Profil wird mit drei Build-Flags ausgewählt, ohne etwas in `src/` zu ändern. Die Datei
+`firmware/platformio_override.sample.ini` enthält bereits eine Umgebung für ein Profil namens `mine`:
 
 1. Kopieren Sie `firmware/platformio_override.sample.ini` nach `firmware/platformio_override.ini`.
    Die neue Datei wird von Git nicht versioniert; `platformio.ini` lädt sie automatisch.
@@ -360,7 +360,7 @@ Ihr Profil wird mit drei Build-Flags gewählt, ohne etwas in `src/` zu ändern. 
     `lib_deps` ist nötig: PlatformIO folgt keinem `#include`, das über ein Makro kommt. Der
     Abschnitt `listen_mine` in derselben Datei ist für Ihre eigene Platine, nicht für Ihr Auto;
     lassen Sie ihn stehen.
-3. Bauen Sie, aus dem Ordner `firmware`:
+3. Bauen Sie im Ordner `firmware`:
 
     ```bash
     uvx platformio run -e listen_mycar
@@ -380,8 +380,8 @@ Ihr Profil wird mit drei Build-Flags gewählt, ohne etwas in `src/` zu ändern. 
 
 `listen_mycar` ist ein reiner Mithör-Build im Parallelmodus (neben der Box): Er dekodiert Ihr Auto,
 gibt die Pieptöne der Parksensoren über den Lautsprecher des Geräts aus und schreibt
-Konsolenzeilen, sendet aber nichts an das Radio und hält die 12-V-Ausgänge aus. Tippen Sie in der
-Konsole `keys`, um jedes Tastenereignis auszugeben, und `dump`, um jeden CAN-Frame auszugeben.
+Konsolenzeilen, sendet aber nichts an das Radio und hält die 12-V-Ausgänge aus. Geben Sie in der
+Konsole `keys` ein, um jedes Tastenereignis anzuzeigen, oder `dump`, um jeden CAN-Frame anzuzeigen.
 
 ### Decoder-Modus mit Ihrem Profil {#decoder-mode-with-your-profile}
 
@@ -404,7 +404,7 @@ build_flags =
 > **Der Decoder-Modus steuert das Radio und die 12-V-Ausgänge**
 >
 > Flashen Sie einen Decoder-Build erst, wenn das Profil seinen Test auf dem PC und auf dem
-> Prüftisch bestanden hat, und nur, wenn die mitgelieferte CAN-Box abgezogen ist: Zwei Sender auf
+> Prüftisch bestanden hat, und nur, wenn die nachgerüstete CAN-Box abgezogen ist: Zwei Sender auf
 > einer UART-Leitung und zwei ACC-Quellen bedeuten Ausgänge, die gegeneinander arbeiten. Lesen
 > Sie zuerst [Radioanschluss](../../en/install-in-car/radio-connection.md) und
 > [Erste Fahrt](../../en/install-in-car/first-drive.md). Am Fahrzeug-CAN-Bus hört auch dieser Build nur
@@ -421,13 +421,13 @@ build_flags =
 
 ## Nicht mit dem Referenzprofil anfangen {#do-not-start-from-the-reference-profile}
 
-Sie könnten statt der Vorlage `firmware/lib/car_psa_aee2010/` kopieren. Bedenken Sie, was dann
+Sie könnten statt der Vorlage `firmware/lib/car_psa_aee2010/` kopieren. Dann sollten Sie wissen, was
 passiert: Behält Ihr Profil die Referenzfunktionen, dekodiert es die Frame-IDs des Referenzautos (Türen,
 Einstellungen, Bordcomputer, Klima). Behält es auch `psa::decodeBodyState` für die Zündung, behandelt
 die Firmware Ihr Auto auch beim Ändern von Einstellungen und bei den Sendebedingungen als
 PSA-AEE2010-Auto (`firmware/lib/app/decoder.cpp`, `Decoder::begin`). Das ist nur für ein Auto richtig, bei dem gemessen wurde, dass es dieselben
 Frames nutzt. Behandeln Sie jeden Frame eines anderen Autos als **unbestätigt** (unverified), bis
-Sie ihn aufgezeichnet haben, selbst bei einem nahen Verwandten des Referenzautos.
+Sie ihn aufgezeichnet haben, selbst bei einem eng verwandten Modell des Referenzautos.
 
 ## Häufige Fehler {#common-mistakes}
 

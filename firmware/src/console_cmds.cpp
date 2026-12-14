@@ -29,6 +29,7 @@
 #include "parking_beeper.h"
 #include "net/api_usb.h"
 #include "net/ota_usb.h"
+#include "net/http_watch.h"   // GET /api/watch: the same lines over Wi-Fi (stubs without network)
 #include "usb_ota.h"
 #if CAN_TX_MODE == CAN_TX_SETTINGS
 #include "can_tx/can_tx_port.h"
@@ -174,40 +175,73 @@ static void printCarLine(uint32_t now) {
     if (formatCarLine(line, sizeof(line), now) > 0) conUsbPrintf("%s", line);
 }
 
-// "car watch": the device itself sends a "#car" line after every change (checked every 50 ms) and every 2 s
-// as a sign of life, "#car2" every 1 s and "#key" for every key event. Turned on by the tablet app after
-// connecting; turned off by a restart. USB only, not in the panel log.
+// "car watch": the device itself sends a "#car" line after every change (checked every 50 ms; a reverse
+// change at once, for the rear camera app) and every 2 s as a sign of life, "#car2" every 1 s and "#key" for
+// every key event. Turned on by the tablet app after connecting; turned off by a restart. USB only, not in
+// the panel log.
+// One producer, two consumers: the same lines, byte for byte, go to USB (after "car watch") and to the
+// Wi-Fi stream GET /api/watch (net/http_watch.h, while a client is connected). The producer runs when either
+// consumer is active; each line goes only to the active consumers. Neither waits: USB has a 0 ms timeout,
+// the Wi-Fi ring drops a line when full.
 static bool s_carWatch = false;
 static char s_carLast[200];
-static uint32_t s_carCheckMs = 0, s_carSentMs = 0;
+static uint32_t s_carSentMs = 0;
+static tablet::CarWatchState s_carWatchState;   // last check / "#car2" times, reverse at the last check
+static uint32_t s_watchGenSeen = 0;             // last Wi-Fi watch client served with its first lines
+
+static void watchEmit(const char* line, int len, bool usb, bool wifi) {
+    if (len <= 0) return;
+    if (usb) conUsbPrintf("%s", line);
+    if (wifi) watchPushLine(line, strlen(line));   // strlen: a truncated snprintf result is not the length
+}
 
 void cmdPollCarWatch(uint32_t now) {
-    if (!s_carWatch) return;
+    // Where the lines of this pass go (decision: tablet::watchRoute, host test test_host/tablet_lines.cpp).
+    const tablet::WatchRoute route = tablet::watchRoute(s_carWatch, watchActive(), watchGen(), s_watchGenSeen);
     // Car keys: every event as its own line "#key code state" (XP key code before the swap for the radio,
-    // state 1 pressed, 2 held, 0 released). Events lost when the history overflows are skipped.
+    // state 1 pressed, 2 held, 0 released). Events lost when the history overflows are skipped. While no
+    // consumer is active the cursor follows the history, so old events are not replayed later.
     static uint32_t keyNext = decoder.keySeq();
+    if (!route.run) {
+        keyNext = decoder.keySeq();
+        return;
+    }
     while (keyNext < decoder.keySeq()) {
         xp::KeyEvent e;
         char k[16];
-        if (decoder.keyAt(keyNext, e) && tablet::formatKeyLine(e.code, e.state, k, sizeof(k)) > 0)
-            conUsbPrintf("%s", k);
+        if (decoder.keyAt(keyNext, e)) {
+            watchEmit(k, tablet::formatKeyLine(e.code, e.state, k, sizeof(k)), route.usb, route.wifiKeys);
+        }
         keyNext++;
     }
-    if (now - s_carCheckMs < 50) return;
-    s_carCheckMs = now;
-    // "#car2" every 1 s (slowly changing data: trip computer, climate control).
-    static uint32_t car2Ms = 0;
-    if (now - car2Ms >= 1000) {
-        car2Ms = now;
+    // New Wi-Fi watch client: the current "#car" and "#car2" lines to it at once (not repeated on USB).
+    if (route.firstLines) {
+        char c[200];   // the size of s_carLast
+        const int cn = formatCarLine(c, sizeof(c), now);
+        watchEmit(c, cn, false, true);
+        if (route.seedCarLast && cn > 0) {   // USB off: the next "#car" check does not repeat this line
+            strcpy(s_carLast, c);
+            s_carSentMs = now;
+        }
+        char l[256];
+        watchEmit(l, formatCar2Line(l, sizeof(l), now), false, true);
+    }
+    // The same reverse value that formatCarLine prints (no extra filtering): a change is checked at once.
+    // "#car2" every 1 s (trip computer, climate control), never in the pass of a reverse change, so the
+    // "#car" line goes first (decision: tablet::carWatchStep, host test test_host/tablet_lines.cpp).
+    const tablet::CarWatchStep step = tablet::carWatchStep(now, decoder.power().reverse, s_carWatchState);
+    if (!step.checkCar) return;
+    if (step.sendCar2) {
         char l2[256];   // "#car2" line up to 241 characters
-        if (formatCar2Line(l2, sizeof(l2), now) > 0) conUsbPrintf("%s", l2);
+        watchEmit(l2, formatCar2Line(l2, sizeof(l2), now), route.usb, route.wifiPeriodic);
     }
     char line[200];
-    if (formatCarLine(line, sizeof(line), now) <= 0) return;
+    const int n = formatCarLine(line, sizeof(line), now);
+    if (n <= 0) return;
     if (strcmp(line, s_carLast) == 0 && now - s_carSentMs < 2000) return;
     strcpy(s_carLast, line);
     s_carSentMs = now;
-    conUsbPrintf("%s", line);
+    watchEmit(line, n, route.usb, route.wifiPeriodic);
 }
 
 static void printRadio() {

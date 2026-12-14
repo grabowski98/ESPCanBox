@@ -41,6 +41,14 @@ void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus) {
                 s_.reverseOffSeen = true;
                 s_.msReverseOff = nowMs;
             }
+            if (s_.f0F6.seen && !s_.body.reverseGear && b.reverseGear) {
+                s_.reverseOnSeen = true;
+                s_.msReverseOn = nowMs;
+            }
+            if (s_.f0F6.seen && s_.body.ignitionRaw != b.ignitionRaw) {
+                s_.ignitionChangeSeen = true;
+                s_.msIgnitionChange = nowMs;
+            }
             s_.body = b;
             store(s_.f0F6, f, nowMs, fromBus);
             break;

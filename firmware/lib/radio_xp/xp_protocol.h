@@ -49,7 +49,7 @@ enum RadioCmd : uint8_t {
     RADIO_SOURCE = 0xC0,
     RADIO_TUNER = 0xC2,
     RADIO_VOLUME = 0xC4,       // 0..36, 0x80 = mute
-    RADIO_C5 = 0xC5,           // meaning not measured; seen only malformed: LEN = 2 with 5 data bytes (see Parser)
+    RADIO_C5 = 0xC5,           // meaning unverified; always malformed: LEN = 2, 5 data bytes (see Parser)
     RADIO_VARIANT = 0xCA,
     RADIO_TEXT = 0xCB,
 };
@@ -68,19 +68,26 @@ size_t encode(const Frame& f, uint8_t* out, size_t capacity);
 Frame makeFrame(uint8_t cmd, const uint8_t* data, uint8_t len);
 
 // Parser counters: the neutral RadioRxStats of lib/core/radio_protocol.h (badLength = LEN greater than MAX_DATA).
-// lengthMismatch = malformed C5 frames of the radio, see Parser.
+// lengthMismatch = malformed C5 frames of the radio, handed over as FRAME_NO_ACK, see Parser.
 typedef RadioRxStats ParserStats;
 
 // Byte-stream parser: state machine with checksum and frame timeout.
 // Robust to garbage on the line (e.g. the box start-up text, noise with the car switched off).
-// It is the RadioRxParser of the XP protocol (RadioProtocol::rxParser); Result (NONE, FRAME, ACK) comes from there.
+// It is the RadioRxParser of the XP protocol (RadioProtocol::rxParser); Result (NONE, FRAME, ACK, FRAME_NO_ACK) comes from there.
 //
 // Malformed C5 (measured): the radio sends "2E C5 02 d0 d1 d2 d3 d4 CHK" with CHK = ~(C5 + 02 + d0..d4), i.e.
-// LEN = 2 but 5 data bytes. The state machine reads d2 as a bad checksum and the last three bytes as bytes
-// outside a frame. That handling is unchanged (nothing is handed over, nothing is acknowledged); the parser only
-// watches the three bytes after such a C5 and, when the checksum over all five data bytes matches, moves the
-// event from badChecksum / strayBytes to lengthMismatch. So those two counters show real line problems again.
-// Known limit, unchanged: a 2E among the three tail bytes still starts a frame in the state machine.
+// LEN = 2 but 5 data bytes (all 13 recorded frames had this shape). When a C5 with LEN = 2 fails its checksum, the parser reads three more bytes (d3, d4, CHK)
+// as part of the frame and checks the sum over all five data bytes:
+//   - sum valid: the frame is handed over with len = 5 and the five real data bytes (Result FRAME_NO_ACK, no
+//     acknowledgement) and counted in lengthMismatch only. Bytes 2E, FF or F3 among d3, d4, CHK are data,
+//     so they neither start a frame nor count as acknowledgements;
+//   - sum wrong, or a pause longer than the frame timeout before the three bytes are complete: one bad checksum,
+//     and the bytes read after the bad checksum go through the state machine as if never held back (same
+//     counters and same following frames as a parser without this rule; only an ACK result may come later, or be
+//     lost when the tail is cut off by a pause - the acks counter still counts it; no caller uses the ACK result).
+// Known limit: if d2 happens to equal the checksum over C5, 02, d0, d1, the state machine takes a well-formed
+// 2-byte C5 (acknowledged) and d3, d4, CHK become bytes outside frames. None of the 13 recorded frames hit it;
+// the meaning of the bytes is unverified.
 class Parser : public RadioRxParser {
 public:
     // frameTimeoutMs: the longest gap between bytes of one frame.
@@ -90,21 +97,24 @@ public:
     Result feed(uint8_t byte, uint32_t nowMs, Frame& out) override;
     void reset() override;
     const ParserStats& stats() const override { return stats_; }
+    // True while a frame is being read (also the C5 tail). For tests.
+    bool inFrame() const { return state_ != WAIT_HEADER; }
 
 private:
-    enum State : uint8_t { WAIT_HEADER, WAIT_CMD, WAIT_LEN, WAIT_DATA, WAIT_CHECKSUM };
+    enum State : uint8_t { WAIT_HEADER, WAIT_CMD, WAIT_LEN, WAIT_DATA, WAIT_CHECKSUM, C5_TAIL };
     static const uint8_t C5_SENT_LEN = 2;     // the length byte of the malformed C5
-    static const uint8_t C5_TAIL = 3;         // bytes after the "checksum" position: d3, d4, CHK
+    static const uint8_t C5_REAL_LEN = 5;     // its real number of data bytes
+    static const uint8_t C5_TAIL_LEN = 3;     // bytes after the "checksum" position: d3, d4, CHK
     Result step(uint8_t byte, Frame& out);    // the state machine, one byte
+    Result dropTail(Frame& out);              // C5 tail not valid: bad checksum, replay the held bytes
     State state_ = WAIT_HEADER;
     Frame cur_;
     uint8_t got_ = 0;
     uint32_t lastByteMs_ = 0;
     uint16_t timeoutMs_;
     ParserStats stats_;
-    uint8_t tailLeft_ = 0;      // malformed C5 watch: tail bytes still expected (0 = not watching)
-    uint8_t tailSum_ = 0;       // sum of CMD, LEN and the data bytes so far
-    uint8_t tailStray_ = 0;     // tail bytes the state machine counted as strayBytes
+    uint8_t tail_[C5_TAIL_LEN] = {0};   // C5 tail bytes held back
+    uint8_t tailN_ = 0;
 };
 
 }  // namespace xp

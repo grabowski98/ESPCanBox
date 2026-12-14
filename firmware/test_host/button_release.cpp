@@ -251,34 +251,53 @@ static void testCommandWaitsForRelease() {
 #endif
 }
 
-static void testRateRoom() {
-    std::printf("--- per-minute limit ---\n");
-    Sim s;
-    s.can(frame(0x126, {0x00, 0xB0, 0x00}));
-    // 9 frames 15B straight through the gate (not through the changer), 600 ms apart.
-    for (int i = 0; i < 9; i++) {
+// n frames 15B straight through the gate (not through the changer), 600 ms apart.
+static void fill15B(Sim& s, int n) {
+    for (int i = 0; i < n; i++) {
         TxRefuse r = s.gate.request(frame(0x15B, {0x00, 0x34, 0x97, 0xBA, 0xD5, 0x40, 0x00, 0x00}), s.c, s.now);
         if (r != TxRefuse::OK) std::printf("      unexpected refusal %s\n", txRefuseName(r));
         TxOutcome o;
         s.step(600);
         s.gate.takeOutcome(o);
     }
-    s.cmd(0x05, 1);
-    s.step(1500);
+}
+
+static void testRateRoom() {
+    std::printf("--- per-minute limit (%u counted frames; the release is not counted) ---\n",
+                (unsigned)CanTxGate::RATE_MAX);
+    const int n = CanTxGate::RATE_MAX;
+    {
+        Sim s;
+        s.can(frame(0x126, {0x00, 0xB0, 0x00}));
+        fill15B(s, n - 1);
+        s.cmd(0x05, 1);
+        s.step(1500);
+        const bool pressOk = s.reps.size() == 1 && s.reps[0].result == vset::ChangeResult::ACCEPTED &&
+                             s.port.sent.size() >= (size_t)n && is1A9(s.port.sent[n - 1].f, 0x04);
 #if CAN_TX_1A9_RELEASE
-    check(s.port.sent.size() == 9 && s.reps.size() == 1 && s.reps[0].result == vset::ChangeResult::REFUSED &&
-              s.reps[0].txRefuse == TxRefuse::RATE && s.rels.empty(),
-          "9 frames in the last minute: the press is refused (no room for press + release), nothing sent");
-    // A real refusal is counted once, also when the changer refuses before asking the gate.
-    char line[120];
-    std::snprintf(line, sizeof(line), "refused press: gate refusals counted = %lu (expected 1)",
-                  (unsigned long)s.gate.stats().refused);
-    check(s.gate.stats().refused == 1, line);
+        check(pressOk && s.port.sent.size() == (size_t)n + 1 && is1A9(s.port.sent[n].f, 0x00) &&
+                  s.rels.size() == 1 && s.rels[0].acked && s.gate.rateFree(s.now) == 0,
+              "29 frames in the last minute: the press is the 30th, its release still goes out (not counted)");
 #else
-    check(s.port.sent.size() == 10 && is1A9(s.port.sent[9].f, 0x04) && s.reps.size() == 1 &&
-              s.reps[0].result == vset::ChangeResult::ACCEPTED,
-          "9 frames in the last minute: the press is the 10th frame (no release needed)");
+        check(pressOk && s.port.sent.size() == (size_t)n && s.rels.empty(),
+              "29 frames in the last minute: the press is the 30th frame (no release)");
 #endif
+    }
+    {
+        Sim s;
+        s.can(frame(0x126, {0x00, 0xB0, 0x00}));
+        fill15B(s, n);
+        s.cmd(0x05, 1);
+        s.step(1500);
+        check(s.port.sent.size() == (size_t)n && s.reps.size() == 1 &&
+                  s.reps[0].result == vset::ChangeResult::REFUSED && s.reps[0].txRefuse == TxRefuse::RATE &&
+                  s.rels.empty(),
+              "30 frames in the last minute: the press is refused (RATE), nothing sent, no release");
+        char line[120];
+        std::snprintf(line, sizeof(line), "refused press: gate refusals counted = %lu (expected 1)",
+                      (unsigned long)s.gate.stats().refused);
+        check(s.gate.stats().refused == 1, line);
+    }
 }
 
 static void testGateContent() {

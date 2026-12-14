@@ -96,6 +96,67 @@ int main() {
     tablet::formatKeyLine(0x05, 2, line, sizeof(line));
     checkLine(line, "#key 05 2\n", "held");
 
+    std::printf("== car watch check ==\n");
+    check(!tablet::carCheckDue(1010, 1000, 0, 0), "10 ms after the check, reverse unchanged: wait");
+    check(tablet::carCheckDue(1050, 1000, 0, 0), "50 ms after the check: check");
+    check(tablet::carCheckDue(1001, 1000, 1, 0), "reverse engaged 1 ms after the check: at once");
+    check(tablet::carCheckDue(1001, 1000, 0, 1), "reverse released 1 ms after the check: at once");
+    check(!tablet::carCheckDue(1002, 1001, 1, 1), "right after the immediate check: wait again");
+    check(!tablet::carCheckDue(20, 0xFFFFFFF0u, 0, 0), "millis() wrap: 36 ms counted, wait");
+    check(tablet::carCheckDue(40, 0xFFFFFFF0u, 0, 0), "millis() wrap: 56 ms counted, check");
+
+    std::printf("== car watch step ==\n");
+    {
+        tablet::CarWatchState st;
+        st.checkMs = 1000; st.car2Ms = 1000; st.rev = 0;
+        tablet::CarWatchStep r = tablet::carWatchStep(1010, 0, st);
+        check(!r.checkCar && !r.sendCar2 && st.checkMs == 1000, "10 ms, no change: nothing, state kept");
+        r = tablet::carWatchStep(1050, 0, st);
+        check(r.checkCar && !r.sendCar2 && st.checkMs == 1050, "50 ms: #car check, #car2 not yet due");
+        r = tablet::carWatchStep(2000, 1, st);
+        check(r.checkCar && !r.sendCar2 && st.rev == 1 && st.car2Ms == 1000,
+              "reverse change with #car2 due: #car only, #car2 time kept");
+        r = tablet::carWatchStep(2001, 1, st);
+        check(!r.checkCar && !r.sendCar2, "1 ms after the reverse check: wait");
+        r = tablet::carWatchStep(2050, 1, st);
+        check(r.checkCar && r.sendCar2 && st.car2Ms == 2050, "next check: the skipped #car2 goes out");
+        r = tablet::carWatchStep(2051, 0, st);
+        check(r.checkCar && !r.sendCar2 && st.rev == 0, "reverse released: #car at once");
+        tablet::CarWatchState w;
+        w.checkMs = 0xFFFFFFF0u; w.car2Ms = 0xFFFFFC00u; w.rev = 0;
+        r = tablet::carWatchStep(40, 0, w);
+        check(r.checkCar && r.sendCar2, "millis() wrap: 56 ms check, 1040 ms #car2");
+    }
+
+    std::printf("== watch route (USB and Wi-Fi consumers) ==\n");
+    {
+        uint32_t seen = 0;
+        tablet::WatchRoute r = tablet::watchRoute(false, false, 5, seen);
+        check(!r.run && !r.usb && !r.wifiKeys && !r.firstLines && seen == 0,
+              "no consumer: nothing runs, the new client is not marked served");
+        r = tablet::watchRoute(true, false, 5, seen);
+        check(r.run && r.usb && !r.wifiKeys && !r.firstLines && !r.wifiPeriodic && seen == 0,
+              "USB only: USB lines, nothing to Wi-Fi");
+        r = tablet::watchRoute(false, true, 5, seen);
+        check(r.run && !r.usb && r.wifiKeys && r.firstLines && r.seedCarLast && !r.wifiPeriodic && seen == 5,
+              "new Wi-Fi client, USB off: first lines, no periodic lines in this pass, #car seeded");
+        r = tablet::watchRoute(false, true, 5, seen);
+        check(r.run && !r.usb && r.wifiKeys && !r.firstLines && r.wifiPeriodic, "next pass: periodic lines to Wi-Fi");
+        r = tablet::watchRoute(true, true, 6, seen);
+        check(r.run && r.usb && r.wifiKeys && r.firstLines && !r.seedCarLast && !r.wifiPeriodic && seen == 6,
+              "new Wi-Fi client, USB on: first lines, #car not seeded (USB never loses a changed line)");
+        r = tablet::watchRoute(true, true, 6, seen);
+        check(r.usb && r.wifiKeys && !r.firstLines && r.wifiPeriodic, "both consumers: every line to both");
+        for (int w = 0; w < 2; w++) {
+            uint32_t s2 = 0;
+            const tablet::WatchRoute u = tablet::watchRoute(true, w == 1, 1, s2);
+            check(u.run && u.usb, "USB output does not depend on Wi-Fi");
+        }
+        uint32_t wrap = 0xFFFFFFFFu;
+        r = tablet::watchRoute(false, true, 0, wrap);
+        check(r.firstLines && wrap == 0, "client counter wrap: still a new client");
+    }
+
     std::printf("failures: %d\n", failures);
     return failures == 0 ? 0 : 1;
 }

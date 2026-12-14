@@ -198,7 +198,9 @@ Bit `227` 3.0 przełącza się przyciskiem martwego pola, a zeruje się też na 
 wyłączeniu silnika; jego dokładnego znaczenia w tym aucie nie ustalono. Na wstecznym zeruje się
 ok. 40 ms po wrzuceniu biegu i wraca ok. 40 ms po jego wyrzuceniu (`can_20261111_151209.log`,
 wszystkie 20 cykli wstecznego), dlatego program traktuje stan martwego pola jako nieznany (`80 0C`
-odrzucone, nic nie wysłane) przy włączonym wstecznym i przez 500 ms po jego wyłączeniu.
+odrzucone, nic nie wysłane) przy włączonym wstecznym i przez 500 ms po jego wyłączeniu. Dane dla radia
+(ramka XP `38`) trzymają ostatnią wartość `227` 3.0 i 1.6 odczytaną w ważnych warunkach (zobacz
+[Ramka XP 38](#xp-frame-38)).
 
 > [!CAUTION]
 > **Nie ma tego w domyślnej kompilacji z nadawaniem**
@@ -258,13 +260,14 @@ ukrywa wiersze według ramki XP `3C`. Zobacz też [Protokół radia XP](../xp-pr
 | `DATA[0]` bity 7, 6, 5, 4, 3 | drzwi: przednie (dwoje), tylne (dwoje), bagażnik | komunikat drzwi `1A1` | strona CAN zmierzona; położenia bitów w `38` niezweryfikowane (w `38` nie nagrano zmiany drzwi) |
 | `DATA[0]` bit 2 | ustawiony przy włączonym zapłonie | | zmierzone |
 | `DATA[2]` bit 4 | asystent parkowania | `260` 5.7 | zmierzone (zmieniły się razem, 2 razy) |
-| `DATA[4]` bit 7 | martwe pole | `227` 3.0 | zmierzone (3 zmiany) |
+| `DATA[4]` bit 7 | martwe pole | `227` 3.0; radio dostaje ostatnią wartość odczytaną przy zapłonie (`0F6` bajt 1 `88`/`8E`), bez wstecznego, co najmniej 500 ms po zmianie wstecznego lub bajtu zapłonu i 3,5 s po włączeniu zapłonu; poza tym wartość trzymaną (`vset::holdButtonLeds`) | zmierzone (3 zmiany) |
 | `DATA[4]` bit 6 | Stop and Start | `3E1` bajt 4 bity 7-6 | zmierzone (1 zmiana) |
 | `DATA[4]` bity 3-0 | język | `260` 1.6-1.2 przez tabelę | zmierzony tylko polski (kod `260` 9 -> radio 8); innych kodów program nie przekłada (pole zachowuje swoją wartość) |
 | pozostałe bity | tylna wycieraczka, wykrywanie zmęczenia, kolor zestawu wskaźników, oświetlenie nastrojowe, czasy oświetlenia, światła dzienne, zestaw dźwięków, funkcja powitalna, odblokowanie drzwi, jednostki paliwa | `260`, `217`, `227` | niezweryfikowane |
 
-Pełna reguła w programie odtwarza wszystkie 38 ramek `38` nagranych ze skrzynki; liczba różnic: 0
-(test na komputerze `settings_38`). Dla bitów niezweryfikowanych pokazuje to tylko zgodność z wartością,
+Z 38 ramek `38` nagranych ze skrzynki program odtwarza dokładnie 25; pozostałe 13 różnią się tylko
+`DATA[4]` bitem 7: skrzynka przepuszcza przygaszenie LED `227` 3.0 na wstecznym i po wyłączeniu silnika,
+a program trzyma ostatnią ważną wartość (`vset::holdButtonLeds`, test na komputerze `settings_38`). Dla bitów niezweryfikowanych pokazuje to tylko zgodność z wartością,
 która w nagraniach się nie zmieniała.
 
 `3C` jest budowana z `361`. Nagrano jedną wartość: `361` = `A0 66 C8 0A 00 00` daje `3C` = `9E 80`

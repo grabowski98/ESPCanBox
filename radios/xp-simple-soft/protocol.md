@@ -17,7 +17,7 @@ Byte notation: DATA[0] = first data byte. CAN bytes start at 1.
   Example: `2E 29 02 1C FF B9`: 0x29 + 0x02 + 0x1C + 0xFF = 0x146 -> 0x46 -> NOT = 0xB9.
 - After every frame the other side sends one acknowledge byte: the radio `FF`, the box `F3`;
   the box answered each malformed `C5` frame of the radio with `F0` instead (13 of 13 in `can_20261111_190551.log` and `can_20261111_190817.log`, e.g. 79.394 -> 79.396 s; no other `F0` acknowledge in the recordings). No other bad frame was recorded, so `F0` as the answer to any bad frame is an inference. The firmware sends no acknowledge for such a frame.
-  The malformed frame is `2E C5 02 d0 d1 d2 d3 d4 CHK`: length byte 2, five data bytes, checksum over all five.
+  The malformed frame is `2E C5 02 d0 d1 d2 d3 d4 CHK`: length byte 2, five data bytes, checksum over all five (`~(C5 + 02 + d0..d4)`). The firmware parser takes all nine bytes as one frame and hands over the five data bytes.
 - Commands `01`-`7F` go from the box to the radio; `80`-`FF` from the radio to the box
   (exception: `EA` from the box).
 - Box delay: 5-25 ms from the CAN change to the frame for the radio; 4-10 ms from a radio command

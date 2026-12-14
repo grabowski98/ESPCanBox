@@ -44,6 +44,13 @@ struct CarState {
     // Used by vset::buttonState (item 0C): 227 byte 3 bit 0 is cleared while reversing.
     bool reverseOffSeen = false;
     uint32_t msReverseOff = 0;
+    // Reverse engaged: the last moment a 0F6 with reverse followed a 0F6 without it (not the first 0F6).
+    // Ignition byte changed: the last moment byte 1 of 0F6 differed from the previous 0F6 (not the first 0F6).
+    // Both used by vset::buttonLedCondition (227 LED bits for the radio, psa::decodeSettings).
+    bool reverseOnSeen = false;
+    uint32_t msReverseOn = 0;
+    bool ignitionChangeSeen = false;
+    uint32_t msIgnitionChange = 0;
     // There was a door frame from which psa::decodeDoors built the door state (128 with the lamp off
     // or 1A1 with a door message while the lamp is lit).
     bool haveDoors = false;

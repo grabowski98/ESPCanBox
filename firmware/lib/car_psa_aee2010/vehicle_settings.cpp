@@ -268,4 +268,37 @@ void releaseFrame(uint8_t out[8]) {
     for (int i = 0; i < 8; i++) out[i] = R[i];
 }
 
+LedCondition buttonLedCondition(const CarState& car, uint32_t nowMs) {
+    if (!fresh(car.f0F6, nowMs, FRESH_0F6_LED_MS)) return LedCondition::INVALID;
+    const uint8_t ign = car.body.ignitionRaw;
+    if (ign != 0x88 && ign != 0x8E) return LedCondition::INVALID;   // ignition on / engine running only
+    if (car.body.reverseGear) return LedCondition::INVALID;
+    if (car.reverseOnSeen && (uint32_t)(nowMs - car.msReverseOn) < BUTTON_LED_SETTLE_MS) return LedCondition::INVALID;
+    if (car.reverseOffSeen && (uint32_t)(nowMs - car.msReverseOff) < BUTTON_LED_SETTLE_MS)
+        return LedCondition::INVALID;
+    if (ignitionJustOn(car, nowMs)) return LedCondition::PROVISIONAL;   // 227 lamp test
+    if (car.ignitionChangeSeen && (uint32_t)(nowMs - car.msIgnitionChange) < BUTTON_LED_SETTLE_MS)
+        return LedCondition::PROVISIONAL;
+    return LedCondition::SETTLED;
+}
+
+static void holdOne(vehicle::SettingItem& it, LedCondition c, uint8_t& level, uint8_t& value) {
+    if (it.known) {
+        if (c == LedCondition::SETTLED || (c == LedCondition::PROVISIONAL && level < 2)) {
+            level = c == LedCondition::SETTLED ? 2 : 1;
+            value = it.value;
+            return;                                   // the decoded value is shown
+        }
+    }
+    if (level == 0) return;                           // nothing remembered yet: as up to 2.2.0 (see the header)
+    it.known = true;
+    it.value = value;
+}
+
+void holdButtonLeds(const CarState& car, uint32_t nowMs, vehicle::VehicleSettings& s, ButtonLedHold& h) {
+    const LedCondition c = buttonLedCondition(car, nowMs);
+    holdOne(s.at(vehicle::SettingId::PARKING_SENSORS), c, h.parkingLevel, h.parking);
+    holdOne(s.at(vehicle::SettingId::BLIND_SPOT), c, h.blindSpotLevel, h.blindSpot);
+}
+
 }  // namespace vset

@@ -22,7 +22,9 @@ const size_t USB_RX_BUFFER = 4096;
 void cmdPollUsb(uint32_t now);
 
 // Lines for the tablet app sent by themselves after the command "car watch" (lib/core/tablet_lines.h):
-// "#car" after a change and every 2 s, "#car2" every 1 s, "#key" per key event. USB only. Does not wait.
+// "#car" after a change and every 2 s, "#car2" every 1 s, "#key" per key event. The same lines go to the Wi-Fi
+// stream GET /api/watch while a client is connected (net/http_watch.h); each consumer works without the other.
+// Does not wait.
 void cmdPollCarWatch(uint32_t now);
 
 // Settings saves (volume, button table) deferred because the car needed the device (reverse,

@@ -84,6 +84,11 @@ VOLUME_DEFAULT = 40                           # src/config.h AUDIO_VOLUME_DEFAUL
 UI_LANGS = embed_web.lang_codes(os.path.join(PROJECT_DIR, "web"))
 # Addresses of the separate dictionaries (GET only), as WEB_I18N of the firmware.
 I18N_URIS = set(embed_web.I18N_URI % c for c in UI_LANGS if c != embed_web.PAGE_LANG)
+# GET /api/watch: "#car2" fields in order (name, frame ID) and their freshness limit (src/console_cmds.cpp)
+CAR2_FIELDS = (("t0", "221"), ("t1", "2A1"), ("t2", "261"), ("air", "350"), ("p126", "126"), ("l227", "227"),
+               ("e3E1", "3E1"), ("h2AD", "2AD"), ("v1E8", "1E8"), ("v2A7", "2A7"), ("v267", "267"))
+CAR2_FRESH_MS = 3000
+WATCH_CHECK_S = 0.05          # "#car" checked every 50 ms (tablet::CAR_CHECK_MS)
 
 
 def u32():
@@ -504,7 +509,10 @@ class Device:
     # --- console commands (executed from the queue) ---
     # CAN transmit commands from the panel (firmware: handleTxCommand in console_cmds.cpp). The mock
     # transmits nothing; only the state shown in /api/status changes.
-    SENDABLE = (0x01, 0x02, 0x06, 0x07, 0x08, 0x09, 0x0F)
+    # Mask bits the firmware accepts (vehicle_settings.cpp maskChange: SENDABLE and KNOWN_BLOCKED items).
+    SENDABLE = (0x01, 0x02, 0x05, 0x06, 0x07, 0x09, 0x0C, 0x0F)
+    # Item ids of the table in vehicle_settings.cpp; other ids give "is not in the table".
+    TABLE_IDS = (0x01, 0x02, 0x03, 0x05, 0x06, 0x07) + tuple(range(0x09, 0x0E)) + (0x0F, 0x10) + (0x12, 0x14, 0x15, 0x16, 0x18, 0x19) + tuple(range(0x1A, 0x20))
 
     def run_tx_cmd(self, line, now):
         built = self.running.get("canTx", 0) != 0
@@ -538,7 +546,9 @@ class Device:
         else:
             on = m.group(3) == "on"
             nn = int(m.group(4), 16)
-            if nn not in self.SENDABLE:
+            if nn not in self.TABLE_IDS:
+                self.log("[vset] item %02X is not in the table" % nn)
+            elif nn not in self.SENDABLE:
                 self.log("[vset] item %02X cannot be enabled: fixed refusal in the program (no measurement or no frame)" % nn)
             else:
                 self.vset_mask = (self.vset_mask | (1 << nn)) if on else (self.vset_mask & ~(1 << nn))
@@ -835,6 +845,32 @@ class Device:
             self.last_bad_t = t
         return 401, {"error": "auth"}
 
+    # --- GET /api/watch: the tablet lines "#car" / "#car2" (lib/core/tablet_lines.h), as the firmware ---
+    def car_line(self, now):
+        po = self.power.out
+        vbat = "-"
+        if self.args.supply_v >= 6.0:     # NET_VBAT_VALID_MIN_V: below it the firmware assumes no 12 V
+            vbat = "%.2f" % (self.args.supply_v + getattr(self, "vcal_mv", 0) / 1000.0)
+        temp = "-"
+        if self.temp is not None and self.temp_ms is not None and now - self.temp_ms <= 1000:
+            temp = "%.1f" % self.temp
+        park = "-"
+        if self.park_fresh(now):
+            park = ",".join(str(z) for z in list(self.park["rear"]) + list(self.park["front"]))
+        f260 = self.set_frames.get(0x260)
+        s260 = f260[:8].hex().upper() if f260 else "-"
+        return "#car ign=%d acc=%d rev=%d ill=%d doors=%d vbat=%s temp=%s park=%s s260=%s\n" % (
+            int(po["ignition"]), int(po["acc"]), int(po["reverse"]), int(po["lights"]),
+            self.doors if self.doors_known else -1, vbat, temp, park, s260)
+
+    def car2_line(self, now):
+        vals = []
+        for name, ids in CAR2_FIELDS:
+            t = self.table.get(ids)
+            fresh = t is not None and now - t[2] <= CAR2_FRESH_MS and t[3]
+            vals.append("%s=%s" % (name, t[3][:16] if fresh else "-"))
+        return "#car2 " + " ".join(vals) + "\n"
+
     # --- /api/status ---
     def status(self):
         now = self.now()
@@ -863,7 +899,7 @@ class Device:
                     "boot": self.boot, "uptimeMs": now, "resetReason": "poweron",
                     "heapFree": 182344, "heapMin": 151208, "heapLargest": 110580,
                     "loopBusyPct": 7, "cpu0Pct": 12, "loopMaxUs": 1840, "loopsPerSec": 992,
-                    "stackLoopFree": 5120, "stackHttpFree": 4368, "stackWifiFree": 2210, "tempC": 41.5,
+                    "stackLoopFree": 5120, "stackHttpFree": 4368, "stackWifiFree": 2210, "stackWatchFree": 2600, "tempC": 41.5,
                     "otaState": self.ota_state, "otaBusy": False, "restartPending": self.restart_at is not None,
                     "hubDrops": 0,
                     # client in the device's own network (since 1.0.0): only such a client arms transmission from the panel
@@ -1207,6 +1243,11 @@ class Handler(BaseHTTPRequestHandler):
                 locked = int(math.ceil(dev.lock_left())) if dev.args.lan else 0
                 return self.send_json(200, {"product": PRODUCT, "api": API_VERSION, "boot": dev.boot, "locked": locked,
                                             "lang": dev.ui_lang})
+        if path == "/api/watch":
+            with dev.lock:
+                if not self.auth():
+                    return
+            return self.g_watch()
         routes = {"/api/status": self.g_status, "/api/log": self.g_log, "/api/frames": self.g_frames,
                   "/api/table": self.g_table, "/api/keymap": self.g_keymap, "/api/trace.log": self.g_trace,
                   "/api/ota/status": self.g_ota, "/api/settings": self.g_settings}
@@ -1361,6 +1402,47 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"%X\r\n" % len(part) + part + b"\r\n")
         self.wfile.write(b"0\r\n\r\n")
 
+    def g_watch(self):
+        """GET /api/watch: endless chunked text, one "#car" / "#car2" line per chunk. One client at a time:
+        a newer request ends this one. The mock has no radio keys, so it never sends "#key" lines, and its
+        socket writes block, so it never drops lines ("# watch: dropped N lines" only on the device)."""
+        dev = self.dev
+        with dev.lock:
+            dev.watch_token = getattr(dev, "watch_token", 0) + 1
+            token = dev.watch_token
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.close_connection = True
+        last_car, car_ms, car2_ms, first = None, 0, 0, True
+        try:
+            while True:
+                out = []
+                with dev.lock:
+                    if dev.watch_token != token:
+                        break                      # a newer /api/watch took over
+                    now = dev.now()
+                    if first or now - car2_ms >= 1000:
+                        car2_ms = now
+                        out.append(dev.car2_line(now))
+                    line = dev.car_line(now)
+                    if first or line != last_car or now - car_ms >= 2000:
+                        last_car, car_ms = line, now
+                        out.append(line)
+                    if first:
+                        out.reverse()              # a new client gets "#car" first, then "#car2"
+                    first = False
+                for ln in out:
+                    b = ln.encode("utf-8")
+                    self.wfile.write(b"%X\r\n" % len(b) + b + b"\r\n")
+                self.wfile.flush()
+                time.sleep(WATCH_CHECK_S)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass                                   # client gone: the thread ends
+
     # --- POST ---
     def do_POST(self):
         p = self.pre()
@@ -1372,7 +1454,7 @@ class Handler(BaseHTTPRequestHandler):
             n = self.content_length()
             self.discard_body(n)
             if path in ("/", "/favicon.ico", "/api/hello", "/api/status", "/api/log", "/api/frames",
-                        "/api/table", "/api/trace.log", "/api/ota/status") or path in I18N_URIS:
+                        "/api/table", "/api/trace.log", "/api/watch", "/api/ota/status") or path in I18N_URIS:
                 return self.send_text(405, "Method Not Allowed")
             return self.send_text(404, "Not Found")
         with self.dev.lock:

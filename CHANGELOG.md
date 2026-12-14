@@ -8,6 +8,51 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-14
+
+A minor release: a Wi-Fi line stream for tablets (`GET /api/watch`), a faster reverse-gear line, a steadier
+blind spot / parking sensors state in the radio, recognition of the radio's `C5` frame, a higher transmit
+rate limit (transmit builds only; the release images never transmit) and reworked German, Spanish, Russian
+and Ukrainian docs. The console line formats and the panel API stay backward compatible (`FW_API_VERSION` 1);
+the new endpoint and field are additive.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass. On the bench (board v2,
+USB power, no CAN bus) a local build of this tree in `decoder_wifi_v2` sent `#car` 3 ms after a pasted `0F6`
+frame changed the reverse gear, and `decoder_tx_wifi_v2` started disarmed and refused `set 01 01`. **Not checked
+yet:** anything in a car, the `/api/watch` stream over Wi-Fi on real hardware, the `C5` frame from a real radio,
+the images built by the release workflow on real hardware.
+
+### Added
+- `GET /api/watch`: a long-lived stream (chunked `text/plain`) of exactly the lines of the USB `car watch` (`#car` on a
+  change and every 2 s, `#car2` every 1 s, `#key`), so a tablet over Wi-Fi gets every change at once instead of polling
+  `/api/status`. Same login as the other `/api/*`; one client at a time (a new stream closes the older one); lines go
+  through a 2 KB ring buffer to a separate sender task with non-blocking sends, so the CAN and radio loop never waits;
+  a slow client loses lines and then gets `# watch: dropped N lines`; a client that accepts nothing for 10 s after
+  the socket buffer filled is closed. The HTTP server takes 8 connections (was 7; one for the stream).
+  `/api/status` `sys.stackWatchFree` (additive). Older firmware answers 404. Logic
+  in `lib/core/watch_stream.h` (host test `watch_stream`), the mock device serves it too.
+
+### Changed
+- CAN transmission (transmit builds only): the per-minute limit is 30 frames (was 10); fast clicking in the radio's
+  vehicle settings was refused in the car. The `1A9` release frame after a confirmed press (build with
+  `CAN_TX_1A9_RELEASE=1`) no longer counts against the limit and no longer needs two free slots: it passes every other
+  gate check and needs a credit that only an accepted counted frame gives (one, valid 3 s). Allowed frames unchanged.
+- Frame `38` to the radio: the blind spot (`227` 3.0) and parking sensors (`227` 1.6) button-LED bits are taken only
+  with the ignition on (`0F6` byte 1 `88`/`8E`), not in reverse, at least 500 ms after a reverse or ignition change
+  and 3.5 s after ignition on (LED test); otherwise the radio gets the last valid value (right after the device
+  starts, before any value was taken, the decoded value passes as before). Before, these LED dips in
+  reverse and with the ignition off reached the radio as "blind spot off" (the Simple Soft box did the same). Logic
+  `vset::holdButtonLeds` (host test `settings_38`).
+- `car watch`: a change of the reverse gear sends `#car` at once instead of at the next 50 ms check; `#car2` moves to
+  the following check. Line formats unchanged (`tablet::carWatchStep`, host test `tablet_lines`).
+
+- Docs: the German, Spanish, Russian and Ukrainian pages and READMEs were rewritten to read naturally.
+
+### Fixed
+- Radio link: the radio's `C5` frame (length byte 2 but five data bytes, checksum over all five) is recognised as one
+  frame and handed to the logic without an acknowledgement; it is no longer counted as a bad checksum plus garbage
+  (`length mismatch` keeps counting it). A `C5` whose last bytes held `2E`, `FF` or `F3` no longer loses the next frame.
+
 ## [2.2.0] - 2026-12-14
 
 A minor release: the fix of CAN transmission in the car (transmit builds only; the release images never

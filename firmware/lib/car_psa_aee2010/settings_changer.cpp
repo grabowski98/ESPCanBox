@@ -150,15 +150,8 @@ void SettingsChanger::attemptButton(const CarState& car, const TxConditions& c, 
         finish(ChangeResult::ALREADY, Refuse::OK, TxRefuse::OK, false, nowMs);
         return;
     }
-#if CAN_TX_1A9_RELEASE
-    // The press needs a release after it: refuse now if the per-minute limit has no room for both frames,
-    // rather than leave the button "pressed" on the bus.
-    if (gate_->rateFree(nowMs) < 2) {
-        gate_->noteRefused();                    // a real refusal: visible in TxStats::refused
-        finish(ChangeResult::REFUSED, Refuse::OK, TxRefuse::RATE, false, nowMs);
-        return;
-    }
-#endif
+    // With CAN_TX_1A9_RELEASE the release after this press is the gate's follow-up frame (requestFollowUp):
+    // it needs no room in the per-minute limit, so the press only needs one free slot (checked by the gate).
     CanFrame f;
     f.id = ID_BUTTONS;
     f.len = 8;
@@ -203,7 +196,9 @@ void SettingsChanger::tickRelease(const TxConditions& c, uint32_t nowMs) {
         f.id = ID_BUTTONS;
         f.len = 8;
         releaseFrame(f.data);
-        TxRefuse t = requestGate(f, c, nowMs);
+        // Second half of the same press: not counted in the per-minute limit (credit of the press request),
+        // every other gate check applies. Asked only when the gate is idle, like requestGate().
+        TxRefuse t = gateBusy() ? TxRefuse::BUSY : gate_->requestFollowUp(f, c, nowMs);
         if (t == TxRefuse::OK) {
             tRelReq_ = nowMs;
             rel_ = Rel::WAIT_TX;

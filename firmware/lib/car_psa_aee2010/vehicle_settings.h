@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #include "car_state.h"
+#include "vehicle_signals.h"
 
 namespace vset {
 
@@ -141,6 +142,7 @@ bool parkingInhibited(uint8_t byte1, uint8_t& value);
 // one does not count), a value of 126 other than 00 / 18, or the first IGNITION_SETTLE_MS after ignition on;
 // for 0C also reverse engaged or released less than REVERSE_SETTLE_MS ago (reverseMasksBlindSpot).
 bool buttonState(const CarState& car, uint32_t nowMs, uint8_t id, uint8_t& value);
+
 // Release frame after a press (CAN_TX_1A9_RELEASE=1): 20 7F FF 00 FF 00 50 00, no button bit. Measured: the
 // box's periodic 1A9 with ignition on (every ~204 ms, can_20261110_190421.log); a press replaced one periodic
 // frame and the next periodic frame followed it. The box sent no separate release. Whether a press without a
@@ -150,5 +152,42 @@ void releaseFrame(uint8_t out[8]);
 // a button), DISABLED_BY_MASK, BAD_VALUE, NO_STATE. On refusal 'out' is zeroed.
 Refuse buildButton(const CarState& car, uint32_t nowMs, uint8_t id, uint8_t value, uint32_t enabledMask,
                    uint8_t out[8]);
+
+// ====================== Button LEDs of 227 shown on the radio screen ======================
+// psa::decodeSettings copies two LED bits of frame 227 into the radio data: byte 1 bit 6 (parking sensors,
+// "radar") and byte 3 bit 0 (blind spot). The LEDs do not always show the setting:
+//   - reverse: byte 3 bit 0 is 0 from ~40 ms after reverse is engaged until ~40 ms after it is released
+//     (can_20261111_191045.log 412.881 -> 412.921 s and 420.234 -> 420.271 s; can_20261110_190421.log 605.763 ->
+//     605.803 s and 607.963 -> 608.003 s);
+//   - ignition off: 0F6 byte 1 = 86 at 746.383 s, 227 byte 3 bit 0 = 0 at 746.427 s (can_20261111_191045.log)
+//     and 0 for the whole time the ignition is off (can_20261111_190817.log 187.599 s);
+//   - ignition on: lamp test of byte 1 bit 6 for ~3 s (centralka_can_20261119_150048.log 487.778 s, see
+//     IGNITION_SETTLE_MS).
+// Conditions of a 227 frame (buttonLedCondition):
+//   SETTLED      fresh 0F6 with ignition byte 88 or 8E, reverse not engaged, at least BUTTON_LED_SETTLE_MS after
+//                reverse was engaged or released and after any change of the ignition byte, at least
+//                IGNITION_SETTLE_MS after ignition on;
+//   PROVISIONAL  the same without the two ignition settle times (ignition on, no reverse edge nearby);
+//   INVALID      anything else (ignition off or cranking, reversing, reverse edge, no fresh 0F6).
+// holdButtonLeds: a SETTLED value is remembered and shown. Until the first SETTLED value of an item a
+// PROVISIONAL one is remembered and shown too. Otherwise the remembered value stays. Before anything was
+// remembered (device start-up) the decoded value passes unchanged, as up to 2.2.0: the frame 38 sent at the
+// first 260 then carries the same bits as the box (settings_38 replay, golden_stream); marking the items
+// unknown instead would put 0 ("off") into that frame. Only the radio data: buttonState (commands 80 05 /
+// 80 0C) has its own rules above.
+const uint32_t BUTTON_LED_SETTLE_MS = 500;   // the LED dips last 38-110 ms after a 0F6 edge, plus a margin
+const uint32_t FRESH_0F6_LED_MS = 1500;      // 0F6 every 500 ms
+enum class LedCondition : uint8_t { INVALID, PROVISIONAL, SETTLED };
+LedCondition buttonLedCondition(const CarState& car, uint32_t nowMs);
+struct ButtonLedHold {
+    // Per item: 0 = nothing remembered, 1 = PROVISIONAL value, 2 = SETTLED value.
+    uint8_t parkingLevel = 0;
+    uint8_t parking = 0;
+    uint8_t blindSpotLevel = 0;
+    uint8_t blindSpot = 0;
+};
+// Call after psa::decodeSettings decoded a frame 227 into 's' (CarModel already holds the 0F6 state).
+// Puts the value to show into 's' (see above) and updates 'h'.
+void holdButtonLeds(const CarState& car, uint32_t nowMs, vehicle::VehicleSettings& s, ButtonLedHold& h);
 
 }  // namespace vset

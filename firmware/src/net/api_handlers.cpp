@@ -20,6 +20,7 @@
 #include "decoder.h"          // SettingCmdResult, settingCmdResultName (lib/core, no hardware)
 #include "diag_hub.h"
 #include "http_server.h"
+#include "http_watch.h"        // GET /api/watch (live car lines)
 #include "net.h"              // NET_APPLY_DELAY_MS
 #include "ota.h"
 #include "settings.h"
@@ -233,6 +234,7 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("stackLoopFree"); j.unum(loopTaskHandle != nullptr ? (uint32_t)uxTaskGetStackHighWaterMark(loopTaskHandle) : 0u);
     j.key("stackHttpFree"); j.unum((uint32_t)uxTaskGetStackHighWaterMark(nullptr));
     j.key("stackWifiFree"); j.unum(s.wifi.stackFree);
+    j.key("stackWatchFree"); j.unum(watchStackFree());   // sender task of GET /api/watch
     j.key("tempC"); j.fixed(temperatureRead(), 1);   // NAN (sensor error) -> null
     j.key("otaState"); j.str(otaStateName(otaRunningState()));
     j.key("otaBusy"); j.boolean(otaBusy());
@@ -1100,6 +1102,7 @@ bool apiRegisterRoutes(httpd_handle_t server) {
            httpRegister(server, "/api/keymap", HTTP_GET, handleKeymapGet) &&
            httpRegister(server, "/api/settings", HTTP_GET, handleSettingsGet) &&
            httpRegister(server, "/api/trace.log", HTTP_GET, handleTraceLog) &&
+           httpRegister(server, "/api/watch", HTTP_GET, watchHandle) &&
            httpRegister(server, "/api/cmd", HTTP_POST, handleCmd) &&
            httpRegister(server, "/api/keymap", HTTP_POST, handleKeymapPost) &&
            httpRegister(server, "/api/lang", HTTP_POST, handleLang) &&

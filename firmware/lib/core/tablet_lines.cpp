@@ -44,4 +44,36 @@ int formatKeyLine(uint8_t code, uint8_t state, char* out, size_t cap) {
     return snprintf(out, cap, "#key %02X %u\n", code, state);
 }
 
+bool carCheckDue(uint32_t nowMs, uint32_t lastCheckMs, uint8_t rev, uint8_t lastRev) {
+    return rev != lastRev || (uint32_t)(nowMs - lastCheckMs) >= CAR_CHECK_MS;
+}
+
+CarWatchStep carWatchStep(uint32_t nowMs, uint8_t rev, CarWatchState& st) {
+    CarWatchStep r;
+    if (!carCheckDue(nowMs, st.checkMs, rev, st.rev)) return r;
+    const bool revChanged = rev != st.rev;
+    st.checkMs = nowMs;
+    st.rev = rev;
+    r.checkCar = true;
+    if (!revChanged && (uint32_t)(nowMs - st.car2Ms) >= CAR2_MS) {
+        st.car2Ms = nowMs;
+        r.sendCar2 = true;
+    }
+    return r;
+}
+
+WatchRoute watchRoute(bool usbOn, bool wifiOn, uint32_t gen, uint32_t& genSeen) {
+    WatchRoute r;
+    r.run = usbOn || wifiOn;
+    r.usb = usbOn;
+    r.wifiKeys = wifiOn;
+    if (wifiOn && gen != genSeen) {
+        genSeen = gen;
+        r.firstLines = true;
+        r.seedCarLast = !usbOn;
+    }
+    r.wifiPeriodic = wifiOn && !r.firstLines;
+    return r;
+}
+
 }  // namespace tablet

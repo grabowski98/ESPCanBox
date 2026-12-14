@@ -205,7 +205,8 @@ int main(int argc, char** argv) {
             pump(t);
             for (uint8_t b : bytes) {
                 xp::Frame f;
-                if (radioParser.feed(b, (uint32_t)nowMs, f) == xp::Parser::FRAME) {
+                const xp::Parser::Result r = radioParser.feed(b, (uint32_t)nowMs, f);
+                if (r == xp::Parser::FRAME || r == xp::Parser::FRAME_NO_ACK) {
                     link.onRadioFrame(f, (uint32_t)nowMs);
                 }
             }

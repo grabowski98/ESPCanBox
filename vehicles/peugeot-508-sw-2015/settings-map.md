@@ -196,13 +196,13 @@ rows according to XP frame `3C`.
 | DATA[0] bits 7, 6, 5, 4, 3 | doors: front (two), rear (two), boot | `1A1` door message (byte 2 = `DE`) | CAN side measured; bit positions in `38`: unverified (box firmware analysis) (no recording of a door change in `38`) |
 | DATA[0] bit 2 | set with ignition on | | measured |
 | DATA[2] bit 4 | parking assist | `260` 5.7 | measured (changed together, 2 times) |
-| DATA[4] bit 7 | "blind spot" | `227` 3.0 | measured (3 changes) |
+| DATA[4] bit 7 | "blind spot" | `227` 3.0; the radio gets the last value read with ignition on (`0F6` byte 1 `88`/`8E`), not in reverse, at least 500 ms after a reverse or ignition byte change and 3.5 s after ignition on; otherwise the held value (`vset::holdButtonLeds`) | measured (3 changes) |
 | DATA[4] bit 6 | Stop and Start | `3E1` byte 4 bits 7-6: `10` -> 1, `01` -> 0 | measured (1 change) |
 | DATA[1] bit 7 | rear wiper in reverse | `260` 5.5 | unverified (box firmware analysis) |
 | DATA[1] bit 2 | fatigue detection | `260` 7.4 | unverified (box firmware analysis) |
 | DATA[1] bit 1 | instrument colour | `217` 8.1 | unverified (box firmware analysis) |
 | DATA[2] bits 7-5 | ambient level | `260` 3.0, 2.5-2.3 | unverified (box firmware analysis) |
-| DATA[2] bit 3 | "radar" | `227` 1.6 | unverified (box firmware analysis) |
+| DATA[2] bit 3 | "radar" | `227` 1.6; the radio gets the last value read with ignition on (`0F6` byte 1 `88`/`8E`), not in reverse, at least 500 ms after a reverse or ignition byte change and 3.5 s after ignition on; otherwise the held value (`vset::holdButtonLeds`) | unverified (box firmware analysis) |
 | DATA[3] bits 7-6, 5-4 | follow-me-home, welcome lighting | `260` byte 4 | unverified (box firmware analysis) |
 | DATA[3] bit 3 | daytime lights | `260` 3.1 | unverified (box firmware analysis) |
 | DATA[3] bits 2-1 | sound set | `260` 2.1-2.0 | unverified (box firmware analysis) |
@@ -210,8 +210,9 @@ rows according to XP frame `3C`.
 | DATA[4] bits 3-0 | language | `260` 1.6-1.2 through a table | Polish (`260` code 9 -> radio 8) measured; other codes are not translated (the field keeps its previous value) |
 | DATA[5] bits 7-6 | fuel units | `260` 1.1, 1.0, 2.7 | unverified (box firmware analysis) |
 
-The complete rule reproduces all 38 frames `38` recorded from the aftermarket box with 0
-differences (test `settings_38` on the published captures). For the rows marked "unverified"
+Of the 38 frames `38` recorded from the aftermarket box, the rule reproduces 25 exactly; the other 13
+differ only in DATA[4] bit 7: the box passes the `227` 3.0 LED dip in reverse and after engine off, the
+firmware holds the last valid value (`vset::holdButtonLeds`; test `settings_38` on the published captures). For the rows marked "unverified"
 this only shows agreement with a value that did not change during the recordings.
 
 XP frame `3C` (rows to show) is built from `361`; one value was recorded (`361` = `A0 66 C8 0A 00 00`

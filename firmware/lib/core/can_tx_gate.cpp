@@ -24,6 +24,7 @@ void CanTxGate::begin(CanTxPort* port, const vehicle::CarProfile* car) {
     failedInRow_ = 0;
     stats_ = TxStats();
     for (uint8_t i = 0; i < RATE_MAX; i++) rateUsed_[i] = false;
+    followCredit_ = false;
     if (!port_) {
         state_ = TxState::NOT_BUILT;
         return;
@@ -40,6 +41,7 @@ void CanTxGate::setArmed(bool on) {
         return;
     }
     // Disarming: transmitter disabled, the current send abandoned.
+    followCredit_ = false;
     if (open_) {
         port_->transmitter(false);
         open_ = false;
@@ -60,7 +62,7 @@ void CanTxGate::readHealth(CanHealth& h) {
     stats_.rec = h.rec;
 }
 
-TxRefuse CanTxGate::request(const CanFrame& f, const TxConditions& c, uint32_t nowMs) {
+TxRefuse CanTxGate::requestImpl(const CanFrame& f, const TxConditions& c, uint32_t nowMs, bool followUp) {
     TxRefuse r = TxRefuse::OK;
     if (state_ == TxState::NOT_BUILT || !port_) r = TxRefuse::NOT_BUILT;
     else if (state_ == TxState::DISARMED) r = TxRefuse::DISARMED;
@@ -86,7 +88,11 @@ TxRefuse CanTxGate::request(const CanFrame& f, const TxConditions& c, uint32_t n
             r = TxRefuse::CONTROLLER;       // temporary refusal, no latch
         }
     }
-    if (r == TxRefuse::OK) {
+    if (r == TxRefuse::OK && followUp) {
+        // Not counted in the per-minute limit: needs the unused, fresh credit of the last counted request.
+        if (!followCredit_ || (uint32_t)(nowMs - tFollowCredit_) >= FOLLOW_UP_MS) r = TxRefuse::RATE;
+        else followCredit_ = false;
+    } else if (r == TxRefuse::OK) {
         pruneRate(nowMs);
         uint8_t freeSlot = RATE_MAX;
         for (uint8_t i = 0; i < RATE_MAX; i++)
@@ -96,6 +102,8 @@ TxRefuse CanTxGate::request(const CanFrame& f, const TxConditions& c, uint32_t n
         } else {
             rateUsed_[freeSlot] = true;
             rateMs_[freeSlot] = nowMs;
+            followCredit_ = true;           // at most one follow-up frame for this counted frame
+            tFollowCredit_ = nowMs;
         }
     }
     if (r != TxRefuse::OK) {
@@ -237,6 +245,7 @@ void CanTxGate::forceClose() {
 void CanTxGate::latchFault(TxFault reason) {
     if (state_ == TxState::NOT_BUILT || !port_) return;
     if (stats_.fault == TxFault::NONE) stats_.fault = reason == TxFault::NONE ? TxFault::OUTSIDE : reason;
+    followCredit_ = false;                                      // no follow-up after a latch
     if (open_) {
         port_->transmitter(false);
         open_ = false;

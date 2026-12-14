@@ -212,6 +212,8 @@ test_one settings_backup "ui_lang.cpp settings_backup.cpp json_writer.cpp"
 # Tablet app over USB: the "api" command line and "#api" responses, the "#car" / "#car2" / "#key" lines.
 test_one api_line "api_line.cpp"
 test_one tablet_lines "tablet_lines.cpp"
+# GET /api/watch: line ring, drop notice, chunk framing and the stalled-client check.
+test_one watch_stream "watch_stream.cpp"
 # "stat" lowest supply voltage and the USB host return (repeat of the start banner): header-only classes.
 test_one supply_usb ""
 # Supply voltage calibration "vcal": offset, shown voltage, console argument (header only).
@@ -237,7 +239,7 @@ finish car_state
 test_one xp_codec "xp_protocol.cpp"
 
 # Frame 38 DATA[1..5] and frame 3C from CAN: vectors and the Decoder class (without
-# arguments), then three CAN + UART captures from 11.11.2026 in ONE run (total: 38 of 38 and 9 of 9).
+# arguments), then three CAN + UART captures from 11.11.2026 in ONE run (total: 38 frames 38 = 25 equal + 13 with the blind spot held, 9 of 9 frames 3C).
 S38_LIBS="vehicle_settings.cpp radio_commands.cpp can_tx_gate.cpp settings_changer.cpp car_state.cpp decoder.cpp candump.cpp psa_frames.cpp xp_protocol.cpp xp_keys.cpp xp_keys_custom.cpp xp_parking.cpp xp_car.cpp psa_signals.cpp xp_signals.cpp radio_session.cpp power_policy.cpp parking_beeper.cpp xp_settings.cpp profile_psa_aee2010.cpp tx_allowlist.cpp protocol_xp.cpp profile_generic.cpp park_diag.cpp"
 S38_LOGS="can_20261111_190551.log can_20261111_190817.log can_20261111_191045.log"
 # shellcheck disable=SC2086

@@ -23,9 +23,20 @@ OK    cooldown: after 499 ms still BUSY, after 500 ms IDLE
 OK    after the cooldown the next request is accepted
 OK    counters: sent 1, acked 1, refused 2
 OK    transmitter invariant
---- limit of 10 frames per minute ---
-OK    start 1 s: 10 frames accepted, 11th RATE, before 60 s RATE, 60 s after the first OK
-OK    millisecond counter wraps through zero meanwhile: 10 frames accepted, 11th RATE, before 60 s RATE, 60 s after the first OK
+--- limit of 30 frames per minute ---
+OK    start 1 s: 30 frames accepted, next one RATE, before 60 s RATE, 60 s after the first OK
+OK    millisecond counter wraps through zero meanwhile: 30 frames accepted, next one RATE, before 60 s RATE, 60 s after the first OK
+--- follow-up frame: outside the per-minute limit ---
+OK    no counted frame before: follow-up RATE, transmitter never on
+OK    counted frame, follow-up during the pause BUSY, then sent; it uses no slot; a second follow-up RATE
+OK    limit full (30 counted): a counted request RATE, the follow-up of the 30th still sent
+OK    credit older than FOLLOW_UP_MS: follow-up RATE
+OK    millis() wrap: follow-up 600 ms after the counted frame sent
+OK    millis() wrap: credit older than FOLLOW_UP_MS: follow-up RATE
+OK    follow-up checks ignition, bus, allow list, length; a refusal keeps the credit, then sent
+OK    disarm: follow-up DISARMED, after re-arming the credit is gone (RATE)
+OK    latch: follow-up FAULT, after clearFault the credit is gone (RATE)
+OK    build without transmit: follow-up NOT_BUILT
 --- admission conditions, each on its own ---
 OK    no fresh 0F6 with ignition: IGNITION
 OK    bus is quiet: BUS_QUIET
@@ -68,7 +79,7 @@ OK    forceClose in SENDING: transmitter off, result FAILED
 OK    forceClose in COOLDOWN and FAULT: state unchanged, transmitter off
 OK    transmitter invariant
 --- invariant in a long random run ---
-OK    start 1 s: 300000 steps of 1 ms, accepted requests 50, transmitter enables 50, longest 20 ms, invariant violations 0
-OK    with the counter wrapping through zero: 300000 steps of 1 ms, accepted requests 50, transmitter enables 50, longest 20 ms, invariant violations 0
-can_tx_gate: 61 checks, 0 errors
+OK    start 1 s: 300000 steps of 1 ms, accepted requests 150, transmitter enables 150, longest 20 ms, invariant violations 0
+OK    with the counter wrapping through zero: 300000 steps of 1 ms, accepted requests 150, transmitter enables 150, longest 20 ms, invariant violations 0
+can_tx_gate: 71 checks, 0 errors
 ### code=0
