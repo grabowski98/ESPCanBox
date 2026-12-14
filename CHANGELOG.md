@@ -8,6 +8,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-14
+
+A minor release: the fix of CAN transmission in the car (transmit builds only; the release images never
+transmit), the firmware variant in the image, a user beep tone and a sleep log. The console line formats and
+the panel API stay backward compatible (`FW_API_VERSION` 1); new fields and lines are additive.
+
+**Status: tried on the bench; the transmit fix was tried in one car.** Every environment compiles and the host tests
+pass. On the bench (board v2, USB power, no CAN bus) a local build of this tree in `decoder_wifi_v2` passed a USB self
+test (version and `env=`, transmit refused, driver lines, `sleeplog`, `tone`, a pasted `0E1` frame), and
+`decoder_tx_wifi_v2` started disarmed and refused `set 01 01`. In the car (board v2) a build of the same transmit
+code without the RX pull-up sent 10 frames, all acknowledged, TEC 0. **Not checked yet:** the images built by the
+release workflow on real hardware, the web panel of this version on a phone, sound through a speaker on board v2.
+
 ### Added
 - Beep tone chosen by the user: console `tone 300-2500` / `tone default` and a **Beep tone** slider with a
   **Car tone** button in the web panel (Dashboard, parking card). Used for the parking sensor beeps and the
