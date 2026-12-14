@@ -48,12 +48,20 @@ inline bool name(bool decoder, bool net, uint8_t canTx, uint8_t variant, char* o
     const uint8_t ex = txExtra(variant);
     const char* tx = canTx == 0 ? "" : ex == TX_EXTRA_1A9 ? "_tx1a9" : ex == TX_EXTRA_1A9_RELEASE ? "_tx1a9r" : "_tx";
     const char* bd = board(variant) == BOARD_V2 ? "_v2" : board(variant) == BOARD_OTHER ? "_other" : "";
-    const int n = snprintf(out, cap, "%s%s%s%s%s%s", decoder ? "decoder" : "listen", tx,
-                           (variant & 0x10) ? "_generic" : "", (variant & 0x20) ? "_custom" : "", net ? "_wifi" : "", bd);
-    if (n < 0 || (size_t)n >= cap) {
-        out[0] = 0;
-        return false;
+    // Joined by hand, not with snprintf: g++ warns (-Wformat-truncation) about the deliberate small-cap call.
+    const char* parts[] = {decoder ? "decoder" : "listen", tx,         (variant & 0x10) ? "_generic" : "",
+                           (variant & 0x20) ? "_custom" : "", net ? "_wifi" : "", bd};
+    size_t pos = 0;
+    for (const char* s : parts) {
+        for (; *s; s++) {
+            if (pos + 1 >= cap) {
+                out[0] = 0;
+                return false;
+            }
+            out[pos++] = *s;
+        }
     }
+    out[pos] = 0;
     return true;
 }
 
