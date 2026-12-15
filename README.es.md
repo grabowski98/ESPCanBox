@@ -14,6 +14,15 @@ Android, y que puede sustituir a la caja CAN (la interfaz CAN de posventa) que v
 
 [English](README.md) | [Polski](README.pl.md) | [Deutsch](README.de.md) | Español | [Русский](README.ru.md) | [Українська](README.uk.md)
 
+<p align="center">
+  <a href="hardware/board-v2/photos/board-v2_angle.jpg"><img src="hardware/board-v2/photos/board-v2_angle.jpg" alt="Assembled ESPCanBox board v2, angled view" width="600"></a>
+  <br>
+  <a href="hardware/board-v2/photos/board-v2_top.jpg"><img src="hardware/board-v2/photos/board-v2_top.jpg" alt="Board v2, top" width="290"></a>
+  <a href="hardware/board-v2/photos/board-v2_bottom.jpg"><img src="hardware/board-v2/photos/board-v2_bottom.jpg" alt="Board v2, bottom" width="290"></a>
+  <br>
+  <sub>Placa v2, montada y probada en un coche. Más: <a href="hardware/board-v2/">hardware/board-v2</a></sub>
+</p>
+
 > [!NOTE]
 > **Traducción automática, todavía sin revisar.** Este archivo es una traducción de
 > [README.md](README.md); en caso de duda, prevalece el texto en inglés. Para avisar de un error:
