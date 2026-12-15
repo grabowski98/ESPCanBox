@@ -14,6 +14,15 @@
 
 [English](README.md) | [Polski](README.pl.md) | [Deutsch](README.de.md) | [Español](README.es.md) | Русский | [Українська](README.uk.md)
 
+<p align="center">
+  <a href="hardware/board-v2/photos/board-v2_angle.jpg"><img src="hardware/board-v2/photos/board-v2_angle.jpg" alt="Assembled ESPCanBox board v2, angled view" width="600"></a>
+  <br>
+  <a href="hardware/board-v2/photos/board-v2_top.jpg"><img src="hardware/board-v2/photos/board-v2_top.jpg" alt="Board v2, top" width="290"></a>
+  <a href="hardware/board-v2/photos/board-v2_bottom.jpg"><img src="hardware/board-v2/photos/board-v2_bottom.jpg" alt="Board v2, bottom" width="290"></a>
+  <br>
+  <sub>Плата v2, собрана и проверена в автомобиле. Подробнее: <a href="hardware/board-v2/">hardware/board-v2</a></sub>
+</p>
+
 > [!NOTE]
 > **Машинный перевод, ещё не проверен человеком.** Это перевод файла [README.md](README.md).
 > При расхождениях верен английский оригинал. Нашли ошибку в переводе? Как сообщить:
