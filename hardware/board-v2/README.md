@@ -1,13 +1,23 @@
 # Board v2
 
-Second ESPCanBox board, replacing [prototype-v1](../prototype-v1/). Status (28.11.2026): **PCB ordered and in
-production, not assembled, nothing measured yet.** KiCad sources and fabrication files will be added after the
-first board is assembled and tested in the car.
+Second ESPCanBox board, replacing [prototype-v1](../prototype-v1/). Status (14.12.2026): **first board (revision r5)
+assembled and checked on the bench; first car test on 08.12.2026 passed** (supply current awake and asleep,
+switched outputs, speaker, CAN receive and transmit). KiCad sources and fabrication files will be added later.
 
 ![assembled render](render_assembled.png)
 
 *Render: KiCad 3D view of the board file; the ESP32 and amplifier modules, J1, L1 and F1 are approximations
 (no exact 3D models), not-fitted (DNP) parts are hidden.*
+
+## Photos
+
+Assembled board, revision r5 (December 2026).
+
+![board v2 r5, angled view](photos/board-v2_angle.jpg)
+
+| Top | Bottom |
+|---|---|
+| ![board v2 r5, top](photos/board-v2_top.jpg) | ![board v2 r5, bottom](photos/board-v2_bottom.jpg) |
 
 ## Summary
 
