@@ -574,7 +574,7 @@ Headers: `Content-Type: text/plain; charset=utf-8`, `Transfer-Encoding: chunked`
 
 - At the start: one `#car` and one `#car2` line at once. Then `#car` after every change (checked
   every 50 ms, a reverse change at once) and at least every 2 s, `#car2` every 1 s, `#key` for
-  every key event. Field meanings: `firmware/lib/core/tablet_lines.h`.
+  every key event. Field meanings: [Console, lines for the tablet app](console.md#lines-for-the-tablet-app).
 - Any other line starting with `#` is a comment. `# watch: dropped N lines`: the client read too
   slowly, N lines were dropped at this place (the device keeps at most 2 KB of unsent lines, about
   5 s). The next `#car` line (at most 2 s later) gives the full state again.

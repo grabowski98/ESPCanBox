@@ -402,6 +402,74 @@ The commands used to have Polish names. These still work and do exactly the same
 
 The test `firmware/test_host/console_alias.cpp` checks the `ust` alias.
 
+## Lines for the tablet app
+
+The tablet app talks to the device over the same USB cable with the commands below. Their replies
+start with `#` and a word (see [The line format](#the-line-format)), go to USB only and never appear
+in the panel log. None of them transmits on the CAN bus. The app parses these lines, so their format
+changes only in a backward compatible way (see [Versioning](versioning.md)). The code is the
+reference: `firmware/lib/core/tablet_lines.h` and `firmware/lib/core/api_line.h` (host tests
+`tablet_lines` and `api_line`).
+
+| Command | What it does |
+|---|---|
+| `car` | Prints one `#car` line with the current state. |
+| `car watch` | Prints one `#car` line at once, then by itself: `#car` after every change (checked every 50 ms, a reverse gear change at once) and at least every 2 s, `#car2` every 1 s, `#key` for every car key event. Stays on until the device restarts. The same lines, byte for byte, go to the Wi-Fi stream [`GET /api/watch`](panel-api.md#get-apiwatch). |
+| `api ID METHOD PATH [BODY]` | A panel request over the cable, answered with `#api` lines (below). |
+
+```text
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=-
+#key 9F 1
+#key 9F 0
+api 8 POST /api/restart x
+#api 8 403 1/1 eyJlcnJvciI6InVzYl9mb3JiaWRkZW4ifQ==
+```
+
+`#car` fields:
+
+- `ign`, `acc`, `rev`, `ill`: ignition, ACC, reverse gear and lights, `0` or `1`.
+- `doors`: open doors as a decimal number of bits, the same as `doors` in
+  [`GET /api/status`](panel-api.md#get-apistatus): 64 driver, 128 passenger, 16 rear left, 32 rear
+  right, 8 boot. `-1` until a door frame has come since the start.
+- `vbat`: supply voltage in volts with 2 decimals, the battery voltage after `vcal`; `-` on a board
+  without a voltage divider or without 12 V (powered from USB).
+- `temp`: outside temperature in °C with 1 decimal (frame `0F6` byte 7: value / 2 - 40); `-` when
+  that frame is older than 1 s.
+- `park`: the six parking sensor zones `rl,rc,rr,fl,fc,fr` (rear left, centre, right, front left,
+  centre, right), each 0 (very close) to 7 (far or no obstacle); `-` without a fresh parking
+  sensors frame.
+- `s260`: the last vehicle settings frame `260` in hex without spaces (its age is not checked);
+  `-` when it never came.
+
+`#car2` carries raw frames in hex without spaces (at most 8 bytes); a field is `-` when its frame
+never came or is older than 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (trip computer), `air` =
+`350` (climate control), `p126` = `126` (sensors state from the BSI), `l227` = `227` (button LEDs),
+`e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (rear window heating), `v1E8`, `v2A7`, `v267` =
+`1E8`, `2A7`, `267` (stored speeds).
+
+`#key KK S` is one car key event: `KK` = the key code in hex as it came from the car, before the
+remapping for the radio (`map`); `S` = `1` pressed, `2` held, `0` released.
+
+`api` requests and replies:
+
+- Request: `api <id> <GET|POST> <path> [body]`. `id` = 1..65535, sent back in the reply. A body only
+  with `POST`, form-encoded as over Wi-Fi. The whole line has at most 127 characters.
+- Reply: one or more lines `#api <id> <code> <n>/<total> <data>`. `code` = the HTTP status code,
+  `data` = 120 bytes of the HTTP answer in base64 (160 characters); join the parts 1..total.
+  An empty answer is `1/1 -`. The content is the same as over Wi-Fi.
+- Allowed: `GET /api/hello`, `/api/status`, `/api/log`, `/api/frames`, `/api/table`,
+  `/api/keymap`, `/api/settings`, `/api/trace.log`, `/api/ota/status`; `POST /api/cmd`,
+  `/api/keymap`, `/api/lang`, `/api/settings`, `/api/ota/rollback`. Not over USB: the firmware upload
+  (use the [`ota` lines](#firmware-update-over-usb-ota)), the password, Wi-Fi (the `wifi` commands)
+  and `restart`.
+- No login. USB counts as a client on the device's own network: `POST /api/cmd` goes through the
+  same consent checks as from the panel on that network.
+- Errors, in the order they are checked, with the body `{"error":"<name>"}`: `400 bad_id` (reply with
+  id 0), `413 too_large` (line too long), `503 busy` (the previous reply is still being sent),
+  `400 bad_method`, `400 bad_path`, `400 bad_request` (a `GET` with a body), `411 length_required`
+  (a `POST` without a body, except `ota/rollback`), `403 usb_forbidden` (a path not on the list).
+
 ## The line format
 
 This part is for people who write tools that read the console. The format is fixed

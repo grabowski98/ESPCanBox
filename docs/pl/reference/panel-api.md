@@ -579,7 +579,7 @@ całych linii.
 
 - Na starcie: od razu jedna linia `#car` i jedna `#car2`. Potem `#car` po każdej zmianie
   (sprawdzane co 50 ms, zmiana wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#key`
-  przy każdym zdarzeniu klawisza. Znaczenie pól: `firmware/lib/core/tablet_lines.h`.
+  przy każdym zdarzeniu klawisza. Znaczenie pól: [Konsola, linie dla aplikacji na tablet](console.md#lines-for-the-tablet-app).
 - Każda inna linia zaczynająca się od `#` to komentarz. `# watch: dropped N lines`: klient czytał
   za wolno, w tym miejscu przepadło N linii (urządzenie trzyma najwyżej 2 KB niewysłanych linii,
   około 5 s). Następna linia `#car` (najpóźniej po 2 s) znów podaje pełny stan.
