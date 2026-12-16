@@ -409,6 +409,74 @@ Polecenia miały kiedyś polskie nazwy. Te nadal działają i robią dokładnie 
 
 Test `firmware/test_host/console_alias.cpp` sprawdza alias `ust`.
 
+## Linie dla aplikacji na tablet {#lines-for-the-tablet-app}
+
+Aplikacja na tablet rozmawia z urządzeniem tym samym kablem USB, poleceniami poniżej. Odpowiedzi
+zaczynają się od `#` i słowa (zobacz [Format linii](#the-line-format)), idą tylko na USB i nie trafiają
+do dziennika panelu. Żadne z tych poleceń nie nadaje na magistralę CAN. Aplikacja czyta te linie,
+więc ich format zmienia się tylko zgodnie wstecz (zobacz [Wersje](versioning.md)). Wzorcem jest kod:
+`firmware/lib/core/tablet_lines.h` i `firmware/lib/core/api_line.h` (testy na komputerze
+`tablet_lines` i `api_line`).
+
+| Polecenie | Co robi |
+|---|---|
+| `car` | Wypisuje jedną linię `#car` z bieżącym stanem. |
+| `car watch` | Wypisuje od razu jedną linię `#car`, potem sama: `#car` po każdej zmianie (sprawdzane co 50 ms, zmiana biegu wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#key` przy każdym zdarzeniu klawisza auta. Działa do restartu urządzenia. Te same linie, bajt w bajt, idą do strumienia Wi-Fi [`GET /api/watch`](panel-api.md#get-apiwatch). |
+| `api ID METODA ŚCIEŻKA [TREŚĆ]` | Zapytanie panelu przez kabel; odpowiedź w liniach `#api` (niżej). |
+
+```text
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=-
+#key 9F 1
+#key 9F 0
+api 8 POST /api/restart x
+#api 8 403 1/1 eyJlcnJvciI6InVzYl9mb3JiaWRkZW4ifQ==
+```
+
+Pola `#car`:
+
+- `ign`, `acc`, `rev`, `ill`: zapłon, ACC, bieg wsteczny i światła, `0` albo `1`.
+- `doors`: otwarte drzwi jako liczba dziesiętna z bitów, tak samo jak `doors` w
+  [`GET /api/status`](panel-api.md#get-apistatus): 64 kierowca, 128 pasażer, 16 tył lewe, 32 tył
+  prawe, 8 bagażnik. `-1`, dopóki od startu nie przyszła ramka drzwi.
+- `vbat`: napięcie zasilania w woltach z 2 miejscami po przecinku, po `vcal` napięcie akumulatora;
+  `-` na płytce bez dzielnika napięcia albo bez 12 V (zasilanie z USB).
+- `temp`: temperatura na zewnątrz w °C z 1 miejscem po przecinku (ramka `0F6` bajt 7: wartość / 2 - 40);
+  `-`, gdy ta ramka jest starsza niż 1 s.
+- `park`: sześć stref czujników parkowania `rl,rc,rr,fl,fc,fr` (tył lewa, środek, prawa, przód lewa,
+  środek, prawa), każda od 0 (bardzo blisko) do 7 (daleko albo brak przeszkody); `-` bez świeżej
+  ramki czujników parkowania.
+- `s260`: ostatnia ramka ustawień pojazdu `260` szesnastkowo, bez spacji (wiek nie jest sprawdzany);
+  `-`, gdy nigdy nie przyszła.
+
+`#car2` niesie surowe ramki szesnastkowo, bez spacji (najwyżej 8 bajtów); pole ma `-`, gdy jego ramka
+nigdy nie przyszła albo jest starsza niż 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (komputer
+pokładowy), `air` = `350` (klimatyzacja), `p126` = `126` (stan czujników z BSI), `l227` = `227`
+(diody przycisków), `e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (ogrzewanie tylnej szyby),
+`v1E8`, `v2A7`, `v267` = `1E8`, `2A7`, `267` (zapamiętane prędkości).
+
+`#key KK S` to jedno zdarzenie klawisza auta: `KK` = kod klawisza szesnastkowo, tak jak przyszedł
+z auta, przed zamianą dla radia (`map`); `S` = `1` wciśnięty, `2` przytrzymany, `0` puszczony.
+
+Zapytania i odpowiedzi `api`:
+
+- Zapytanie: `api <id> <GET|POST> <ścieżka> [treść]`. `id` = 1..65535, wraca w odpowiedzi. Treść
+  tylko przy `POST`, w formacie formularza jak przez Wi-Fi. Cała linia ma najwyżej 127 znaków.
+- Odpowiedź: jedna lub więcej linii `#api <id> <kod> <n>/<razem> <dane>`. `kod` = kod HTTP,
+  `dane` = 120 bajtów odpowiedzi HTTP w base64 (160 znaków); części 1..razem trzeba skleić.
+  Pusta odpowiedź to `1/1 -`. Treść jest taka sama jak przez Wi-Fi.
+- Dozwolone: `GET /api/hello`, `/api/status`, `/api/log`, `/api/frames`, `/api/table`,
+  `/api/keymap`, `/api/settings`, `/api/trace.log`, `/api/ota/status`; `POST /api/cmd`,
+  `/api/keymap`, `/api/lang`, `/api/settings`, `/api/ota/rollback`. Nie przez USB: wgrywanie
+  programu (służą do tego [linie `ota`](#firmware-update-over-usb-ota)), hasło, Wi-Fi (polecenia
+  `wifi`) i `restart`.
+- Bez logowania. USB liczy się jak klient we własnej sieci urządzenia: `POST /api/cmd` przechodzi
+  te same sprawdzenia zgody co z panelu w tej sieci.
+- Błędy, w kolejności sprawdzania, z treścią `{"error":"<nazwa>"}`: `400 bad_id` (odpowiedź z id 0),
+  `413 too_large` (za długa linia), `503 busy` (poprzednia odpowiedź jeszcze się wysyła),
+  `400 bad_method`, `400 bad_path`, `400 bad_request` (`GET` z treścią), `411 length_required`
+  (`POST` bez treści, poza `ota/rollback`), `403 usb_forbidden` (ścieżki nie ma na liście).
+
 ## Format linii {#the-line-format}
 
 Ta część jest dla osób, które piszą narzędzia czytające konsolę. Format jest stały
