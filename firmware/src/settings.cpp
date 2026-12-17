@@ -19,6 +19,7 @@
 #include "project_identity.h"
 #include "settings_backup.h"
 #include "ui_lang.h"
+#include "profile_choice.h"
 #include "beep_tone.h"
 #include "vbat_cal.h"
 
@@ -33,6 +34,7 @@ static const char* K_LAN_ADMIN = "lan_admin";
 static const char* K_CANTX = "cantx";         // build string of the program in which "cantx on" was entered
 static const char* K_VSETMASK = "vsetmask";   // mask of vehicle settings items
 static const char* K_UI_LANG = "ui_lang";     // web panel language code (lib/core/ui_lang.h)
+static const char* K_PROFILE = "profile";     // car / radio / bus speed choice (lib/core/profile_choice.h)
 static const char* K_TONE = "tone";           // beep tone in Hz (putUShort, lib/core/beep_tone.h); not in the backup
 static const char* K_VCAL = "vcal";           // supply calibration offset in mV (putShort, lib/core/vbat_cal.h); not in the backup
 // Storing an empty button table: Preferences::putString returns 0 for an empty text and on error.
@@ -68,6 +70,8 @@ static uint32_t s_vsetMask = 0;
 static bool s_haveVsetMask = false;
 static char s_uiLang[SET_UI_LANG_CAP] = "";
 static bool s_haveUiLang = false;
+static char s_profile[profchoice::TEXT_MAX] = "";
+static bool s_haveProfile = false;
 
 // Table instance for the trial parseMap (text check before saving). Main loop only.
 static xp::KeyCustomizer s_trialMap;
@@ -196,6 +200,12 @@ bool settingsBegin() {
     static char uiLang[SET_UI_LANG_CAP];
     bool haveUiLang = loadText(K_UI_LANG, uiLang, sizeof(uiLang)) && uilang::wellFormed(uiLang);
     if (!haveUiLang) uiLang[0] = 0;
+    // Car / radio choice: a malformed text = nothing stored (the build's default profile and protocol). Whether the
+    // names exist in THIS image is checked by src/profile_select.cpp.
+    static char profile[profchoice::TEXT_MAX];
+    profchoice::Choice pc;
+    bool haveProfile = loadText(K_PROFILE, profile, sizeof(profile)) && profchoice::parse(profile, pc);
+    if (!haveProfile) profile[0] = 0;
 
     portENTER_CRITICAL(&s_mux);
     memcpy(s_canTxTag, canTxTag, sizeof(s_canTxTag));
@@ -204,6 +214,8 @@ bool settingsBegin() {
     s_haveVsetMask = haveVsetMask;
     memcpy(s_uiLang, uiLang, sizeof(s_uiLang));
     s_haveUiLang = haveUiLang;
+    memcpy(s_profile, profile, sizeof(s_profile));
+    s_haveProfile = haveProfile;
     memcpy(s_pass, pass, sizeof(s_pass));
     s_havePass = havePass;
     memcpy(s_staSsid, ssid, sizeof(s_staSsid));
@@ -333,6 +345,18 @@ bool settingsGetUiLang(char* out, size_t cap) {
     portENTER_CRITICAL(&s_mux);
     ok = s_haveUiLang;
     if (ok) memcpy(out, s_uiLang, SET_UI_LANG_CAP);
+    portEXIT_CRITICAL(&s_mux);
+    return ok;
+}
+
+bool settingsGetProfile(char* out, size_t cap) {
+    if (out == nullptr || cap == 0) return false;
+    out[0] = 0;
+    if (cap < profchoice::TEXT_MAX) return false;
+    bool ok;
+    portENTER_CRITICAL(&s_mux);
+    ok = s_haveProfile;
+    if (ok) memcpy(out, s_profile, profchoice::TEXT_MAX);
     portEXIT_CRITICAL(&s_mux);
     return ok;
 }
@@ -610,6 +634,36 @@ SetResult settingsSetUiLang(const char* code) {
     portENTER_CRITICAL(&s_mux);
     copyText(s_uiLang, sizeof(s_uiLang), code);         // fits: wellFormed limits the length
     s_haveUiLang = true;
+    portEXIT_CRITICAL(&s_mux);
+    return SetResult::OK;
+}
+
+SetResult settingsSetProfile(const char* text) {
+    profchoice::Choice c;
+    if (!profchoice::parse(text, c)) return SetResult::INVALID;
+    if (!s_nvsOk) return SetResult::STORE_FAILED;
+    portENTER_CRITICAL(&s_mux);
+    bool same = s_haveProfile && strcmp(s_profile, text) == 0;
+    portEXIT_CRITICAL(&s_mux);
+    if (same) return SetResult::OK;                     // no flash write for an unchanged value
+    if (!storeText(K_PROFILE, text)) return SetResult::STORE_FAILED;
+    portENTER_CRITICAL(&s_mux);
+    copyText(s_profile, sizeof(s_profile), text);       // fits: parse limits the length
+    s_haveProfile = true;
+    portEXIT_CRITICAL(&s_mux);
+    return SetResult::OK;
+}
+
+SetResult settingsClearProfile() {
+    if (!s_nvsOk) return SetResult::STORE_FAILED;
+    portENTER_CRITICAL(&s_mux);
+    bool had = s_haveProfile;
+    portEXIT_CRITICAL(&s_mux);
+    if (!had) return SetResult::OK;
+    if (!clearKey(K_PROFILE)) return SetResult::STORE_FAILED;
+    portENTER_CRITICAL(&s_mux);
+    s_profile[0] = 0;
+    s_haveProfile = false;
     portEXIT_CRITICAL(&s_mux);
     return SetResult::OK;
 }

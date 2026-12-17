@@ -19,6 +19,7 @@ covers the NVS area. Code: `firmware/src/settings.h`.
 | Network on / off | USB `wifi on`, `wifi off` | NVS `net_on` | kept |
 | Changes from the home network | USB `wifi lan on`, `wifi lan off` | NVS `lan_admin` | kept |
 | Panel language | `lang CODE`, `lang default`; panel language menu (`POST /api/lang`); import | NVS `ui_lang`; the browser keeps a cache in `localStorage` | kept; the device value wins over the browser cache |
+| Car profile, radio protocol, CAN bus speed | `profile set CAR RADIO [BITRATE]`, `profile default`; panel, System tab, **Car and radio** (`POST /api/profile`) | NVS `profile` (text `car/radio[/bitrate]`) | kept; **takes effect only after a restart**; ignored in the transmitting builds (fixed pair); a name this image does not have = the build's own pair. Not in the backup |
 | CAN transmit arming (`decoder_tx_wifi` only) | `cantx on`, `cantx off` | NVS `cantx` (build string of the program) | kept **only for the same program**: any other program clears it at start. Takes effect only after a restart. Unchanged by this page |
 | Vehicle settings item mask (`decoder_tx_wifi` only) | `vset on NN`, `vset off NN` | NVS `vsetmask` | kept |
 | Door side swap | `doorswap` | RAM only | back to the profile default (measured in the car); a test command |

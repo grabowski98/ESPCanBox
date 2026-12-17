@@ -83,6 +83,7 @@ text go with a binary distribution; this folder is that copy.
 | mDNS (`libespressif__mdns`) | Wi-Fi | 1.13.1 (esp-protocols tag `mdns-v1.13.1`) | Apache-2.0 | Espressif Systems | `../LICENSE` (byte-identical to <https://github.com/espressif/esp-protocols/blob/mdns-v1.13.1/components/mdns/LICENSE>) |
 | network_provisioning (`libespressif__network_provisioning`) | Wi-Fi | 1.0.2 | Apache-2.0 | 2020 Piyush Shah (as stated in its licence file) | `network_provisioning/LICENSE` from <https://components-file.espressif.com/components/espressif/network_provisioning/1.0.2/license.txt> |
 | esp_diagnostics (`libespressif__esp_diagnostics`) | All | 1.3.4 | Apache-2.0 (registry: "Custom"; the file is the Apache-2.0 text) | Espressif Systems | `../LICENSE` (byte-identical to <https://components-file.espressif.com/components/espressif/esp_diagnostics/1.3.4/license.txt>) |
+| opendbc signal positions (`firmware/lib/car_dbc/profiles_dbc.cpp`: frame ids, bit positions, lengths, scales of the signals named there; no file copied) | All listen-only images since 2.4.0 | files of the `master` branch as read on 2026-12-16 | MIT | 2020 Comma.ai, Inc. | `opendbc/LICENSE` from <https://github.com/commaai/opendbc/blob/master/LICENSE> |
 
 Not in the images (checked in the linker maps): protobuf-c (pulled in by the linker, but all its
 code removed as unused), TinyUSB, nghttp, esp-tls, Mbed TLS X.509 and TLS parts, the Bluetooth

@@ -1,0 +1,26 @@
+### profile_choice
+ok   car/radio
+ok   car/radio/bitrate
+ok   1 Mbit/s
+ok   50 kbit/s
+ok   empty
+ok   no radio
+ok   empty car
+ok   empty radio
+ok   upper case
+ok   space
+ok   empty bit rate
+ok   bit rate not in the list
+ok   leading zero
+ok   bit rate with a letter
+ok   bit rate too long
+ok   fourth part
+ok   car of 24 characters
+ok   car of 23 characters
+ok   round trip without bit rate
+ok   round trip with bit rate
+ok   format refuses a bit rate not in the list
+ok   format refuses a too small buffer
+ok   bit rate list
+0 failures
+### code=0

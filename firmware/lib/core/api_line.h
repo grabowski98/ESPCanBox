@@ -18,7 +18,8 @@ const size_t LINE_RAW = LINE_B64 / 4 * 3;        // 120 bytes of content per lin
 // read only (the upload itself goes through the "ota" console lines). POST /api/ota/rollback with the same checks
 // as over Wi-Fi, body may be empty (the panel sends none). Not over USB: POST ota, password and wifi (USB console commands "wifi ..."), restart, "/" (page files).
 enum class Route : uint8_t { NONE, HELLO, STATUS, LOG, FRAMES, TABLE, KEYMAP, TRACE, CMD,
-                             KEYMAP_SET, LANG, SETTINGS, SETTINGS_SET, OTA_STATUS, OTA_ROLLBACK };
+                             KEYMAP_SET, LANG, SETTINGS, SETTINGS_SET, OTA_STATUS, OTA_ROLLBACK,
+                             PROFILE, PROFILE_SET };   // GET / POST /api/profile (car and radio choice, since 2.4.0)
 
 struct Request {
     uint16_t id = 0;            // 0 = bad number (response with id 0)

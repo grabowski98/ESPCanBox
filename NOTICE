@@ -127,6 +127,22 @@ PSA-RE, https://github.com/prototux/PSA-RE (Apache-2.0, file LICENCE), commit 67
   buses/AEE2010.full/LS.INFO-DIV/364.yml), next to its own measurements, which are marked
   "measured". Its files are not copied into this repository.
 
+Since 2.4.0 PSA-RE (commit b4f092cd) is also the source of the experimental car profile
+  psa_aee2004 (firmware/lib/car_dbc/profiles_dbc.cpp: frame ids and bit positions of the LS.CONF
+  comfort bus, written in that file in our own form). No PSA-RE file is copied.
+
+opendbc, https://github.com/commaai/opendbc (MIT, Copyright (c) 2020, Comma.ai, Inc.)
+  The experimental car profiles in firmware/lib/car_dbc/profiles_dbc.cpp (except psa_aee2004)
+  take the frame ids, bit positions, lengths and scales of the signals they name from the opendbc
+  DBC files named in each profile (files of the master branch as read on 2026-12-16). No DBC file
+  is copied. Because this data is inside the listen-only firmware images, the MIT notice and
+  licence text go with them: LICENSES/third-party/opendbc/LICENSE.
+
+Raise CAN box line (firmware/lib/radio_raise, experimental)
+  Described in our own words from public descriptions: Futyka/Smart451-Waveshare-CANBOX,
+  protocols/RAISE_UART.md (MIT, commit 2a87827) and icarome/VwRaiseCanbox, README (GPL-3.0;
+  facts only, nothing copied). Details: radios/raise-vw/protocol.md.
+
 Most other facts about the car, the radio and the CAN boxes come from the author's own
 measurements and recordings (firmware/test_data/captures). Every protocol constant in the
 firmware has its source in radios/xp-simple-soft/provenance.md (state of 2026-11-19: 109

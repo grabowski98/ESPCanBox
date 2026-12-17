@@ -27,6 +27,8 @@
 #include "beep_tone.h"
 #include "fw_variant.h"
 #include "parking_beeper.h"
+#include "profile_choice.h"
+#include "profile_select.h"
 #include "net/api_usb.h"
 #include "net/ota_usb.h"
 #include "net/http_watch.h"   // GET /api/watch: the same lines over Wi-Fi (stubs without network)
@@ -475,6 +477,89 @@ static void cmdLang(const char* arg, bool carBusy) {
     else printLang();
 }
 
+// "profile": this start's car profile, radio protocol and bus speed, the stored choice and the lists.
+static void printProfile() {
+    static char stored[profchoice::TEXT_MAX];
+    const bool have = settingsGetProfile(stored, sizeof(stored));
+    conPrintf("[profile] now car=%s radio=%s bus=%lukbit/s%s; stored=%s\n", activeCar().id, activeRadio().id,
+              (unsigned long)(activeBitrate() / 1000), activeCar().experimental ? " (experimental)" : "",
+              have ? stored : "none");
+    if (profileFallback() != ProfileFallback::NONE) conPrintf("[profile] stored choice not used: %s\n",
+                                                             profileFallbackName(profileFallback()));
+    if (profileLocked()) {
+        conPrintln("[profile] this build transmits on CAN: car and radio are fixed (no choice)");
+        return;
+    }
+    // Lists in lines of at most ~200 characters (panel log line).
+    char line[200];
+    size_t n = (size_t)snprintf(line, sizeof(line), "[profile] cars:");
+    for (size_t i = 0; i < profileCarCount(); i++) {
+        const char* id = profileCarAt(i).id;
+        if (n + strlen(id) + 2 >= sizeof(line)) {
+            conPrintf("%s\n", line);
+            n = (size_t)snprintf(line, sizeof(line), "[profile] cars:");
+        }
+        n += (size_t)snprintf(line + n, sizeof(line) - n, " %s", id);
+    }
+    conPrintf("%s\n", line);
+    n = (size_t)snprintf(line, sizeof(line), "[profile] radios:");
+    for (size_t i = 0; i < profileRadioCount(); i++)
+        n += (size_t)snprintf(line + n, sizeof(line) - n, " %s", profileRadioAt(i).id);
+    conPrintf("%s; bus speeds: 50000 100000 125000 250000 500000 1000000 or default\n", line);
+}
+
+// "profile" = show; "profile set CAR RADIO [BITRATE]" = store (takes effect after a restart);
+// "profile default" = forget (the build's own pair). A flash write: not while the car needs the device.
+static void cmdProfile(const char* arg, bool carBusy) {
+    if (*arg == 0) {
+        printProfile();
+        return;
+    }
+    if (carBusy) {
+        conPrintln("[profile] skipped: the car needs the device (reverse / sensors), try again shortly");
+        return;
+    }
+    if (profileLocked()) {
+        conPrintln("[profile] refused: this build transmits on CAN, car and radio are fixed");
+        return;
+    }
+    SetResult r;
+    if (strcmp(arg, "default") == 0) {
+        r = settingsClearProfile();
+    } else {
+        // "set CAR RADIO [BITRATE]" -> "CAR/RADIO[/BITRATE]"
+        char car[profchoice::ID_MAX] = "", radio[profchoice::ID_MAX] = "";
+        unsigned long bitrate = 0;
+        char extra = 0;
+        const int got = sscanf(arg, "set %23s %23s %lu %c", car, radio, &bitrate, &extra);
+        profchoice::Choice c;
+        char text[profchoice::TEXT_MAX];
+        bool ok = (got == 2 || got == 3) && strlen(car) < sizeof(c.car) && strlen(radio) < sizeof(c.radio);
+        if (ok) {
+            memcpy(c.car, car, sizeof(c.car));
+            memcpy(c.radio, radio, sizeof(c.radio));
+            c.bitrate = (uint32_t)bitrate;
+            ok = profchoice::format(c, text, sizeof(text)) > 0;
+        }
+        if (!ok) {
+            conPrintln("[profile] usage: profile | profile set CAR RADIO [BITRATE] | profile default; nothing changed");
+            return;
+        }
+        const char* bad = profileCheck(c);
+        if (bad) {
+            conPrintf("[profile] refused: unknown %s (see \"profile\"); nothing changed\n", bad);
+            return;
+        }
+        r = settingsSetProfile(text);
+    }
+    if (r != SetResult::OK) {
+        conPrintln("[profile] settings write failed, nothing changed");
+        return;
+    }
+    printProfile();
+    conPrintln("[profile] stored; takes effect after a restart");
+}
+
 static void printSettings() {
     static backup::Values v;       // static, not on the loop stack
     static char text[backup::TEXT_MAX];
@@ -786,6 +871,8 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         printKeyMap();
     } else if (strcmp(line, "lang") == 0 || strncmp(line, "lang ", 5) == 0) {
         cmdLang(line[4] == ' ' ? line + 5 : line + 4, decoder.carBusy(now));
+    } else if (strcmp(line, "profile") == 0 || strncmp(line, "profile ", 8) == 0) {
+        cmdProfile(line[7] == ' ' ? line + 8 : line + 7, decoder.carBusy(now));
     } else if (strcmp(line, "settings") == 0) {
         printSettings();
     } else if (strncmp(line, "settings import ", 16) == 0) {
@@ -861,6 +948,7 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out.
         conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map | car | car watch | sleeplog");
         conPrintln("Commands, sound and keys: vol 0-100 | tone [HZ|default] | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset");
+        conPrintln("Commands, car and radio: profile | profile set CAR RADIO [BITRATE] | profile default (after a restart)");
         conPrintln("Commands, other: lang [CODE|default] | settings import JSON | vcal [VOLTS|reset] | cantx on|off | vset on|off NN"
                    " | USB only: cantx reset, set NN VV, restart [force], ota");
         conPrintf("Commands, debug: keys | rxlog | dump | doorswap | frame e.g. 0E1#B0F000FCFC1EC200%s\n",

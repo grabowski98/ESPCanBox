@@ -29,12 +29,15 @@
 #include "beep_tone.h"
 #include "fw_variant.h"
 #include "parking_beeper.h"
+#include "profile_select.h"
+#include "profile_choice.h"
 #include "ui_lang.h"
 #include "version.h"
 #include "web_auth.h"
 #include "xp_keys_custom.h"
 #include "api_usb.h"
 #include "usb_ota.h"           // usbota::isOtaLine (refused here: USB console only)
+#include "archive.h"          // GET /api/canarchive.log
 #include "api_line.h"         // parsing of the "api" line and the "#api" lines (lib/core, test_host/api_line)
 
 extern TaskHandle_t loopTaskHandle;   // main loop task (Arduino core, main.cpp)
@@ -651,9 +654,12 @@ static esp_err_t apiKeymapGet(ApiIo& io) {
     j.endArray();
     j.key("defaults");
     j.beginArray();
-    // Defaults of the car profile built in (const data; the same table the Decoder got in decoder.begin).
-    for (uint8_t i = 0; i < CAR_PROFILE_SELECTED.keyRemapDefaultCount && i < xp::KeyCustomizer::MAP_SIZE; i++) {
-        const vehicle::KeyRemapDefault& d = CAR_PROFILE_SELECTED.keyRemapDefaults[i];
+    // Defaults of the active car profile (const data; the same table the Decoder got in decoder.begin), only
+    // for the radio protocol they are written for (CarProfile::keyRemapProtocol).
+    const vehicle::CarProfile& car = activeCar();
+    const bool defaultsApply = !car.keyRemapProtocol || strcmp(car.keyRemapProtocol, activeRadio().id) == 0;
+    for (uint8_t i = 0; defaultsApply && i < car.keyRemapDefaultCount && i < xp::KeyCustomizer::MAP_SIZE; i++) {
+        const vehicle::KeyRemapDefault& d = car.keyRemapDefaults[i];
         if (d.from == d.to) continue;
         j.beginArray(); j.hexByte(d.from); j.hexByte(d.to); j.endArray();
     }
@@ -927,6 +933,160 @@ static esp_err_t apiLang(ApiIo& io) {
 }
 static esp_err_t handleLang(httpd_req_t* req) { return httpWrite(req, apiLang); }
 
+// ---------- car and radio choice (panel "Car and radio"; src/profile_select.h) ----------
+// What a profile gives, for the list ("signals"): names of the decode functions it has.
+static void writeCarSignals(JsonWriter& j, const vehicle::CarProfile& c) {
+    j.beginArray();
+    if (c.decodeBody) j.str("reverse");
+    if (c.decodeDoors) j.str("doors");
+    if (c.decodeLights) j.str("lights");
+    if (c.decodeSpeed) j.str("speed");
+    if (c.decodeOutsideTemp) j.str("temp");
+    if (c.keyCount || c.knobCount) j.str("keys");
+    if (c.decodeParking) j.str("parking");
+    if (c.decodeSteering) j.str("steering");
+    j.endArray();
+}
+
+static void writeLive(JsonWriter& j, const char* name, bool have, uint32_t ms, uint32_t now) {
+    j.key(name);
+    if (!have) {
+        j.null();
+        return;
+    }
+    j.beginObject();
+    j.key("age_ms"); j.unum(now - ms);
+}
+
+// GET /api/profile: this start's choice, the stored one, the lists of this image and the signal check.
+static esp_err_t apiProfileGet(ApiIo& io) {
+    esp_err_t ret = ESP_OK;
+    if (!loadSnapshot(io, ret)) return ret;
+    const StatusSnapshot& s = s_snap;
+    const uint32_t now = millis();
+    static char stored[profchoice::TEXT_MAX];
+    profchoice::Choice sc;
+    const bool haveStored = settingsGetProfile(stored, sizeof(stored)) && profchoice::parse(stored, sc);
+
+    JsonWriter j(io.buf(), io.cap());
+    j.beginObject();
+    j.key("locked"); j.boolean(profileLocked());
+    j.key("active");
+    j.beginObject();
+    j.key("car"); j.str(activeCar().id);
+    j.key("radio"); j.str(activeRadio().id);
+    j.key("bitrate"); j.unum(activeBitrate());
+    j.endObject();
+    j.key("stored");
+    if (haveStored) {
+        j.beginObject();
+        j.key("car"); j.str(sc.car);
+        j.key("radio"); j.str(sc.radio);
+        j.key("bitrate"); j.unum(sc.bitrate);           // 0 = the profile's own speed
+        j.endObject();
+    } else {
+        j.null();
+    }
+    // The stored choice differs from what runs now: a restart applies it (unless it falls back, see "fallback").
+    const bool pending = haveStored && profileFallback() == ProfileFallback::NONE &&
+                         (strcmp(sc.car, activeCar().id) != 0 || strcmp(sc.radio, activeRadio().id) != 0 ||
+                          (sc.bitrate ? sc.bitrate : profileFindCar(sc.car) ? profileFindCar(sc.car)->canBitrate : 0) !=
+                              activeBitrate());
+    j.key("restart"); j.boolean(pending);
+    j.key("fallback"); j.str(profileFallbackName(profileFallback()));
+    j.key("cars");
+    j.beginArray();
+    for (size_t i = 0; i < profileCarCount(); i++) {
+        const vehicle::CarProfile& c = profileCarAt(i);
+        j.beginObject();
+        j.key("id"); j.str(c.id);
+        j.key("title"); j.str(c.title ? c.title : c.id);
+        j.key("bitrate"); j.unum(c.canBitrate);
+        j.key("bus"); j.str(c.bus ? c.bus : "");
+        j.key("source"); j.str(c.source ? c.source : "");
+        j.key("experimental"); j.boolean(c.experimental);
+        j.key("signals"); writeCarSignals(j, c);
+        j.endObject();
+    }
+    j.endArray();
+    j.key("radios");
+    j.beginArray();
+    for (size_t i = 0; i < profileRadioCount(); i++) {
+        const RadioProtocol& r = profileRadioAt(i);
+        j.beginObject();
+        j.key("id"); j.str(r.id);
+        j.key("title"); j.str(r.title ? r.title : r.id);
+        j.key("baud"); j.unum(r.uartBaud);
+        j.key("experimental"); j.boolean(r.experimental);
+        j.endObject();
+    }
+    j.endArray();
+    j.key("bitrates");
+    j.beginArray();
+    for (size_t i = 0; i < profchoice::BITRATE_COUNT; i++) j.unum(profchoice::BITRATES[i]);
+    j.endArray();
+    // Signal check: last value of each signal of the ACTIVE profile and its age (null = never seen since start).
+    const Decoder::LiveSignals& l = s.live;
+    const uint32_t at = s.ms;                         // the values are as old as the snapshot plus their own age
+    j.key("live");
+    j.beginObject();
+    writeLive(j, "reverse", l.haveReverse, l.reverseMs, at);
+    if (l.haveReverse) { j.key("on"); j.boolean(l.reverse); j.endObject(); }
+    writeLive(j, "doors", l.haveDoors, l.doorsMs, at);
+    if (l.haveDoors) { j.key("open"); j.hexByte(l.doors); j.endObject(); }
+    writeLive(j, "lights", l.haveLights, l.lightsMs, at);
+    if (l.haveLights) { j.key("on"); j.boolean(l.lights); j.endObject(); }
+    writeLive(j, "speed", l.haveSpeed, l.speedMs, at);
+    if (l.haveSpeed) { j.key("kmh"); j.fixed(l.centiKmh / 100.0f, 2); j.endObject(); }
+    writeLive(j, "temp", l.haveTemp, l.tempMs, at);
+    if (l.haveTemp) { j.key("c"); j.fixed(l.halfDegC / 2.0f, 1); j.endObject(); }
+    j.key("snapshot_age_ms"); j.unum(now - s.ms);
+    j.endObject();
+    j.endObject();
+    return io.json(j);
+}
+static esp_err_t handleProfileGet(httpd_req_t* req) { return httpRead(req, apiProfileGet); }
+
+// POST /api/profile: car=<id>&radio=<id>[&bitrate=<bit/s>] stores a choice, reset=1 forgets it (the build's own
+// pair). Checked HERE against this image, then queued as the console line "profile set ..." / "profile default",
+// which the main loop executes (the same checks again; refused while the car needs the device). Takes effect after
+// a restart (POST /api/restart).
+static esp_err_t apiProfilePost(ApiIo& io) {
+    if (profileLocked()) return io.error(HttpStatus::BAD_REQUEST, "bad_request", "locked");
+    char reset[4] = "";
+    memset(&s_cmdReq, 0, sizeof(s_cmdReq));
+    if (webauth::formValue(io.body, io.bodyLen, "reset", reset, sizeof(reset)) && strcmp(reset, "1") == 0) {
+        snprintf(s_cmdReq.text, sizeof(s_cmdReq.text), "profile default");
+    } else {
+        profchoice::Choice c;
+        char rate[12] = "";
+        if (!webauth::formValue(io.body, io.bodyLen, "car", c.car, sizeof(c.car)) ||
+            !profchoice::validId(c.car, strlen(c.car)))
+            return io.error(HttpStatus::BAD_REQUEST, "bad_request", "car");
+        if (!webauth::formValue(io.body, io.bodyLen, "radio", c.radio, sizeof(c.radio)) ||
+            !profchoice::validId(c.radio, strlen(c.radio)))
+            return io.error(HttpStatus::BAD_REQUEST, "bad_request", "radio");
+        if (webauth::formValue(io.body, io.bodyLen, "bitrate", rate, sizeof(rate)) && rate[0] && strcmp(rate, "0") != 0) {
+            uint32_t v = 0;
+            for (const char* p = rate; *p; p++) {
+                if (*p < '0' || *p > '9' || v > 100000000) return io.error(HttpStatus::BAD_REQUEST, "bad_request", "bitrate");
+                v = v * 10 + (uint32_t)(*p - '0');
+            }
+            c.bitrate = v;
+        }
+        const char* bad = profileCheck(c);
+        if (bad) return io.error(HttpStatus::BAD_REQUEST, "bad_request", bad);
+        if (c.bitrate) snprintf(s_cmdReq.text, sizeof(s_cmdReq.text), "profile set %s %s %lu", c.car, c.radio,
+                                (unsigned long)c.bitrate);
+        else snprintf(s_cmdReq.text, sizeof(s_cmdReq.text), "profile set %s %s", c.car, c.radio);
+    }
+    s_cmdReq.kind = NetReqKind::CONSOLE_LINE;
+    if (!diagPostRequest(s_cmdReq)) return io.error(HttpStatus::UNAVAILABLE, "busy");
+    return sendQueuedIo(io);
+}
+static esp_err_t handleProfilePost(httpd_req_t* req) { return httpWrite(req, apiProfilePost); }
+
+
 // Backup export.
 static esp_err_t apiSettingsGet(ApiIo& io) {
     static backup::Values v;                     // under s_apiLock; ~110 bytes, not on the stack
@@ -1101,12 +1261,15 @@ bool apiRegisterRoutes(httpd_handle_t server) {
            httpRegister(server, "/api/table", HTTP_GET, handleTable) &&
            httpRegister(server, "/api/keymap", HTTP_GET, handleKeymapGet) &&
            httpRegister(server, "/api/settings", HTTP_GET, handleSettingsGet) &&
+           httpRegister(server, "/api/profile", HTTP_GET, handleProfileGet) &&
            httpRegister(server, "/api/trace.log", HTTP_GET, handleTraceLog) &&
+           httpRegister(server, "/api/canarchive.log", HTTP_GET, archiveHandle) &&
            httpRegister(server, "/api/watch", HTTP_GET, watchHandle) &&
            httpRegister(server, "/api/cmd", HTTP_POST, handleCmd) &&
            httpRegister(server, "/api/keymap", HTTP_POST, handleKeymapPost) &&
            httpRegister(server, "/api/lang", HTTP_POST, handleLang) &&
            httpRegister(server, "/api/settings", HTTP_POST, handleSettingsPost) &&
+           httpRegister(server, "/api/profile", HTTP_POST, handleProfilePost) &&
            httpRegister(server, "/api/wifi", HTTP_POST, handleWifi) &&
            httpRegister(server, "/api/password", HTTP_POST, handlePassword) &&
            httpRegister(server, "/api/restart", HTTP_POST, handleRestart);
@@ -1333,6 +1496,8 @@ void apiUsbRequest(const char* line, bool tooLong) {
         case apiline::Route::SETTINGS_SET: fn = apiSettingsPost; break;
         case apiline::Route::OTA_STATUS: fn = apiOtaStatusUsb; break;
         case apiline::Route::OTA_ROLLBACK: fn = apiOtaRollbackUsb; break;
+        case apiline::Route::PROFILE: fn = apiProfileGet; break;
+        case apiline::Route::PROFILE_SET: fn = apiProfilePost; break;
         default: break;
     }
     // parse() rejects Route::NONE (403); this is only a safeguard.

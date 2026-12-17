@@ -96,6 +96,7 @@ A short map. The script itself (`firmware/tools/run_host_tests.sh`) has a commen
 | `fw_variant` | firmware variant name from the marker (`lib/core/fw_variant.h`): every environment of `platformio.ini` and the experimental transmit builds give their own name, image without the variant byte | synthetic |
 | `beep_tone` | the beep tone of `tone` (`lib/core/beep_tone.h`): stored value check, the tone played, console argument | synthetic |
 | `sleep_log` | the deep sleep log of `sleeplog` (`lib/core/sleep_log.h`): fresh record after power-on, sleeps ended by the bus or a restart, ring of the last 8, clock reset, printed lines | synthetic |
+| `can_archive` | the CAN archive (`lib/core/can_archive.h`): every change of a value kept with its exact time, snapshots every 10 s, size per hour; ring wrap-around, copies of overwritten blocks, long pauses, damaged blocks, full ID table, text lines | synthetic + `can_20261110_190421.log`, `centralka_can_20261119_150048.log` |
 | `panel_logic` | the page-independent logic of the web panel (`web/app.js`, object `LOGIC`): CAN ID filter, live view scrolling, key table, queued commands, supply voltage calibration form, API words in every dictionary. Needs Node; without it the test is skipped (exit code 0) | synthetic |
 | `golden_stream` (three passes) | the full stream to the radio, the outputs and the console, byte for byte | five recordings and four variants, see [Golden files](golden-files.md) |
 

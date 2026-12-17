@@ -219,6 +219,7 @@ nav:
       - install-in-car/radio-connection.md
       - install-in-car/first-drive.md
   - Make it yours:
+      - make-it-yours/choose-your-car.md
       - make-it-yours/porting-checklist.md
       - make-it-yours/find-your-bus.md
       - make-it-yours/record.md

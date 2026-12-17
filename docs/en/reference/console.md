@@ -169,6 +169,9 @@ The codes and what they do on the reference radio are listed in
 | `lang` | Shows the stored panel language and the languages built into this image: `[lang] panel language=pl (stored in the device); available: de,en,es,pl,ru,uk`. |
 | `lang CODE` | Stores the panel language, for example `lang pl`. Only a code from the `available` list. Stored in flash. |
 | `lang default` | Forgets the stored language: the panel opens in English. |
+| `profile` | Shows the car profile, radio protocol and bus speed of this start, the stored choice and the lists of this image: `[profile] now car=psa_aee2010 radio=xp bus=125kbit/s; stored=none`. |
+| `profile set CAR RADIO [BITRATE]` | Stores a choice, for example `profile set vw_mqb raise` or `profile set hyundai_kia none 500000`. Names from the lists of `profile`; takes effect after a restart. Refused in the transmitting builds (fixed pair) and while the car needs the device. Stored in flash. See [Choose your car](../make-it-yours/choose-your-car.md). |
+| `profile default` | Forgets the choice: after a restart the build's own car and radio. |
 | `settings` | Prints the settings backup as one JSON line without passwords: `[settings] {"v":1,"lang":"pl","vol":40,...}`. |
 | `settings import JSON` | Imports any subset of the backup fields, for example `settings import {"vol":40}`. Everything is checked first; a bad field changes nothing. `net` and `lan` are never imported. Stored in flash. |
 

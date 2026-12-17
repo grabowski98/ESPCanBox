@@ -193,6 +193,7 @@ musi mieć `Content-Length`.
 | 500 | `overflow` | odpowiedź nie zmieściła się w buforze (błąd programu: zgłoś go) |
 | 503 | `busy` | kolejka poleceń jest pełna albo dane są na chwilę zajęte; spróbuj za chwilę |
 | 503 | `not_ready` | urządzenie dopiero wystartowało i nie ma jeszcze migawki stanu (pierwsze 0,2 s) albo nie ma jeszcze hasła urządzenia |
+| 503 | `no_archive` | `/api/canarchive.log`: urządzenie nie ma archiwum CAN (brak PSRAM) |
 
 ## 2. Zapytania publiczne {#2-public-requests}
 
@@ -554,6 +555,50 @@ linie kończą się tylko znakiem `\n`:
   pobierania. Gdy w czasie pobierania ramki wypadają z pamięci, linia `# lost N frames` zaznacza
   to miejsce.
 
+### GET /api/canarchive.log {#get-apicanarchivelog}
+
+Archiwum CAN: godziny ruchu na magistrali w pamięci urządzenia (PSRAM), jako plik tekstowy
+w formacie nagrania. Firmware 2.4.0 i nowsze, wersje z siecią; starsze odpowiadają `404`.
+
+Co w nim jest: ramka tylko wtedy, gdy jej dane różnią się od poprzedniej ramki tego samego ID, oraz
+co 10 s migawka (ostatnie dane każdego ID i liczniki kontrolera). Każda zmiana wartości jest więc
+w archiwum ze swoim czasem, ale nie okres ramek. Ok. 1,5–1,8 MB na godzinę w urządzeniu (pomiar na
+dwóch nagraniach z auta, `firmware/test_host/can_archive.cpp`): 6 MB mieści ok. 3,5 h.
+Archiwum jest w RAM: restart, utrata zasilania i głęboki sen (zapłon wyłączony) je czyszczą.
+
+Strony: archiwum idzie stronami po najwyżej 32 bloki po 4 KB (do ok. 400 kB tekstu), żeby jedna
+odpowiedź była krótka, a inne zapytania panelu przechodziły między stronami.
+
+- `from` (opcjonalny): pierwszy blok strony; `0` albo brak = najstarszy blok i tylko ta strona
+  zaczyna się linią nagłówka pliku.
+- Nagłówki odpowiedzi: `X-Archive-Next` (`from` następnej strony) i `X-Archive-Head` (blok
+  zapisywany teraz). Pytaj stronę po stronie z `from` = `X-Archive-Next`, aż będzie większe niż
+  `X-Archive-Head` PIERWSZEJ strony; połącz strony po kolei. Panel robi dokładnie to.
+- `mask` jak w `/api/trace.log`.
+
+Błędy przed pierwszym bajtem: `400 bad_request` (`from` nie jest liczbą), `401`, `429`,
+`503 no_archive` (moduł nie ma PSRAM albo nie znaleziono jej przy starcie). Gdy wysyłanie już
+ruszyło, błąd kończy się zerwaniem połączenia.
+
+Nagłówki jak w `/api/trace.log`, nazwa pliku `<slug>_can_archive.log`. Całe archiwum to do ok.
+20 MB tekstu: przez własną sieć urządzenia licz około minuty.
+
+```text
+# <fw_product> 2.4.0 decoder; CAN archive: a frame only when its data change, every 10 s a snapshot of all IDs; time in seconds since the device started; archive since 0.512 s
+(734.501) can0 0E1#B0F000FCFC1EC200
+# (740.000) snapshot: received 151200, lost 0 frames since start
+(740.000) can0 0E1#B0F000FCFC1EC200
+```
+
+- Pierwsza linia: produkt, wersja, tryb i od kiedy działa archiwum; `; the oldest part was
+  overwritten`, gdy pierścień już się zawinął.
+- Migawka zaczyna się linią komentarza `# (czas) snapshot: received N, lost M frames since start`
+  (liczniki kontrolera: rosnące „lost” to ramki, które nie dotarły do urządzenia); ramki po niej
+  z tym samym czasem powtarzają ostatnie dane każdego ID.
+- `# lost N blocks (overwritten during the download)`: pierścień zawinął się między stronami albo
+  w trakcie wysyłania strony (tylko przy bardzo wolnym pobieraniu).
+- Format w pamięci urządzenia: `firmware/lib/core/can_archive.h`.
+
 ### GET /api/watch {#get-apiwatch}
 
 Linie auta dla tabletu jako jeden niekończący się strumień: dokładnie te linie, które konsola USB
@@ -722,6 +767,52 @@ którą urządzenie zapisuje) albo `keys` (błędna tabela). Inne błędy: `401`
 Odpowiedź: `{"queued":true}`. Pętla główna zapisuje pola po kolei (później, gdy auto potrzebuje
 urządzenia) i loguje `[settings] import: lang=ok vol=ok keys=ok` (`-` = nie podano, `FAILED` = błąd
 zapisu flash). Konsola USB: `settings import <JSON>`.
+
+### GET /api/profile {#get-apiprofile}
+
+Profil auta, protokół radia i prędkość magistrali CAN (od 2.4.0; nowy adres w API wersji 1, dla starszych klientów
+nic się nie zmienia). Firmware bez niego odpowiada `404`. Błędy: `401`, `429`, `503 busy` / `not_ready`.
+
+```json
+{"locked":false,"active":{"car":"psa_aee2010","radio":"xp","bitrate":125000},
+ "stored":{"car":"vw_mqb","radio":"raise","bitrate":0},"restart":true,"fallback":"none",
+ "cars":[{"id":"vw_mqb","title":"Volkswagen / Audi / Skoda / Seat MQB","bitrate":500000,
+          "bus":"...","source":"opendbc vw_mqb.dbc (MIT, Comma.ai)","experimental":true,
+          "signals":["reverse","doors","lights","speed","temp"]}],
+ "radios":[{"id":"raise","title":"Raise, Volkswagen variant (radio setting: VW Raise)","baud":38400,"experimental":true}],
+ "bitrates":[50000,100000,125000,250000,500000,1000000],
+ "live":{"reverse":{"age_ms":120,"on":false},"doors":null,"lights":{"age_ms":80,"on":true},
+         "speed":{"age_ms":40,"kmh":12.5},"temp":null,"snapshot_age_ms":150}}
+```
+
+| Pole | Znaczenie |
+|---|---|
+| `locked` | `true` w wersjach nadających (`decoder_tx_wifi*`): listy mają tylko parę z kompilacji, `POST` jest odrzucany |
+| `active` | czego używa ten start; `bitrate` w bit/s |
+| `stored` | wybór w NVS (klucz `profile`), `null` = brak (para z kompilacji); `bitrate` 0 = prędkość z profilu auta |
+| `restart` | zapisany wybór różni się od `active`: zadziała po restarcie |
+| `fallback` | dlaczego zapisany wybór nie działa: `none`, `locked` (wersja nadająca), `unknown_car`, `unknown_radio` (nazwy nie ma w tym obrazie; działa para z kompilacji) |
+| `cars`, `radios` | wszystko, co jest w tym obrazie; para z kompilacji pierwsza. `experimental` = z publicznych źródeł, niesprawdzone przy radiu (tylko nasłuch, nigdy nie steruje wyjściami 12 V). `signals`: co profil dekoduje: `reverse`, `doors`, `lights`, `speed`, `temp`, `keys`, `parking`, `steering` |
+| `bitrates` | prędkości, które przyjmuje kontroler CAN |
+| `live` | sprawdzenie sygnałów **aktywnego** profilu: ostatnia wartość i jej wiek w migawce stanu, `null` = nie widziano od startu. `doors.open`: bajt hex bitów drzwi (01 kierowca, 02 pasażer, 04 lewe tylne, 08 prawe tylne, 10 bagażnik). Dodaj `snapshot_age_ms` do `age_ms`, żeby dostać wiek teraz |
+
+Kabel USB: `api <id> GET /api/profile` (ten sam JSON).
+
+### POST /api/profile {#post-apiprofile}
+
+Zapisuje wybór. Treść: `car=<id>&radio=<id>[&bitrate=<bit/s>]` albo `reset=1` (zapomnij: para z kompilacji).
+Brak `bitrate` albo `0` = prędkość z profilu auta.
+
+Urządzenie najpierw sprawdza nazwy w tym obrazie: `400 bad_request` z `detail` `car`, `radio`, `bitrate`
+albo `locked` (wersja nadająca). Inne błędy: `401`, `403 ap_only`, `411`, `413`, `429`, `503 busy`.
+
+Odpowiedź: `{"queued":true}`. Pętla główna wykonuje potem linię konsoli `profile set <car> <radio> [<bitrate>]`
+(albo `profile default`), więc konsola USB, konsola panelu i to żądanie robią to samo; jest odrzucane, gdy auto
+potrzebuje urządzenia (wsteczny albo czujniki parkowania; zapis do flash). Zapis widać w `GET /api/profile`.
+**Działa po restarcie** (`POST /api/restart`). Kabel USB: `api <id> POST /api/profile car=...`.
+
+Zły wybór nie zaszkodzi autu: każdy profil poza własnym profilem wersji nadającej tylko słucha (kontroler CAN nawet
+nie potwierdza ramek), a profil eksperymentalny nigdy nie włącza wyjść 12 V.
 
 ### POST /api/wifi {#post-apiwifi}
 

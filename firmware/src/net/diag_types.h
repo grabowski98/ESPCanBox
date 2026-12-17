@@ -13,6 +13,7 @@
 
 #include "can_bus.h"          // CanStats
 #include "console.h"          // CON_LINE_MAX
+#include "decoder.h"          // Decoder::LiveSignals
 #include "psa_frames.h"       // psa::ParkingAid
 #include "radio_protocol.h"   // RadioInfo, RadioRxStats
 #include "radio_uart.h"       // RadioUartStats
@@ -144,6 +145,7 @@ struct StatusSnapshot {
 
     // --- sound ---
     uint8_t audioVolume = 0;         // audioVolume(), percent
+    Decoder::LiveSignals live;       // decoder.liveSignals(): signal check of the car profile (GET /api/profile)
     uint16_t toneHz = 0;             // settingsToneHz(): 0 = car profile tone
 
     // --- keys ---

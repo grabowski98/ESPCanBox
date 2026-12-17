@@ -8,6 +8,58 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-17
+
+A minor release: one image for many cars (choose the car profile, the radio protocol and the CAN bus speed in the
+panel or on the console, no compiling), 12 experimental listen-only car profiles from public frame descriptions, an
+experimental Raise (VW) radio line, a CAN archive in PSRAM and panel improvements for small windows. The console
+line formats and the panel API stay backward compatible (`FW_API_VERSION` 1); the new endpoints, commands and
+fields are additive. The transmitting builds stay fixed to their car and radio.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass. On the bench (board v2,
+USB power, no CAN bus) a local build of this tree in `decoder_wifi_v2` stored a choice, restarted with `vw_mqb` /
+`raise` at 500 kbit/s and with `hyundai_kia` / `none` at 250 kbit/s (listen only), refused an unknown car and an
+unknown bus speed over the USB `api` line, and found 6 MB of PSRAM for the CAN archive. **Not checked yet:** every
+experimental car profile and the Raise line in a car and with a radio, the CAN archive under bus load, the panel
+over Wi-Fi on real hardware, the images built by the release workflow on real hardware.
+
+### Added
+- Car and radio choice without compiling (one image for every car): panel, System tab, card **Car and radio**;
+  console `profile`, `profile set CAR RADIO [BITRATE]`, `profile default`; `GET` / `POST /api/profile`, also over
+  the USB cable (`api <id> GET /api/profile`). Stored in NVS (key `profile`), takes effect after a restart; a name
+  the image does not have falls back to the build's pair. The transmitting builds (`decoder_tx_wifi*`) stay fixed
+  to their car and radio (the transmit allow list belongs to them): their list has one entry and `POST` is refused.
+  Registry `src/profile_select.cpp`, text format `lib/core/profile_choice.h` (test `test_host/profile_choice.cpp`).
+- 12 experimental car profiles, listen only, never drive the 12 V outputs (`lib/car_dbc`): PSA AEE2004 (PSA-RE),
+  PSA AEE2010 high-speed bus, VW MQB, VW PQ, Hyundai / Kia, Toyota 2017+, Honda, Mazda 2017+, Subaru Global,
+  Chrysler / Jeep / Dodge / Ram, Ford CGEA 1.2, Mercedes E 350 2010 (opendbc, MIT). Reverse gear, doors, lights,
+  speed and outside temperature where the source has them (a signal whose meaning the source does not state is left
+  out); not checked in those cars. DBC signal reader
+  `lib/core/dbc_signal.h` (Intel and Motorola bit order), test `test_host/dbc_profiles.cpp` (frames written by hand
+  from the source layout). Guide: `docs/en/make-it-yours/choose-your-car.md`.
+- Experimental radio line Raise, Volkswagen variant (`lib/radio_raise`, id `raise`): keys `01`..`07` and doors,
+  same framing as XP; no acknowledgement. Test `test_host/radio_raise.cpp`, description `radios/raise-vw/protocol.md`.
+- Panel signal check: last value and age of reverse, doors, lights, speed and outside temperature of the active
+  profile (`Decoder::liveSignals`, field `live` of `GET /api/profile`). Texts in all six panel languages.
+- CAN archive (BUGFIX 35, step 1): the builds with network keep hours of bus traffic in the module's PSRAM
+  (up to 6 MB, about 3.5 h at 218 frames/s): a frame only when its data change, plus a snapshot of every ID and
+  the controller counters every 10 s. Download in the panel, CAN tab, **Download archive** (`GET
+  /api/canarchive.log`, the recording format, in pages of 32 blocks joined by the panel, VIN masked by default;
+  `503 no_archive` without PSRAM). Format and
+  ring without hardware in `lib/core/can_archive.h` (lock-free reading: a block is copied like a seqlock), test
+  `test_host/can_archive.cpp` (two recordings from the car: every change of a value kept with its exact time).
+  The archive is in RAM: a restart and deep sleep clear it; a copy to flash before sleep is the next step.
+- Build: PSRAM enabled in the builds with network (`-DBOARD_HAS_PSRAM`, `board_build.arduino.memory_type =
+  qio_opi` for the octal PSRAM of the N16R8 module). No PSRAM found at start = archive off, the rest runs.
+
+### Changed
+- Panel, System tab: when **Roll back to the previous one** is greyed out, a line under the buttons says why (the
+  other slot is empty, not scanned yet, holds firmware without this device's marker, will not boot, or was refused
+  by the image check). Logic `LOGIC.rollbackWhy` (test `tools/test_panel_logic.js`), texts in all six panel languages.
+- Panel: compact layout for a small window (lower than 420 px, e.g. a live app window in a car launcher, about
+  400 x 240): the header scrolls with the page, one short row of tabs, smaller status tiles, the login form fits the
+  window (password and **Log in** side by side). The full layout returns when the window grows, without a reload.
+
 ## [2.3.0] - 2026-12-14
 
 A minor release: a Wi-Fi line stream for tablets (`GET /api/watch`), a faster reverse-gear line, a steadier

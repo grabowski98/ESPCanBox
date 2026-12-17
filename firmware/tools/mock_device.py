@@ -54,6 +54,8 @@ IDENT = project_identity.load(PROJECT_DIR)
 PRODUCT = IDENT["PROJECT_FW_PRODUCT"]
 API_VERSION = 1
 VIN_IDS = (0x336, 0x3B6, 0x2B6)
+ARCHIVE_RECORDS_MAX = 400000     # CAN archive records kept by the mock (about 3 h of changes)
+ARCHIVE_SNAPSHOT_MS = 10000
 MAGIC = project_identity.fwid_marker(IDENT)
 
 LOG_LINES_MAX = 200          # line memory in the device
@@ -195,6 +197,23 @@ class PowerPolicy:
 
 
 # ---------- device ----------
+# Car and radio choice (GET / POST /api/profile, console "profile"; firmware src/profile_select.cpp). Same ids as
+# the listen-only firmware image; the mock decodes nothing, the live signals are those of the replayed PSA capture.
+PROFILE_CARS = [
+    ("psa_aee2010", "Peugeot / Citroen / DS AEE2010 (reference profile)", 125000, False,
+     ["reverse", "doors", "lights", "temp", "keys", "parking", "steering"]),
+    ("generic", "Unknown car (listen only, decodes nothing)", 125000, False, []),
+    ("psa_aee2004", "Peugeot / Citroen AEE2004 (about 2004-2010)", 125000, True, ["reverse", "doors", "lights", "speed", "temp", "keys"]),
+    ("vw_mqb", "Volkswagen / Audi / Skoda / Seat MQB", 500000, True, ["reverse", "doors", "lights", "speed", "temp"]),
+    ("hyundai_kia", "Hyundai / Kia (CAN, not CAN FD)", 500000, True, ["reverse", "lights", "speed"]),
+]
+PROFILE_RADIOS = [("xp", "XP (Simple Soft box line, FYT radios; reference)", 38400, False),
+                  ("raise", "Raise, Volkswagen variant (radio setting: VW Raise)", 38400, True),
+                  ("none", "No radio (no UART, nothing sent)", 0, False)]
+PROFILE_BITRATES = [50000, 100000, 125000, 250000, 500000, 1000000]
+PROFILE_ID_RE = re.compile(r"^[a-z0-9_]{1,23}$")
+
+
 class Device:
     def __init__(self, args, frames):
         self.args = args
@@ -207,6 +226,8 @@ class Device:
         self.tone_hz = 0             # "tone": 0 = car tone (lib/core/beep_tone.h)
         self.volume_saved = None            # stored volume (None = nothing stored, export null)
         self.ui_lang = None                 # panel language stored in the device (None = English)
+        self.profile_stored = None          # stored choice (car, radio, bitrate 0 = profile's own) or None
+        self.profile_active = ("psa_aee2010", "xp", 0)   # what this start uses (from the stored one at restart)
         self.wifi_sta = None                # name of the saved home network
         self.sta_reason = 0
         self.lan_admin = args.lan_admin
@@ -259,6 +280,12 @@ class Device:
         self.line_head = 0
         self.trace = collections.deque(maxlen=TRACE_MAX)
         self.trace_head = 0
+        # CAN archive (firmware src/net/archive.h, lib/core/can_archive.h): a frame only when its data change,
+        # a snapshot of every ID every 10 s. Kept as text records here; the real device keeps 6 MB of PSRAM.
+        self.archive = collections.deque(maxlen=ARCHIVE_RECORDS_MAX)
+        self.archive_last = {}
+        self.archive_snap_ms = 0
+        self.archive_received = 0
         self.table = {}
         self.table_overflow = 0
         self.rx = 0
@@ -320,6 +347,18 @@ class Device:
             old = self.lines.popleft()
             self.lines_bytes -= len(old[2].encode("utf-8"))
 
+    # --- CAN archive: same content as the firmware (changes + 10 s snapshots), as text records ---
+    def archive_frame(self, now, ids, hexd):
+        self.archive_received += 1
+        if now - self.archive_snap_ms >= ARCHIVE_SNAPSHOT_MS:
+            self.archive_snap_ms = now
+            self.archive.append((now, None, "%d,0" % self.archive_received))
+            for k in sorted(self.archive_last):
+                self.archive.append((now, k, self.archive_last[k]))
+        if self.archive_last.get(ids) != hexd:
+            self.archive_last[ids] = hexd
+            self.archive.append((now, ids, hexd))
+
     # --- CAN frame (from the capture or pasted with a command) ---
     def on_frame(self, cid, data, from_bus):
         now = self.now()
@@ -330,6 +369,7 @@ class Device:
         self.fps_count += 1
         if from_bus:
             self.last_bus_ms = now
+            self.archive_frame(now, ids, hexd)
             self.rx += 1
         t = self.table.get(ids)
         if t is None:
@@ -493,6 +533,7 @@ class Device:
             self.after_restart = None
             if fn:
                 fn()
+            self.profile_apply()
             # Transmit arming: valid only for the program with the same build string.
             if self.running.get("canTx", 0) and self.tx_tag == self.running["build"]:
                 self.tx_armed = True
@@ -500,6 +541,77 @@ class Device:
                 self.tx_armed = False
                 self.tx_tag = None
             self.boot_reset()
+
+    # --- car and radio choice (firmware: src/profile_select.cpp, console_cmds.cpp cmdProfile) ---
+    def profile_locked(self):
+        return self.running.get("canTx", 0) != 0
+
+    def profile_check(self, car, radio, bitrate):
+        if self.profile_locked():
+            return "locked"
+        if car not in [c[0] for c in PROFILE_CARS]:
+            return "car"
+        if radio not in [r[0] for r in PROFILE_RADIOS]:
+            return "radio"
+        if bitrate and bitrate not in PROFILE_BITRATES:
+            return "bitrate"
+        return None
+
+    def profile_apply(self):
+        st = self.profile_stored
+        if st is None or self.profile_locked() or self.profile_check(*st) is not None:
+            self.profile_active = ("psa_aee2010", "xp", 0)
+        else:
+            self.profile_active = st
+
+    def profile_bitrate(self, car, bitrate):
+        return bitrate or next(c[2] for c in PROFILE_CARS if c[0] == car)
+
+    def run_profile(self, arg):
+        car, radio, rate = self.profile_active
+        if arg:
+            if self.profile_locked():
+                self.log("[profile] refused: this build transmits on CAN, car and radio are fixed")
+                return
+            m = re.match(r"^set ([a-z0-9_]{1,23}) ([a-z0-9_]{1,23})(?: (\d{5,7}))?$", arg)
+            if arg == "default":
+                self.profile_stored = None
+            elif not m:
+                self.log("[profile] usage: profile | profile set CAR RADIO [BITRATE] | profile default; nothing changed")
+                return
+            else:
+                b = int(m.group(3) or 0)
+                bad = self.profile_check(m.group(1), m.group(2), b)
+                if bad:
+                    self.log('[profile] refused: unknown %s (see "profile"); nothing changed' % bad)
+                    return
+                self.profile_stored = (m.group(1), m.group(2), b)
+        st = self.profile_stored
+        self.log("[profile] now car=%s radio=%s bus=%dkbit/s; stored=%s" %
+                 (car, radio, self.profile_bitrate(car, rate) // 1000,
+                  "none" if st is None else "/".join([st[0], st[1]] + ([str(st[2])] if st[2] else []))))
+        if arg:
+            self.log("[profile] stored; takes effect after a restart")
+
+    def profile_json(self):
+        car, radio, rate = self.profile_active
+        st = self.profile_stored
+        active_rate = self.profile_bitrate(car, rate)
+        pending = st is not None and not self.profile_locked() and \
+            (st[0], st[1], self.profile_bitrate(st[0], st[2])) != (car, radio, active_rate)
+        now = self.now()
+        live = {"reverse": None, "doors": None, "lights": None, "speed": None, "temp": None, "snapshot_age_ms": 0}
+        if car == "psa_aee2010":
+            live["lights"] = {"age_ms": 400, "on": bool(self.lamp_on)}
+            live["reverse"] = {"age_ms": 300, "on": False}
+        return {"locked": self.profile_locked(),
+                "active": {"car": car, "radio": radio, "bitrate": active_rate},
+                "stored": None if st is None else {"car": st[0], "radio": st[1], "bitrate": st[2]},
+                "restart": pending, "fallback": "locked" if (self.profile_locked() and st) else "none",
+                "cars": [{"id": c[0], "title": c[1], "bitrate": c[2], "bus": "mock", "source": "mock",
+                          "experimental": c[3], "signals": c[4]} for c in PROFILE_CARS],
+                "radios": [{"id": r[0], "title": r[1], "baud": r[2], "experimental": r[3]} for r in PROFILE_RADIOS],
+                "bitrates": PROFILE_BITRATES, "live": live}
 
     def schedule_restart(self, reason, fn=None):
         self.restart_at = self.now() + RESTART_MS
@@ -686,6 +798,8 @@ class Device:
                         self.keymap.append((z, na))
                 self.keymap_saved = True
             self.print_map()
+        elif line == "profile" or line.startswith("profile "):
+            self.run_profile(line[8:])
         elif line == "lang" or line.startswith("lang "):
             arg = line[5:]
             if arg == "default":
@@ -1250,7 +1364,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.g_watch()
         routes = {"/api/status": self.g_status, "/api/log": self.g_log, "/api/frames": self.g_frames,
                   "/api/table": self.g_table, "/api/keymap": self.g_keymap, "/api/trace.log": self.g_trace,
-                  "/api/ota/status": self.g_ota, "/api/settings": self.g_settings}
+                  "/api/canarchive.log": self.g_canarchive,
+                  "/api/ota/status": self.g_ota, "/api/settings": self.g_settings, "/api/profile": self.g_profile}
         fn = routes.get(path)
         if fn is None:
             if path in POST_ROUTES:
@@ -1375,6 +1490,9 @@ class Handler(BaseHTTPRequestHandler):
                              "defaults": [list(p) for p in DEFAULT_MAP],
                              "lastKey": {"code": "9F", "state": 0, "ageMs": 4200} if dev.args.demo_radio else None})
 
+    def g_profile(self, q):
+        self.send_json(200, self.dev.profile_json())
+
     def g_settings(self, q):
         self.send_json(200, self.dev.export())
 
@@ -1395,6 +1513,42 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Disposition", 'attachment; filename="%s_can.log"' % IDENT["PROJECT_SLUG"])
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        for i in range(0, len(body), 4096):
+            part = body[i:i + 4096]
+            self.wfile.write(b"%X\r\n" % len(part) + part + b"\r\n")
+        self.wfile.write(b"0\r\n\r\n")
+
+    def g_canarchive(self, q):
+        """GET /api/canarchive.log: the CAN archive as text (format: docs/.../panel-api.md). The mock has a single
+        block: ?from=0/1 (or none) = everything, X-Archive-Head 1, X-Archive-Next 2; ?from=2 or more = empty."""
+        dev = self.dev
+        mask = q.get("mask") != "0"
+        frm = q.get("from", "0")
+        if not frm.isdigit():
+            return self.send_json(400, {"error": "bad_request", "detail": "from"})
+        frm = int(frm)
+        lines = []
+        if frm == 0:                       # first page: the file header line
+            lines.append("# %s %s %s; CAN archive: a frame only when its data change, every 10 s a snapshot of all IDs;"
+                         " time in seconds since the device started; archive since 0.000 s"
+                         % (PRODUCT, dev.running["version"], dev.running["mode"]))
+        for ms, ids, data in (list(dev.archive) if frm <= 1 else []):
+            if ids is None:
+                rec, lost = data.split(",")
+                lines.append("# (%d.%03d) snapshot: received %s, lost %s frames since start" % (ms // 1000, ms % 1000, rec, lost))
+            elif mask and int(ids, 16) in VIN_IDS:
+                lines.append("# masked")
+            else:
+                lines.append("(%d.%03d) can0 %s#%s" % (ms // 1000, ms % 1000, ids, data))
+        body = ("\n".join(lines) + "\n").encode("utf-8") if lines else b""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Disposition", 'attachment; filename="%s_can_archive.log"' % IDENT["PROJECT_SLUG"])
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Archive-Next", str(2 if frm <= 1 else frm))
+        self.send_header("X-Archive-Head", "1")
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
         for i in range(0, len(body), 4096):
@@ -1454,7 +1608,7 @@ class Handler(BaseHTTPRequestHandler):
             n = self.content_length()
             self.discard_body(n)
             if path in ("/", "/favicon.ico", "/api/hello", "/api/status", "/api/log", "/api/frames",
-                        "/api/table", "/api/trace.log", "/api/watch", "/api/ota/status") or path in I18N_URIS:
+                        "/api/table", "/api/trace.log", "/api/canarchive.log", "/api/watch", "/api/ota/status") or path in I18N_URIS:
                 return self.send_text(405, "Method Not Allowed")
             return self.send_text(404, "Not Found")
         with self.dev.lock:
@@ -1554,6 +1708,35 @@ class Handler(BaseHTTPRequestHandler):
             dev.ui_lang = code or None
             dev.log("[lang] from the panel: panel language=%s" % (code or "en (default)"))
         dev.queue.append(apply)
+        self.send_json(200, {"queued": True})
+
+    def p_profile(self, q):
+        dev = self.dev
+        n = self.content_length()
+        if not self.auth(n):
+            return
+        form, err = self.read_form()
+        if err:
+            return
+        if dev.profile_locked():
+            return self.send_err(400, "bad_request", "locked")
+        if form.get("reset") == "1":
+            line = "profile default"
+        else:
+            car, radio, rate = form.get("car", ""), form.get("radio", ""), form.get("bitrate", "0") or "0"
+            if not PROFILE_ID_RE.match(car):
+                return self.send_err(400, "bad_request", "car")
+            if not PROFILE_ID_RE.match(radio):
+                return self.send_err(400, "bad_request", "radio")
+            if not re.match(r"^\d{1,9}$", rate):
+                return self.send_err(400, "bad_request", "bitrate")
+            bad = dev.profile_check(car, radio, int(rate))
+            if bad:
+                return self.send_err(400, "bad_request", bad)
+            line = "profile set %s %s" % (car, radio) + (" %d" % int(rate) if int(rate) else "")
+        if len(dev.queue) >= CMD_QUEUE_MAX:
+            return self.send_err(503, "busy")
+        dev.queue.append(lambda: dev.run_cmd(line))
         self.send_json(200, {"queued": True})
 
     def p_settings(self, q):
@@ -1771,7 +1954,7 @@ class Handler(BaseHTTPRequestHandler):
 POST_ROUTES = {"/api/cmd": Handler.p_cmd, "/api/keymap": Handler.p_keymap, "/api/lang": Handler.p_lang,
                "/api/settings": Handler.p_settings, "/api/wifi": Handler.p_wifi,
                "/api/password": Handler.p_password, "/api/restart": Handler.p_restart, "/api/ota": Handler.p_ota,
-               "/api/ota/rollback": Handler.p_rollback}
+               "/api/ota/rollback": Handler.p_rollback, "/api/profile": Handler.p_profile}
 
 
 def ticker(dev):

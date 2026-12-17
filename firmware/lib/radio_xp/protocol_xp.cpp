@@ -190,4 +190,6 @@ const RadioProtocol kRadioXp = {
     xp::RATE_LIMITS, 1,
     0,                           // every XP state frame has its own number
     true,                        // commands 80 / 8A / 84 use the numbers of the reference table (vset)
+    "XP (Simple Soft box line, FYT radios; reference)",
+    false,                       // measured on the reference radio
 };

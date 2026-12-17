@@ -5,7 +5,8 @@
 #     twai_transmit_v2 (the linker removes them when nobody calls them);
 #   - the transmitting ones, decoder_tx_wifi and decoder_tx_wifi_v2: the function twai_transmit MUST be present (otherwise it
 #     is the wrong program);
-#   - in the sources (src/, lib/) the word twai_transmit may be called only in src/can_tx/can_tx_port.cpp.
+#   - in the sources (src/, lib/) the word twai_transmit may be called only in src/can_tx/can_tx_port.cpp;
+#   - only the reference car profile (lib/car_psa_aee2010) has a transmit allow list; lib/car_dbc has none.
 #
 #   bash tools/check_no_can_tx.sh      exit code 0 = all three conditions met
 #
@@ -83,6 +84,23 @@ if [ -n "$outside" ] || [ "$inside" -ne 1 ]; then
     bad=1
 else
     echo "OK     sources: twai_transmit only in src/can_tx/can_tx_port.cpp, one call"
+fi
+
+# Transmit allow lists of the car profiles (rule of 2026-12-16): only the reference profile (PSA AEE2010, frames
+# measured in its car) has one. Any other profile is listen only: a transmit list (TxAllowEntry) anywhere else in
+# lib/ or src/ fails, and every experimental profile of lib/car_dbc must leave txAllow empty (also checked per
+# profile by test_host/dbc_profiles.cpp). A list for another car needs frames verified by a recording from that car,
+# the "experimental, own risk" flag and the maintainer's consent first (docs: make-it-yours/choose-your-car.md).
+allow=$(grep -rln 'TxAllowEntry' src lib 2> /dev/null | tr -d '\r' |
+    grep -v -e '^lib/car_psa_aee2010/' -e '^lib/core/car_profile.h$' -e '^lib/core/can_tx_gate.cpp$')
+dbc_tx=$(grep -n 'txAllow\|TxAllow' lib/car_dbc/*.cpp lib/car_dbc/*.h 2> /dev/null | tr -d '\r')
+dbc_lists=$(sed -n '/#define DBC_PROFILE/,/^$/p' lib/car_dbc/profiles_dbc.cpp 2> /dev/null | grep -c 'nullptr, 0,')
+if [ -n "$allow" ] || [ -n "$dbc_tx" ] || [ "$dbc_lists" -lt 3 ]; then
+    echo "FAIL   profiles: a transmit allow list outside lib/car_psa_aee2010, or lib/car_dbc not listen only:"
+    printf '%s\n' "$allow" "$dbc_tx"
+    bad=1
+else
+    echo "OK     profiles: transmit allow list only in lib/car_psa_aee2010; lib/car_dbc profiles listen only"
 fi
 
 if [ $bad -ne 0 ]; then

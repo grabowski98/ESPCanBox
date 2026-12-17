@@ -211,6 +211,10 @@ finish net_util
 test_one settings_backup "ui_lang.cpp settings_backup.cpp json_writer.cpp"
 # Tablet app over USB: the "api" command line and "#api" responses, the "#car" / "#car2" / "#key" lines.
 test_one api_line "api_line.cpp"
+# Car and radio choice (since 2.4.0): stored text, DBC reader with the experimental profiles, Raise radio line.
+test_one profile_choice "profile_choice.cpp"
+test_one dbc_profiles "dbc_signal.cpp dbc_profile.cpp profiles_dbc.cpp profile_choice.cpp"
+test_one radio_raise "protocol_raise.cpp"
 test_one tablet_lines "tablet_lines.cpp"
 # GET /api/watch: line ring, drop notice, chunk framing and the stalled-client check.
 test_one watch_stream "watch_stream.cpp"
@@ -224,6 +228,14 @@ test_one beep_tone ""
 test_one fw_variant ""
 # Deep sleep log for "sleeplog": sleeps, wake-ups, ring of the last entries (header only).
 test_one sleep_log ""
+# CAN archive (lib/core/can_archive.h, panel download): synthetic cases, then two captures from the car
+# (every change of a value kept with its time; size per hour).
+build can_archive can_archive.cpp candump.cpp
+rm -f "$OUT/can_archive.actual.txt"
+run can_archive
+run can_archive can_20261110_190421.log
+run can_archive centralka_can_20261119_150048.log
+finish can_archive
 # Firmware update over the USB console ("ota" lines, SHA-256, session state machine) with a fake flash.
 test_one usb_ota "usb_ota.cpp fw_sha256.cpp fw_ident.cpp web_auth.cpp api_line.cpp"
 # Going back to the previous program: decision rules (Wi-Fi and USB) and the slot scan in steps.

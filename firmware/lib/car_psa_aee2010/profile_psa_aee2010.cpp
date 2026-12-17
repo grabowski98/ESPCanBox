@@ -95,4 +95,9 @@ const vehicle::CarProfile kCarPsaAee2010 = {
     psa::decodeDoors,                         // 1A1, 128
     psa::decodeSettings,                      // 260, 227, 3E1, 217, 361
     "xp",                                     // KEY_REMAP_DEFAULTS are XP key codes
+    nullptr,                                  // speed: not decoded
+    "Peugeot / Citroen / DS AEE2010 (reference profile)",
+    "LS CAN at the radio connector, 125 kbit/s (measured in the reference car)",
+    "own measurements (vehicles/peugeot-508-sw-2015)",
+    false,                                    // checked in the reference car
 };

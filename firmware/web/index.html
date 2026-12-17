@@ -170,6 +170,7 @@
         <button class="btn" id="btn-rec" type="button"></button>
         <button class="btn" id="btn-rec-save" type="button" disabled data-i18n="can.rec.save"></button>
         <button class="btn ghost" id="btn-trace-dl" type="button" data-i18n="can.trace_dl"></button>
+        <button class="btn ghost" id="btn-archive-dl" type="button" data-i18n="can.archive_dl"></button>
         <label class="check"><input type="checkbox" id="mask-vin" checked> <span data-i18n="can.mask_vin"></span></label>
       </div>
       <p class="muted small"><span id="rec-info"></span> <span data-i18n="can.table_hint"></span> <span id="can-overflow"></span></p>
@@ -300,6 +301,28 @@
       </div>
       <p id="vcal-msg" class="msg"></p>
     </form>
+    <form class="card" id="prof-form" autocomplete="off">
+      <h2><svg class="ic g-sys" aria-hidden="true"><use href="#i-chip"/></svg><span data-i18n="prof.title"></span></h2>
+      <p class="small" data-i18n="prof.help"></p>
+      <p id="prof-state"></p>
+      <p class="msg warn" id="prof-locked" hidden data-i18n="prof.locked"></p>
+      <label for="prof-car" data-i18n="prof.car"></label>
+      <select id="prof-car"></select>
+      <p class="muted small" id="prof-car-info"></p>
+      <label for="prof-radio" data-i18n="prof.radio"></label>
+      <select id="prof-radio"></select>
+      <label for="prof-bitrate" data-i18n="prof.bitrate"></label>
+      <select id="prof-bitrate"></select>
+      <h3 data-i18n="prof.live.title"></h3>
+      <p class="muted small" data-i18n="prof.live.help"></p>
+      <dl class="kv" id="prof-live"></dl>
+      <div class="toolbar push">
+        <button class="btn primary" id="btn-prof-save" type="submit" data-i18n="prof.save"></button>
+        <button class="btn ghost" id="btn-prof-reset" type="button" data-i18n="prof.reset"></button>
+        <button class="btn ghost" id="btn-prof-restart" type="button" data-i18n="ota.restart"></button>
+      </div>
+      <p id="prof-msg" class="msg"></p>
+    </form>
     <div class="card">
       <h2><svg class="ic g-fw" aria-hidden="true"><use href="#i-save"/></svg><span data-i18n="sys.backup.title"></span></h2>
       <p class="muted small" data-i18n="sys.backup.note"></p>
@@ -344,6 +367,7 @@
         <button class="btn ghost" id="btn-ota-refresh" type="button" data-i18n="ota.refresh"></button>
         <button class="btn danger" id="btn-restart" type="button" data-i18n="ota.restart"></button>
       </div>
+      <p class="muted small" id="rb-why" hidden></p>
     </div>
     <div class="card toolbar end session">
       <div class="langpick inline">

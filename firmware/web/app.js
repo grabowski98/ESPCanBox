@@ -27,6 +27,27 @@
     // is the user's choice (at the end = follow). After a size change (window resize, rotated tablet, tab
     // shown again) the position says nothing: keep what was chosen before.
     follow: function (wasOn, sameSize, atEnd) { return sameSize ? atEnd : wasOn; },
+    // Why "Roll back to the previous one" is unavailable, from GET /api/ota/status: a dictionary key, or null when
+    // the button works. The order follows the "Other slot" row: empty, not scanned, foreign, will not boot; when
+    // all of these pass, the device refused the slot after its own image check (canRollback false).
+    // CAN archive download (GET /api/canarchive.log in pages): the 'from' of the next page, or null when done.
+    // from = the page just received, next / head = its X-Archive-Next and the X-Archive-Head of the FIRST page
+    // (later blocks were written after the download started). A missing or non-advancing header ends it.
+    archiveNext: function (from, next, head) {
+      const n = Number(next), h = Number(head);
+      if (next === null || next === undefined || next === '' || !isFinite(n) || n <= from) return null;
+      if (head === null || head === undefined || head === '' || !isFinite(h) || n > h) return null;
+      return n;
+    },
+    rollbackWhy: function (st) {
+      if (!st || st.canRollback) return null;
+      const o = st.other || {};
+      if (!o.image) return 'ota.rb.why.empty';
+      if (!o.scanned) return 'ota.rb.why.not_scanned';
+      if (!o.known) return 'ota.rb.why.foreign';
+      if (!o.bootable) return 'ota.rb.why.not_bootable';
+      return 'ota.rb.why.check';
+    },
     // Key swap table [[from, to], ...] as one text, independent of the order of the rows.
     mapSig: function (map) { return map.map(function (p) { return p[0] + '=' + p[1]; }).sort().join(';'); },
     // The swap editor is refilled from the device when the user has no unsaved rows and the device
@@ -37,6 +58,32 @@
     wantState: function (seen, wanted, ageMs, limitMs) { return seen === wanted ? 'done' : ageMs > limitMs ? 'failed' : 'wait'; },
     // Adds an item to a bounded list (the oldest ones fall out).
     pushKeep: function (list, item, keep) { list.push(item); while (list.length > keep) list.shift(); },
+    // Car and radio choice (GET / POST /api/profile, docs: reference/panel-api.md). Form fields of a choice;
+    // bitrate 0 = the car profile's own speed (not sent).
+    profileForm: function (car, radio, bitrate) {
+      const f = { car: car, radio: radio };
+      if (bitrate && bitrate !== '0') f.bitrate = String(bitrate);
+      return f;
+    },
+    // Checks a choice against the lists of GET /api/profile: null = fine, else a dictionary key.
+    profileCheck: function (p, car, radio, bitrate) {
+      if (!p || p.locked) return 'prof.err.locked';
+      if (!(p.cars || []).some(function (c) { return c.id === car; })) return 'prof.err.car';
+      if (!(p.radios || []).some(function (r) { return r.id === radio; })) return 'prof.err.radio';
+      const b = Number(bitrate || 0);
+      if (b !== 0 && (p.bitrates || []).indexOf(b) < 0) return 'prof.err.bitrate';
+      return null;
+    },
+    // What a restart would start with: the stored choice when there is one, else the build's default (null).
+    profileNext: function (p) {
+      if (!p) return null;
+      return p.stored ? { car: p.stored.car, radio: p.stored.radio, bitrate: p.stored.bitrate || 0 } : null;
+    },
+    // The form already shows what is stored (nothing to save).
+    profileSame: function (p, car, radio, bitrate) {
+      const n = LOGIC.profileNext(p);
+      return !!n && n.car === car && n.radio === radio && Number(n.bitrate || 0) === Number(bitrate || 0);
+    },
     // Supply voltage calibration ("vcal", lib/core/vbat_cal.h): the meter reading typed by the user,
     // "12", "12,00" or "11.95 V" -> 12.00; null when not a number of 6-20 V (the device's own limits).
     vcalVolts: function (input) {
@@ -125,7 +172,8 @@
     car_busy: 'err.car_busy', ota_pending: 'err.ota_pending', restart_pending: 'err.restart_pending',
     no_net: 'err.no_net', mode_change: 'err.mode_change', no_rollback: 'err.no_rollback',
     length_required: 'err.length_required', too_large: 'err.too_large', locked: 'err.locked', flash: 'err.flash',
-    overflow: 'err.overflow', busy: 'err.busy', not_ready: 'err.not_ready', aborted: 'err.aborted'
+    overflow: 'err.overflow', busy: 'err.busy', not_ready: 'err.not_ready', aborted: 'err.aborted',
+    no_archive: 'err.no_archive'
   };
   // Words of GET /api/ota/status (last.result, restartReason) -> dictionary keys; "none" is handled apart.
   const OTA_RESULT = { ok: 'ota.result.ok', error: 'ota.result.error' };
@@ -371,6 +419,7 @@
         credentials: 'omit', signal: ctl.signal });
       const r = { status: res.status, data: null, text: null, blob: null };
       const ct = res.headers.get('Content-Type') || '';
+      r.headers = res.headers;
       if (opt.blob && res.status === 200) r.blob = await res.blob();
       else if (ct.indexOf('application/json') >= 0) { try { r.data = await res.json(); } catch (e) { r.data = null; } }
       else r.text = await res.text();
@@ -527,6 +576,7 @@
       b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false');
     });
     if (name === 'system' && !S.otaLoaded) loadOtaStatus();
+    if (name === 'system') { profFilled = false; pollProfile(); }
     if (name === 'can') traceFollow.pin();
     if (name === 'konsola') {
       const v = $('log-view'); v.scrollTop = v.scrollHeight; logFollow.on = true;
@@ -1232,6 +1282,39 @@
     else toast(t('can.dl_error', { err: errText(r) }), true);
   }
 
+  // CAN archive: hours of changes kept in the device's PSRAM (GET /api/canarchive.log). The device sends it in
+  // pages of 32 blocks (headers X-Archive-Next / X-Archive-Head), so that one response stays short and the
+  // other panel requests get through between pages; the pages are joined into one file here.
+  let archiveBusy = false;
+  async function downloadArchive() {
+    if (archiveBusy) return;
+    archiveBusy = true;
+    const btn = $('btn-archive-dl');
+    btn.disabled = true;
+    const mask = $('mask-vin').checked;
+    const parts = [];
+    let from = 0, head = null, err = null;
+    try {
+      for (;;) {
+        const r = await api('GET', '/api/canarchive.log?from=' + from + (mask ? '' : '&mask=0'), { blob: true, timeout: 60000 });
+        if (r.status !== 200 || !r.blob) { err = r; break; }
+        parts.push(r.blob);
+        const h = r.headers;
+        const next = LOGIC.archiveNext(from, h ? h.get('X-Archive-Next') : null, head === null && h ? h.get('X-Archive-Head') : head);
+        if (head === null && h) head = Number(h.get('X-Archive-Head'));
+        btn.textContent = t('can.archive_dl') + ' ' + parts.length;
+        if (next === null) break;
+        from = next;
+      }
+    } finally {
+      archiveBusy = false;
+      btn.disabled = false;
+      btn.textContent = t('can.archive_dl');
+    }
+    if (err === null) saveFile(IDENT.slug + '_can_archive_' + stamp() + '.log', new Blob(parts, { type: 'text/plain' }));
+    else toast(t('can.dl_error', { err: errText(err) }), true);
+  }
+
   // ---------- keys: /api/keymap ----------
   function keyName(list, code) {
     for (let i = 0; i < list.length; i++) if (list[i][0] === code) return t(list[i][1]);
@@ -1376,6 +1459,93 @@
       $('sta-pass').value = '';
     } else msg(out, errText(r), 'bad');
   }
+  // ---------- car and radio choice (GET / POST /api/profile; console "profile") ----------
+  // The choice is stored in the device and takes effect after a restart. Experimental profiles only listen:
+  // a wrong choice decodes nothing, the device never transmits on CAN because of it.
+  let profFilled = false;
+  const PROF_SIG = { reverse: 'prof.sig.reverse', doors: 'prof.sig.doors', lights: 'prof.sig.lights', speed: 'prof.sig.speed',
+    temp: 'prof.sig.temp', keys: 'prof.sig.keys', parking: 'prof.sig.parking', steering: 'prof.sig.steering' };
+  const PROF_FALLBACK = { unknown_car: 'prof.fallback.unknown_car', unknown_radio: 'prof.fallback.unknown_radio' };
+  function profOpt(sel, value, text) {
+    const o = el('option', null, text);
+    o.value = String(value);
+    sel.appendChild(o);
+  }
+  function profCarText(c) { return c.title + (c.experimental ? ' — ' + t('prof.experimental') : ''); }
+  function profCarInfo() {
+    const p = S.profile;
+    if (!p) return;
+    const c = (p.cars || []).find(function (x) { return x.id === $('prof-car').value; });
+    if (!c) { setText($('prof-car-info'), ''); return; }
+    const sig = (c.signals || []).map(function (s) { return tw(PROF_SIG, s); }).join(', ');
+    setText($('prof-car-info'), t('prof.car_info', { bus: c.bus, source: c.source, signals: sig || '—' }) +
+      (c.experimental ? ' ' + t('prof.experimental_note') : ''));
+  }
+  function renderProfile(p) {
+    S.profile = p;
+    const car = $('prof-car'), radio = $('prof-radio'), rate = $('prof-bitrate');
+    if (!profFilled) {
+      clear(car); clear(radio); clear(rate);
+      (p.cars || []).forEach(function (c) { profOpt(car, c.id, profCarText(c)); });
+      (p.radios || []).forEach(function (r) { profOpt(radio, r.id, r.title + (r.experimental ? ' — ' + t('prof.experimental') : '')); });
+      profOpt(rate, 0, t('prof.bitrate_default'));
+      (p.bitrates || []).forEach(function (b) { profOpt(rate, b, (b / 1000) + ' kbit/s'); });
+      const n = LOGIC.profileNext(p) || { car: p.active.car, radio: p.active.radio, bitrate: 0 };
+      car.value = n.car; radio.value = n.radio; rate.value = String(n.bitrate || 0);
+      if (car.value !== n.car) car.value = p.active.car;
+      if (radio.value !== n.radio) radio.value = p.active.radio;
+      profFilled = true;
+      profCarInfo();
+    }
+    [car, radio, rate, $('btn-prof-save'), $('btn-prof-reset')].forEach(function (n) { n.disabled = !!p.locked; });
+    show($('prof-locked'), !!p.locked);
+    let state = t('prof.state', { car: p.active.car, radio: p.active.radio, kbit: p.active.bitrate / 1000 });
+    if (p.restart) state += ' ' + t('prof.state_restart');
+    if (PROF_FALLBACK[p.fallback]) state += ' ' + tw(PROF_FALLBACK, p.fallback);
+    setText($('prof-state'), state);
+    const g = $('prof-live');
+    clear(g);
+    const l = p.live || {};
+    function row(k, v) { g.appendChild(el('dt', null, tw(PROF_SIG, k))); g.appendChild(el('dd', null, v)); }
+    function age(x) { return x ? ' (' + fmtAge(x.age_ms + (l.snapshot_age_ms || 0)) + ')' : ''; }
+    row('reverse', l.reverse ? yesNo(l.reverse.on) + age(l.reverse) : t('prof.live.none'));
+    row('doors', l.doors ? '0x' + l.doors.open + age(l.doors) : t('prof.live.none'));
+    row('lights', l.lights ? yesNo(l.lights.on) + age(l.lights) : t('prof.live.none'));
+    row('speed', l.speed ? dec(l.speed.kmh, 1) + ' km/h' + age(l.speed) : t('prof.live.none'));
+    row('temp', l.temp ? dec(l.temp.c, 1) + ' °C' + age(l.temp) : t('prof.live.none'));
+  }
+  async function pollProfile() {
+    const r = await api('GET', '/api/profile');
+    if (r.status === 200 && r.data && r.data.active) renderProfile(r.data);
+    else if (r.status === 404) $('prof-form').hidden = true;      // firmware before 2.4.0: no such route
+  }
+  async function profilePost(form, okKey) {
+    const out = $('prof-msg');
+    const r = await api('POST', '/api/profile', { form: form });
+    if (r.status !== 200) { msg(out, errText(r), 'bad'); return; }
+    msg(out, t('prof.sent'), '');
+    // The device stores it in the main loop (not while reverse gear or the sensors need it): read it back.
+    await new Promise(function (res) { setTimeout(res, 1500); });
+    profFilled = false;
+    await pollProfile();
+    const p = S.profile;
+    const stored = p && p.stored;
+    const ok = form.reset ? !stored : !!stored && stored.car === form.car && stored.radio === form.radio &&
+      Number(stored.bitrate || 0) === Number(form.bitrate || 0);
+    msg(out, ok ? t(okKey) : t('prof.failed'), ok ? 'ok' : 'bad');
+  }
+  function profileSave() {
+    const car = $('prof-car').value, radio = $('prof-radio').value, rate = $('prof-bitrate').value;
+    const bad = LOGIC.profileCheck(S.profile, car, radio, rate);
+    if (bad) { msg($('prof-msg'), t(bad), 'bad'); return; }
+    if (LOGIC.profileSame(S.profile, car, radio, rate)) { msg($('prof-msg'), t('prof.same'), ''); return; }
+    profilePost(LOGIC.profileForm(car, radio, rate), 'prof.saved');
+  }
+  async function profileReset() {
+    if (!await ask(t('prof.title'), t('prof.reset_ask'), t('prof.reset'), true)) return;
+    profilePost({ reset: '1' }, 'prof.reset_done');
+  }
+
   // ---------- supply voltage calibration ("vcal" over POST /api/cmd, same as the console) ----------
   // The device stores meter minus its own reading (docs: reference/console.md, vcal). /api/cmd only queues
   // the line, so the result is read from car.vbatCal in the state; a refusal (no 12 V, reverse or sensors,
@@ -1827,6 +1997,9 @@
     if (st.restartPending) row(t('ota.kv.restart'), t('ota.restart_planned', { reason: tw(RESTART_REASON, st.restartReason) }));
     box.appendChild(g);
     $('btn-rollback').disabled = !st.canRollback;
+    const why = LOGIC.rollbackWhy(st);   // an unavailable button says why
+    setText($('rb-why'), why ? t(why) : '');
+    show($('rb-why'), !!why);
   }
   async function loadOtaStatus() {
     S.otaLoaded = true;
@@ -1982,6 +2155,7 @@
     });
     on('btn-rec-save', 'click', saveRecording);
     on('btn-trace-dl', 'click', downloadDeviceTrace);
+    on('btn-archive-dl', 'click', downloadArchive);
     on('mask-vin', 'change', function () {
       Object.keys(tableRows).forEach(function (k) { tableRows[k].maskedShown = false; tableRows[k].data = ''; clear(tableRows[k].cells[5]); });
       rerenderTrace();
@@ -2006,6 +2180,10 @@
     on('pw-form', 'submit', function (e) { e.preventDefault(); changePassword(); });
     on('vcal-form', 'submit', function (e) { e.preventDefault(); vcalSend(); });
     on('btn-vcal-reset', 'click', vcalReset);
+    on('prof-form', 'submit', function (e) { e.preventDefault(); profileSave(); });
+    on('prof-car', 'change', profCarInfo);
+    on('btn-prof-reset', 'click', profileReset);
+    on('btn-prof-restart', 'click', function () { restart(function (text, kind) { msg($('prof-msg'), text, kind); }); });
     on('btn-set-export', 'click', exportSettings);
     on('btn-set-import', 'click', function () { $('set-file').click(); });
     on('set-file', 'change', importSettings);
@@ -2024,6 +2202,7 @@
     loop(pollFrames, 500, function () { return S.tab === 'can' || rec.on; });
     loop(pollTable, 1000, function () { return S.tab === 'can'; });
     loop(pollKeymap, 1000, function () { return S.tab === 'radio'; });
+    loop(pollProfile, 2000, function () { return S.tab === 'system'; });
     helloLoop();
 
     applyI18n();

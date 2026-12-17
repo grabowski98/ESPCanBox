@@ -34,9 +34,11 @@
 #include "console_cmds.h"
 #include "decoder.h"
 #include "net/api_usb.h"
+#include "net/archive.h"
 #include "net/net.h"
 #include "net/ota_usb.h"
 #include "outputs.h"
+#include "profile_select.h"
 #include "radio_uart.h"
 #include "settings.h"
 #include "sleep_ctrl.h"
@@ -86,6 +88,7 @@ static void decoderLog(const char* line) { conPrintf("%s", line); }
 // it does not extend the device's awake time or Wi-Fi operation (net.h).
 void handleFrame(const CanFrame& f, uint32_t now, bool fromBus) {
     netOnCanFrame(f, now);                 // preview in the panel; does not wait (empty in the program without network)
+    if (fromBus) archiveOnFrame(f, now);   // CAN archive in PSRAM: only bus traffic (empty without network)
     if (app.dumpCan) {                         // line format as in sniffer logs: can0 ID#DATA
         // USB only: approx. 218 lines per second would push all other lines out of the panel.
         conUsbPrintf("(%lu.%03lu) can0 %03lX#", (unsigned long)(now / 1000), (unsigned long)(now % 1000),
@@ -128,10 +131,13 @@ void setup() {
     // Settings from NVS (volume, button table, Wi-Fi). false = NVS unavailable: we run
     // on default values, like a program without settings.
     bool settingsOk = settingsBegin();
+    // Car profile, radio protocol and bus speed of this start: the build's pair or the stored choice (NVS).
+    // Before the Decoder, the CAN controller and the radio UART: all three take it from here.
+    profileSelectBegin();
     DecoderConfig dcfg;
     dcfg.decoderMode = DECODER_MODE;
-    dcfg.car = &CAR_PROFILE_SELECTED;          // -DCAR_PROFILE (config.h), default PSA AEE2010
-    dcfg.radio = &RADIO_PROTOCOL_SELECTED;     // -DRADIO_PROTOCOL (config.h), default XP
+    dcfg.car = &activeCar();                  // -DCAR_PROFILE or the stored choice (profile_select.h)
+    dcfg.radio = &activeRadio();               // -DRADIO_PROTOCOL or the stored choice
     decoder.begin(dcfg, decoderLog);
     decoder.attachParkDiag(&s_parkDiag, sleepWokeFromBus());   // counts the wake-up, compares the state once
     sleepLogBegin();               // deep sleep log: ends the last sleep entry ("sleeplog")
@@ -181,17 +187,17 @@ void setup() {
 #define TX_FRAMES_TEXT "15B"
 #endif
     conPrintf("# " PROJECT_NAME ". CAN %lu kbit/s, TRANSMIT " TX_FRAMES_TEXT ": built, armed=%u. Mode: %s.\n",
-              (unsigned long)(CAR_PROFILE_SELECTED.canBitrate / 1000), app.txArmed,
+              (unsigned long)(activeBitrate() / 1000), app.txArmed,
               DECODER_MODE ? "DECODER (sends to the radio, drives ACC)" : "alongside the box (sends nothing)");
     conPrintf("# CAN controller: %s\n", canListenOnly() ? "LISTEN ONLY (transmit disarmed)"
                                                        : "NORMAL, transmitter closed outside the window of one " TX_FRAMES_TEXT " frame");
     if (!txPortOk) conPrintln("# ERROR: the transmitter window timer was not created, transmit stays disarmed");
 #else
     conPrintf("# " PROJECT_NAME ". CAN %lu kbit/s LISTEN ONLY. Mode: %s.\n",
-              (unsigned long)(CAR_PROFILE_SELECTED.canBitrate / 1000),
+              (unsigned long)(activeBitrate() / 1000),
               DECODER_MODE ? "DECODER (sends to the radio, drives ACC)" : "alongside the box (sends nothing)");
 #endif
-    conPrintf("# profile: car=%s radio=%s board=%s\n", CAR_PROFILE_SELECTED.id, RADIO_PROTOCOL_SELECTED.id, BOARD_NAME);
+    conPrintf("# profile: car=%s radio=%s board=%s\n", activeCar().id, activeRadio().id, BOARD_NAME);
     if (txTagDropped) conPrintln("# CAN transmit arming stored by another program: cleared");
     const FwIdent& id = fwIdent();
     conPrintf("# version: %s %s, built %s, network=%s, volume=%u%%\n", id.product, id.version, id.build,
@@ -217,6 +223,7 @@ void setup() {
     // Network (only *_wifi environments; without network both functions are empty). At the end of setup(): netBegin
     // enables the main loop time watchdog (5 s), and earlier delay() calls would bring it needlessly closer.
     apiUsbBegin();                // lock shared by the panel and the USB "api" command, before the web server starts
+    archiveBegin(millis());       // CAN archive: takes its PSRAM once, here (off without PSRAM; net/archive.h)
     netBegin();
     netBootCheck(app.canOk && app.audioOk && app.radioOk);    // may not return: rollback of a faulty program
 }
@@ -233,8 +240,8 @@ static void usbBannerAgain(uint32_t now) {
     conUsbPrintf("# USB host back. version: %s %s, built %s, network=%s, mode=%s, up %lu s\n", id.product, id.version,
                  id.build, id.net ? "yes" : "no", DECODER_MODE ? "DECODER" : "alongside the box",
                  (unsigned long)(now / 1000));
-    conUsbPrintf("# profile: car=%s radio=%s board=%s; commands: help\n", CAR_PROFILE_SELECTED.id,
-                 RADIO_PROTOCOL_SELECTED.id, BOARD_NAME);
+    conUsbPrintf("# profile: car=%s radio=%s board=%s; commands: help\n", activeCar().id,
+                 activeRadio().id, BOARD_NAME);
 }
 
 // ---------- main loop ----------
@@ -269,7 +276,7 @@ void loop() {
     drv.audio = app.audioOk;
     drv.radio = app.radioOk;
     // The car profile must allow the 12 V outputs (CarProfile::powerOutputs; generic: never).
-    if (outputsAllowed(DECODER_MODE, drv, CAR_PROFILE_SELECTED.powerOutputs)) outputsSetRadio(po.acc, po.illumination, po.reverse);
+    if (outputsAllowed(DECODER_MODE, drv, activeCar().powerOutputs)) outputsSetRadio(po.acc, po.illumination, po.reverse);
     else outputsAllOff();
 
     radioUartPoll(now, decoder);
@@ -295,6 +302,12 @@ void loop() {
 
     // --- CAN controller supervision: state read once per second, a line only on change ---
     // Switches nothing: the 12 V outputs still follow the ignition from the last fresh 0F6 frames.
+    // --- CAN archive: a snapshot with the controller counters every 10 s (net/archive.h; empty without network) ---
+    if (archiveSnapshotDue(now)) {
+        const CanStats cs = canStats();
+        archiveSnapshot(now, cs.received, cs.missed + cs.overrun);
+    }
+
     if (canHealthPoll(now)) {
         const CanHealthInfo& h = canHealth();
         conPrintf("[can] controller: state=%s tec=%u rec=%u\n", canHealthStateName(), h.tec, h.rec);

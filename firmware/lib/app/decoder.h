@@ -201,6 +201,20 @@ public:
     const vehicle::ClimateState& climate() const { return climate_; }
     const vehicle::VehicleSettings& vehicleSettings() const { return settings_; }
     bool doorSwap() const { return doorSwap_; }                  // side swap for the radio (console "doorswap")
+    // Signal check of the car profile (panel "Car and radio", GET /api/profile): the last value each decode
+    // function of the profile gave, and when. Only frames from the bus count. Read only, changes nothing.
+    struct LiveSignals {
+        bool haveReverse = false, reverse = false;
+        bool haveLights = false, lights = false;
+        bool haveDoors = false;
+        uint8_t doors = 0;                // vehicle::DOOR_* bits of the open doors
+        bool haveSpeed = false;
+        uint16_t centiKmh = 0;            // 0.01 km/h
+        bool haveTemp = false;
+        int16_t halfDegC = 0;
+        uint32_t reverseMs = 0, lightsMs = 0, doorsMs = 0, speedMs = 0, tempMs = 0;   // time of the last value
+    };
+    const LiveSignals& liveSignals() const { return live_; }
     // Data bytes 1..5 of the last car state frame built for the radio (XP frame 38 DATA[1..5]: setting states).
     // All zeros until the radio protocol has built one (radio "none": always zeros).
     const uint8_t* settings38() const { return carStateFrame_.data + 1; }
@@ -249,6 +263,7 @@ private:
     // Last ignition / reverse state decoded through the profile (CarProfile::decodeBody), for the
     // "[car] reverse" line. For PSA AEE2010 the same value as CarModel's body (both take every decoded 0F6).
     vehicle::BodyState body_;
+    LiveSignals live_;               // signal check (liveSignals)
     bool haveBody_ = false;          // decodeBody accepted a frame (any profile)
     uint32_t bodyMs_ = 0;            // time of that frame
 

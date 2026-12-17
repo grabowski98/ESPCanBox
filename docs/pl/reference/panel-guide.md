@@ -101,7 +101,9 @@ je tam tylko wtedy, gdy zmieniasz nazwę projektu.
   zakładki CAN, bo ona dodatkowo odpytuje urządzenie).
 
 - **Zakładki**: Pulpit, CAN, Radio, Konsola, System; na telefonie są na dole, a na szerokim ekranie
-  pod górnym paskiem. Karta przeglądarki w tle nie odpytuje urządzenia.
+  pod górnym paskiem. Karta przeglądarki w tle nie odpytuje urządzenia. W oknie niższym niż ok.
+  420 px (np. okienko aplikacji na żywo w launcherze samochodowym) panel przechodzi w układ
+  kompaktowy: jeden niski rząd zakładek, mniejsze kafelki stanu, logowanie mieszczące się w oknie.
 
 [![Pulpit na telefonie](../../assets/screenshots/pl/panel-phone-dashboard.png)](../../assets/screenshots/pl/panel-phone-dashboard.png) [![Konsola na telefonie](../../assets/screenshots/pl/panel-phone-console.png)](../../assets/screenshots/pl/panel-phone-console.png)
 
@@ -197,8 +199,11 @@ radia i jego wynik, liczniki i włączone pozycje ustawień.
   i ramki przepadają.
 - **Pobierz z urządzenia (ok. 9 s)**: pobiera ramki, które są jeszcze w pamięci urządzenia
   (`/api/trace.log`).
+- **Pobierz archiwum (do ok. 3,5 h)**: archiwum CAN (`/api/canarchive.log`): każda zmiana wartości
+  od wybudzenia urządzenia, z ostatnich kilku godzin, plus migawka wszystkich ID co 10 s. Głęboki sen
+  (dłużej wyłączony zapłon) i restart je czyszczą, więc pobierz je wcześniej.
 - **maskuj VIN** (domyślnie włączone): ukrywa dane ramek z numerem VIN (`336`, `3B6`, `2B6`) na
-  ekranie i w obu pobieranych plikach. Zostaw tę opcję włączoną, gdy udostępniasz zrzut ekranu
+  ekranie i w pobieranych plikach. Zostaw tę opcję włączoną, gdy udostępniasz zrzut ekranu
   albo plik.
 - **Tabela ramek**: jeden wiersz na każdy identyfikator: ID, nazwa (z profilu auta), okres, liczba,
   wiek i ostatnie dane. Osobna uwaga mówi, ile identyfikatorów nie zmieściło się w tabeli.
@@ -328,7 +333,8 @@ radio zgłasza wyłączenie i włączenie (`81 00`, potem cztery razy `81 01`; z
 
 **Powrót do poprzedniego programu:** urządzenie ma dwa miejsca na program, a po aktualizacji
 program, który działał wcześniej, zostaje w drugim miejscu (wiersz „Drugie miejsce” w stanie
-pokazanym wyżej). **Wróć do poprzedniego** uruchamia go ponownie; urządzenie się restartuje. Inne przyciski:
+pokazanym wyżej). **Wróć do poprzedniego** uruchamia go ponownie; urządzenie się restartuje. Gdy przycisk jest wyszarzony, linia
+pod przyciskami mówi dlaczego (puste miejsce, jeszcze niesprawdzone, cudzy albo uszkodzony program). Inne przyciski:
 **Odśwież stan**, **Restart urządzenia**.
 
 > [!CAUTION]

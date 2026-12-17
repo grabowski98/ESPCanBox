@@ -92,7 +92,9 @@ The name of the network and the `.local` name come from `ap_ssid_prefix` and `md
   tab, which adds polling of the device).
 
 - **Tabs**: Dashboard, CAN, Radio, Console, System, at the bottom on a phone and under the top bar
-  on a wide screen. A tab in the background of the browser does not poll the device.
+  on a wide screen. A tab in the background of the browser does not poll the device. In a window
+  lower than about 420 px (for example a live app window in a car launcher) the panel switches to a
+  compact layout: one short row of tabs, smaller status tiles, a login form that fits the window.
 
 [![Dashboard on a phone](../../assets/screenshots/panel-phone-dashboard.png)](../../assets/screenshots/panel-phone-dashboard.png) [![Console on a phone](../../assets/screenshots/panel-phone-console.png)](../../assets/screenshots/panel-phone-console.png)
 
@@ -187,8 +189,11 @@ of a lock), the last radio command with its result, the counters and the enabled
   works while the panel tab stays visible: a hidden browser tab stops polling and frames get lost.
 - **Download from the device (approx. 9 s)**: downloads the frames that are still in the device
   memory (`/api/trace.log`).
+- **Download archive (up to approx. 3.5 h)**: the CAN archive (`/api/canarchive.log`): every change
+  of a value since the device woke up, for the last few hours, plus a snapshot of all IDs every 10 s.
+  Deep sleep (ignition off for a while) and a restart clear it, so download it before that.
 - **mask VIN** (on by default): hides the data of the frames that carry the VIN (`336`, `3B6`,
-  `2B6`) on the screen and in both downloads. Keep it on when you share a screenshot or a file.
+  `2B6`) on the screen and in the downloads. Keep it on when you share a screenshot or a file.
 - **Frame table**: one row per identifier with ID, name (from the car profile), period, count, age
   and the last data. A note shows how many IDs did not fit in the table.
 - **Live preview**: the newest frames.
@@ -316,7 +321,8 @@ report switching off and on (`81 00`, then `81 01` four times; measured, author'
 
 **Return to the previous firmware:** the device has two firmware slots, and after an update the
 firmware that ran before stays in the other slot (row "Other slot" of the state above).
-**Roll back to the previous one** starts it again; the device restarts. Other buttons:
+**Roll back to the previous one** starts it again; the device restarts. When the button is greyed out, a line
+under the buttons says why (empty slot, not checked yet, foreign or damaged firmware). Other buttons:
 **Refresh state**, **Restart the device**.
 
 > [!CAUTION]

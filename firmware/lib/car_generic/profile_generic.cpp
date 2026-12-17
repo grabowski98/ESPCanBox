@@ -19,4 +19,10 @@ const vehicle::CarProfile kCarGeneric = {
     // no car data for the radio screen: steering, trip, outside temperature, economy mode, climate,
     // doors, vehicle settings
     nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr,             // key remap protocol: none
+    nullptr,             // no speed
+    "Unknown car (listen only, decodes nothing)",
+    "any; 125 kbit/s by default (lib/car_generic/profile_generic.cpp)",
+    "-",
+    false,
 };

@@ -1,0 +1,104 @@
+### dbc_profiles
+ok   intel 16 at 32 = bytes 4-5 little endian
+ok   motorola 16 at 23 = bytes 2-3 big endian
+ok   motorola 12 at 7 = byte 0 + high nibble of byte 1
+ok   intel 12 at 16 = byte 2 + low nibble of byte 3
+ok   motorola 6 at 13 = byte 1 bits 5-0
+ok   intel 15 at 17
+ok   single bits 63 and 62 of byte 7 (BC)
+ok   motorola 9 at 24 crosses into byte 4
+ok   id 0 = no signal
+ok   other frame
+ok   frame too short (needs byte 5)
+ok   frame just long enough
+ok   intel running past byte 7
+ok   motorola running past byte 7
+ok   longer than 32 bits
+ok   zero length
+ok   raw of a missing signal = 0
+ok   psa_aee2004: experimental, listen only, no 12 V outputs, described
+ok   psa_aee2004: LS 125 kbit/s
+ok   psa_aee2004: reverse on 0F6, off with the other value
+ok   psa_aee2004: MAIN_STATUS 1 + POWERTRAIN 2 = engine
+ok   psa_aee2004: MAIN_STATUS 1 = ignition on
+ok   psa_aee2004: MAIN_STATUS 0 = off
+ok   psa_aee2004: MAIN_STATUS 2 (starter) = transition
+ok   psa_aee2004: doors 0xF8
+ok   psa_aee2004: doors closed again
+ok   psa_aee2004: lights on from 128
+ok   psa_aee2004: lights off with zeros
+ok   psa_aee2004: speed 100.00 km/h from 0B6
+ok   psa_aee2004: outside temperature 10 half degrees from 0F6
+ok   psa_aee2004: 6 keys in 21F
+ok   psa_aee2010_hs: experimental, listen only, no 12 V outputs, described
+ok   psa_aee2010_hs: reverse on 412, off with the other value
+ok   psa_aee2010_hs: doors 0xC0
+ok   psa_aee2010_hs: doors closed again
+ok   psa_aee2010_hs: speed 100.00 km/h from 38D
+ok   psa_aee2010_hs: outside temperature 10 half degrees from 5B2
+ok   vw_mqb: experimental, listen only, no 12 V outputs, described
+ok   vw_mqb: reverse on 65A, off with the other value
+ok   vw_mqb: doors 0xF8
+ok   vw_mqb: doors closed again
+ok   vw_mqb: lights on from 3D5
+ok   vw_mqb: lights off with zeros
+ok   vw_mqb: speed 100.00 km/h from 0FD
+ok   vw_mqb: outside temperature 10 half degrees from 6B7
+ok   vw_pq: experimental, listen only, no 12 V outputs, described
+ok   vw_pq: reverse on 390, off with the other value
+ok   vw_pq: doors 0xF8
+ok   vw_pq: doors closed again
+ok   vw_pq: lights on from 390
+ok   vw_pq: lights off with zeros
+ok   vw_pq: speed 100.00 km/h from 1A0
+ok   vw_pq: outside temperature 10 half degrees from 420
+ok   hyundai_kia: experimental, listen only, no 12 V outputs, described
+ok   hyundai_kia: reverse on 367, off with the other value
+ok   hyundai_kia: lights on from 541
+ok   hyundai_kia: lights off with zeros
+ok   hyundai_kia: speed 100.00 km/h from 52A
+ok   hyundai_kia: no door signal, no door decoder (panel lists no doors)
+ok   toyota_2017: experimental, listen only, no 12 V outputs, described
+ok   toyota_2017: reverse on 3BC, off with the other value
+ok   toyota_2017: doors 0xF0
+ok   toyota_2017: doors closed again
+ok   toyota_2017: lights on from 622
+ok   toyota_2017: lights off with zeros
+ok   toyota_2017: speed 100.00 km/h from 0B4
+ok   honda: experimental, listen only, no 12 V outputs, described
+ok   honda: no reverse signal
+ok   honda: doors 0xF8
+ok   honda: doors closed again
+ok   honda: lights on from 37B
+ok   honda: lights off with zeros
+ok   honda: speed 100.00 km/h from 309
+ok   mazda_2017: experimental, listen only, no 12 V outputs, described
+ok   mazda_2017: reverse on 228, off with the other value
+ok   mazda_2017: doors 0xF8
+ok   mazda_2017: doors closed again
+ok   mazda_2017: speed 100.00 km/h from 202
+ok   mazda_2017: outside temperature -86 half degrees from 420
+ok   subaru_global: experimental, listen only, no 12 V outputs, described
+ok   subaru_global: doors 0xF8
+ok   subaru_global: doors closed again
+ok   subaru_global: lights on from 3AC
+ok   subaru_global: lights off with zeros
+ok   subaru_global: speed 93.60 km/h from 139
+ok   stellantis_us: experimental, listen only, no 12 V outputs, described
+ok   stellantis_us: reverse on 170, off with the other value
+ok   stellantis_us: doors 0xF8
+ok   stellantis_us: doors closed again
+ok   stellantis_us: speed 100.00 km/h from 11C
+ok   ford_cgea12: experimental, listen only, no 12 V outputs, described
+ok   ford_cgea12: 125 kbit/s assumed
+ok   ford_cgea12: doors 0xF8
+ok   ford_cgea12: doors closed again
+ok   ford_cgea12: lights on from 3C3
+ok   ford_cgea12: lights off with zeros
+ok   ford_cgea12: speed 100.00 km/h from 425
+ok   ford_cgea12: outside temperature 10 half degrees from 41A
+ok   mercedes_e350_2010: experimental, listen only, no 12 V outputs, described
+ok   mercedes_e350_2010: doors 0xF0
+ok   mercedes_e350_2010: doors closed again
+0 failures
+### code=0

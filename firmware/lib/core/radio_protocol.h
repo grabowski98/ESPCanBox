@@ -230,4 +230,8 @@ struct RadioProtocol {
     // vehicle settings change and prints them as such. false (default) = the Decoder does not interpret them:
     // there is no car-neutral command path yet (ROADMAP), so it only reports "not supported" on the console.
     bool commandsUseVsetNumbers;
+    // Run-time choice (panel "Car and radio"): name in the panel (nullptr = id) and whether the protocol is taken
+    // from public descriptions and unchecked on a radio with this firmware. May be left out of an initializer.
+    const char* title;
+    bool experimental;
 };

@@ -155,6 +155,17 @@ struct CarProfile {
     // defaults 9F->9B and 21->1F reached a custom protocol). nullptr = codes of whichever protocol is built
     // (a profile written for one's own radio). May be left out of an initializer (then nullptr).
     const char* keyRemapProtocol;
+
+    // ---- run-time choice of the profile (src/profile_select.h, panel "Car and radio") ----
+    // Every field below may be left out of an initializer (then nullptr / false).
+    // Vehicle speed in 0.01 km/h (shown in the panel's signal check; no radio frame uses it yet).
+    bool (*decodeSpeed)(const CanFrame& f, uint16_t& centiKmh);
+    const char* title;     // name in the panel, e.g. "Volkswagen MQB (2013+)"; nullptr = id
+    const char* bus;       // which bus and speed the signals come from, as the source states it
+    const char* source;    // where the frame layout comes from (project, file, licence)
+    // true = taken from a public database and NOT checked in a car with this firmware: the panel marks it
+    // "experimental", and its signals are listen-only data (powerOutputs must be false).
+    bool experimental;
 };
 
 }  // namespace vehicle
