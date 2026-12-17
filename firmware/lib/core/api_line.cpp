@@ -23,12 +23,14 @@ Route route(const char* path, size_t routeLen, bool post) {
         if (is("/api/trace.log")) return Route::TRACE;
         if (is("/api/settings")) return Route::SETTINGS;
         if (is("/api/ota/status")) return Route::OTA_STATUS;
+        if (is("/api/profile")) return Route::PROFILE;
     } else {
         if (is("/api/cmd")) return Route::CMD;
         if (is("/api/keymap")) return Route::KEYMAP_SET;
         if (is("/api/lang")) return Route::LANG;
         if (is("/api/settings")) return Route::SETTINGS_SET;
         if (is("/api/ota/rollback")) return Route::OTA_ROLLBACK;
+        if (is("/api/profile")) return Route::PROFILE_SET;
     }
     return Route::NONE;
 }

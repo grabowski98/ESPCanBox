@@ -177,6 +177,9 @@ Kody i to, co robią w radiu wzorcowym, są na stronach [Protokół XP](xp-proto
 | `lang` | Pokazuje zapisany język panelu i języki wbudowane w ten obraz: `[lang] panel language=pl (stored in the device); available: de,en,es,pl,ru,uk`. |
 | `lang CODE` | Zapisuje język panelu, na przykład `lang pl`. Tylko kod z listy `available`. Zapisywane we flash. |
 | `lang default` | Zapomina zapisany język: panel otwiera się po angielsku. |
+| `profile` | Pokazuje profil auta, protokół radia i prędkość magistrali tego startu, zapisany wybór i listy tego obrazu: `[profile] now car=psa_aee2010 radio=xp bus=125kbit/s; stored=none`. |
+| `profile set CAR RADIO [BITRATE]` | Zapisuje wybór, na przykład `profile set vw_mqb raise` albo `profile set hyundai_kia none 500000`. Nazwy z list polecenia `profile`; działa po restarcie. Odrzucane w wersjach nadających (stała para) i gdy auto potrzebuje urządzenia. Zapisywane we flash. Zobacz [Wybierz swoje auto](../make-it-yours/choose-your-car.md). |
+| `profile default` | Zapomina wybór: po restarcie auto i radio z kompilacji. |
 | `settings` | Wypisuje kopię ustawień jako jedną linię JSON bez haseł: `[settings] {"v":1,"lang":"pl","vol":40,...}`. |
 | `settings import JSON` | Wczytuje dowolny podzbiór pól kopii, na przykład `settings import {"vol":40}`. Urządzenie najpierw sprawdza wszystko; błędne pole niczego nie zmienia. `net` i `lan` nigdy nie są wczytywane. Zapisywane we flash. |
 

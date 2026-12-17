@@ -1,0 +1,21 @@
+### radio_raise
+ok   table: id raise, 38400 baud, experimental, described
+ok   table: no acknowledgement, no power, parking or version frame
+ok   key codes 01..07
+ok   keys without a Raise code are not sent
+ok   key frame built
+ok   volume + pressed = 2E 20 02 01 01 DB
+ok   volume + released = 2E 20 02 01 00 DC
+ok   held (2) is sent as pressed (1)
+ok   doors unknown: no frame
+ok   doors frame built
+ok   driver + boot = 2E 41 02 01 11 AA
+ok   side swap: driver door reported as front right
+ok   front right + both rear = 0E
+ok   parser: valid frame
+ok   parser: bad checksum counted, no frame
+ok   parser: a frame cut by a 100 ms pause is dropped, the next one is read
+ok   parser: noise before the header is skipped, the frame is read
+ok   frame from the radio: counted as unknown, nothing used
+0 failures
+### code=0

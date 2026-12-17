@@ -1,0 +1,70 @@
+### can_archive
+--- too little memory ---
+OK    less than MIN_BLOCKS blocks: off
+OK    off: nothing written, nothing to copy
+--- ring wrap-around: 4 blocks ---
+OK    4 blocks
+OK    nothing written after the last block
+OK    oldest = head - 3
+OK    an overwritten block cannot be copied
+OK    a future block cannot be copied
+OK    the 4 blocks in the ring are valid
+OK    the newest record is the last frame
+OK    records in time order across blocks
+--- seqlock: the block is overwritten while a reader holds its number ---
+OK    the old number now gives 0 (block reused)
+OK    the block being written grows by one record
+--- a pause longer than 65.5 s starts a new block ---
+OK    times kept exactly over long pauses
+OK    two pauses = two new blocks
+--- unchanged data, lengths, snapshot ---
+OK    3 written, 2 skipped
+OK    3 frames + counters + 2 repeated IDs
+OK    lengths 7 and 0 kept
+OK    counters record at 10 s: received 5, lost 2
+OK    snapshot frames marked as repeats
+--- more IDs than the table: the rest is always written ---
+OK    second round: 128 known IDs skipped, 72 others written again
+--- damaged blocks ---
+OK    wrong magic: rejected
+OK    shorter than a header: rejected
+OK    length 9: reading stops
+OK    a record cut by the length is not read
+--- text lines ---
+(12.345) can0 0F6#A0A1A2A3A4A5A6A7
+OK    frame line
+OK    the line reads back as a capture line
+OK    masked = true: "# masked"
+OK    masked = false: the frame is written
+OK    zero length
+# (12.345) snapshot: received 10000, lost 3 frames since start
+OK    counters line
+OK    the counters line is a comment for capture readers
+OK    unknown special record: nothing
+OK    buffer shorter than TEXT_LINE_MAX: nothing
+OK (0 failed)
+### code=0
+### can_archive can_20261110_190421.log
+OK    writer on
+OK    every block copied and valid
+OK    every change of a value is in the archive, with its time, in order
+OK    counters: written = changes, skipped = the rest
+OK    one snapshot every 10 s
+OK    snapshot counters: frames received, growing, none lost
+OK    snapshots repeat the known IDs
+      186700 frames, 70 IDs, 856 s: 29903 changes (16.0 %), 85 snapshots, 101 blocks of 4 KB
+      about 1.74 MB per hour; 6 MB hold about 3.5 h
+OK (0 failed)
+### code=0
+### can_archive centralka_can_20261119_150048.log
+OK    writer on
+OK    every block copied and valid
+OK    every change of a value is in the archive, with its time, in order
+OK    counters: written = changes, skipped = the rest
+OK    one snapshot every 10 s
+OK    snapshot counters: frames received, growing, none lost
+OK    snapshots repeat the known IDs
+      169945 frames, 47 IDs, 992 s: 29866 changes (17.6 %), 99 snapshots, 98 blocks of 4 KB
+      about 1.46 MB per hour; 6 MB hold about 4.1 h
+OK (0 failed)
+### code=0

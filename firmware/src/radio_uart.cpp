@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "console.h"
+#include "profile_select.h"
 
 // UART1 of the ESP32-S3 chip. UART0 stays for the USB-UART bridge on the module, and the console goes over
 // native USB, so UART1 is free.
@@ -12,7 +13,7 @@ static HardwareSerial& port = Serial1;
 
 // Parser of the frames from the radio: the one of the selected protocol (RadioProtocol::rxParser, a static
 // instance in the protocol library). nullptr = the protocol receives nothing: bytes are read and dropped.
-static RadioRxParser* const parser = RADIO_PROTOCOL_SELECTED.rxParser;
+static RadioRxParser* parser = nullptr;   // set in radioUartBegin (activeRadio(), src/profile_select.h)
 static const RadioRxStats noRxStats;
 static RadioUartStats stats;
 static bool txEnabled = false;
@@ -32,9 +33,10 @@ static RadioRxClock rxClock;
 
 bool radioUartBegin(bool enableTx) {
     txEnabled = enableTx;
+    parser = activeRadio().rxParser;
     // Radio protocol without a UART (RADIO_PROTOCOL=NONE): the port is not started and no pin
     // is assigned, so nothing can be sent. Not an error: the device simply has no radio.
-    if (RADIO_PROTOCOL_SELECTED.uartBaud == 0) {
+    if (activeRadio().uartBaud == 0) {
         txEnabled = false;
         started = false;
         return true;
@@ -42,7 +44,7 @@ bool radioUartBegin(bool enableTx) {
     port.setRxBufferSize(512);      // before begin(); the longest frame has 37 bytes
     // Third and fourth parameter: RX and TX pin. TX = -1: the port gets no output,
     // so in "beside the box" mode it physically cannot send anything.
-    port.begin(RADIO_PROTOCOL_SELECTED.uartBaud, SERIAL_8N1, PIN_RADIO_RX, enableTx ? PIN_RADIO_TX : -1);
+    port.begin(activeRadio().uartBaud, SERIAL_8N1, PIN_RADIO_RX, enableTx ? PIN_RADIO_TX : -1);
     started = (bool)port;
     return started;
 }
@@ -50,7 +52,7 @@ bool radioUartBegin(bool enableTx) {
 void radioUartPoll(uint32_t nowMs, Decoder& decoder) {
     if (!started) {
         // No UART (radio "none"): the decoder only empties its queue for the radio (returns 0, sends nothing).
-        if (RADIO_PROTOCOL_SELECTED.uartBaud == 0) {
+        if (activeRadio().uartBaud == 0) {
             uint8_t none[1];
             decoder.nextRadioTx(nowMs, false, none, 0);
             stats.framesSuppressed = decoder.radioTxSuppressed();
@@ -71,8 +73,8 @@ void radioUartPoll(uint32_t nowMs, Decoder& decoder) {
             // to the panel (a short wait for the lock, up to 2 ms) and must not delay the reply to the radio.
             // FRAME_NO_ACK (XP: the malformed C5 of the radio) gets no acknowledgement, as in all earlier firmware;
             // the box answers it with F0, which is not sent here (radio reaction not measured).
-            if (radioRxNeedsAck(r) && txEnabled && RADIO_PROTOCOL_SELECTED.sendAck) {   // XP: F3, like the box
-                port.write(RADIO_PROTOCOL_SELECTED.ackByte);
+            if (radioRxNeedsAck(r) && txEnabled && activeRadio().sendAck) {   // XP: F3, like the box
+                port.write(activeRadio().ackByte);
                 stats.acksSent++;
             }
             decoder.onRadioFrame(f, nowMs);

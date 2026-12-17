@@ -1,0 +1,8 @@
+{
+  "name": "car_dbc",
+  "version": "1.0.0",
+  "description": "Experimental car profiles from public signal databases (opendbc, MIT; PSA-RE, Apache-2.0): reverse, doors, lights, speed, outside temperature and a few buttons, read through DBC signal tables. Listen only, never drive the 12 V outputs, unchecked in a car with this firmware. No hardware, no Arduino framework header.",
+  "authors": [{ "name": "grabowski98" }],
+  "frameworks": "*",
+  "platforms": "*"
+}

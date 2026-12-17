@@ -14,7 +14,9 @@
 //   - CAN transmit arming (command "cantx on"): the build string of the program in which it was
 //     enabled; valid only for the same program (lib/core/can_tx_arm.h). None by default;
 //   - mask of enabled vehicle settings items (commands "vset on|off NN"), by default only item 01;
-//   - web panel language (command "lang", POST /api/lang), by default none = English.
+//   - web panel language (command "lang", POST /api/lang), by default none = English;
+//   - car profile, radio protocol and CAN bus speed (command "profile", POST /api/profile), by default none = the
+//     build's own pair; read once at start (src/profile_select.h).
 // The full list of settings and where each one lives (NVS, RAM only, browser): docs/en/reference/settings.md.
 //
 // The module is compiled in ALL environments: the button table and volume are to be remembered
@@ -43,7 +45,8 @@
 // keys: "pass" text, "sta_ssid" text, "sta_pass" text (always 8..63 characters or 64 hex digits: open networks are
 // rejected), "keymap" text, "vol" number 0..255 (putUChar), "net_on" 0/1 (putUChar),
 // "lan_admin" 0/1 (putUChar), "cantx" text (build string, at most 23 characters),
-// "vsetmask" 32-bit number (putULong), "ui_lang" text (language code, 2..8 characters). An empty button table is stored as the text "-",
+// "vsetmask" 32-bit number (putULong), "ui_lang" text (language code, 2..8 characters), "profile" text
+// (lib/core/profile_choice.h, e.g. "vw_mqb/raise" or "vw_mqb/raise/125000"). An empty button table is stored as the text "-",
 // because Preferences::putString returns 0 both for an empty text and on error.
 // The Clear functions first check isKey(): missing key = result OK without calling remove()
 // (Preferences::remove returns false for a key that does not exist).
@@ -127,6 +130,9 @@ uint32_t settingsVsetMask(uint32_t fallback);
 // by the reader against WEB_UI_LANGS (src/net).
 const size_t SET_UI_LANG_CAP = 9;        // uilang::CODE_MAX + 1 (static_assert in settings.cpp)
 bool settingsGetUiLang(char* out, size_t cap);
+// Stored car / radio choice (lib/core/profile_choice.h format). false = nothing stored (out[0] = 0): the build's
+// own pair. 'cap' at least profchoice::TEXT_MAX.
+bool settingsGetProfile(char* out, size_t cap);
 
 // Backup export (lib/core/settings_backup.h), any task: the stored panel language, volume and key table
 // (bit in v.present only when stored) and the network switches. No passwords, no home network, no CAN transmit
@@ -181,6 +187,10 @@ SetResult settingsSetVsetMask(uint32_t mask);
 // image's dictionaries. Equal to the stored value = no flash write. Clear = back to English (missing key = OK).
 SetResult settingsSetUiLang(const char* code);
 SetResult settingsClearUiLang();
+// Car / radio choice: 'text' must be profchoice::parse-able (otherwise INVALID); the caller checks that the names
+// exist in this image. Takes effect at the next start. Clear = back to the build's own pair (missing key = OK).
+SetResult settingsSetProfile(const char* text);
+SetResult settingsClearProfile();
 
 // ---------- password generation ----------
 

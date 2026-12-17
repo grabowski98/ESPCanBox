@@ -133,11 +133,41 @@ void Decoder::onCanFrame(const CanFrame& f, uint32_t now, bool fromBus) {
     }
     keys_.onCanFrame(f, now);              // buttons from the profile key map (PSA: frames 21F, 122, 0A2, 221, 036)
 
+    const bool tempBefore = outsideTemp_.valid;
+    const int16_t tempValBefore = outsideTemp_.halfDegC;
+    const vehicle::DoorState doorsBeforeAll = doorState_;
     onCanFrameCarData(f, now);             // car data for the radio screen: steering angle ... vehicle settings
+    if (fromBus) {
+        // Signal check: a decode that accepted this frame changes the kept state or its validity. A frame that only
+        // repeats the same value is not seen here, so the time is that of the last change (enough for "does it react").
+        if (outsideTemp_.valid && (!tempBefore || outsideTemp_.halfDegC != tempValBefore || !live_.haveTemp)) {
+            live_.haveTemp = true;
+            live_.halfDegC = outsideTemp_.halfDegC;
+            live_.tempMs = now;
+        }
+        if (doorState_.valid && (!doorsBeforeAll.valid || doorState_.open != doorsBeforeAll.open || !live_.haveDoors)) {
+            live_.haveDoors = true;
+            live_.doors = doorState_.open;
+            live_.doorsMs = now;
+        }
+    }
 
     // Signals through the car profile (PSA AEE2010: frames 036, 0E1, 0F6; the same functions as before).
     bool lights;
-    if (car.decodeLights && car.decodeLights(f, lights)) power_.onLights(lights, now);
+    if (car.decodeLights && car.decodeLights(f, lights)) {
+        power_.onLights(lights, now);
+        if (fromBus) {
+            live_.haveLights = true;
+            live_.lights = lights;
+            live_.lightsMs = now;
+        }
+    }
+    uint16_t centiKmh = 0;
+    if (fromBus && car.decodeSpeed && car.decodeSpeed(f, centiKmh)) {
+        live_.haveSpeed = true;
+        live_.centiKmh = centiKmh;
+        live_.speedMs = now;
+    }
 
     psa::ParkingAid pa;
     if (car.decodeParking && car.decodeParking(f, pa)) {
@@ -163,6 +193,11 @@ void Decoder::onCanFrame(const CanFrame& f, uint32_t now, bool fromBus) {
     if (car.decodeBody && car.decodeBody(f, b)) {
         if (b.reverseGear != reverseBefore) logf("[car] reverse=%u\n", b.reverseGear);
         body_ = b;
+        if (fromBus) {
+            live_.haveReverse = true;
+            live_.reverse = b.reverseGear;
+            live_.reverseMs = now;
+        }
         haveBody_ = true;
         bodyMs_ = now;                     // freshness of the ignition for profiles other than PSA AEE2010
         power_.onBodyState(b, now);

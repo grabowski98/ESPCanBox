@@ -3,6 +3,7 @@
 #include <driver/twai.h>
 
 #include "config.h"
+#include "profile_select.h"
 
 static uint32_t s_received = 0;
 static bool s_started = false;                         // canBegin() succeeded
@@ -65,7 +66,7 @@ bool canBegin(bool txArmed) {
     // the driver is not installed, nothing starts (canBegin() = false, outputs stay off, red LED in main.cpp).
     // SLNT is already high above, so the transceiver transmitter stays disabled in that case too.
     twai_timing_config_t t;
-    if (!canTimingFor(CAR_PROFILE_SELECTED.canBitrate, t)) return false;
+    if (!canTimingFor(activeBitrate(), t)) return false;   // profile or run-time choice (profile_select.h)
     twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
     if (twai_driver_install(&g, &t, &f) != ESP_OK) return false;
     // No internal pull-up on the RX pin here. 2.1.0 enabled one (gpio_pullup_en) after the driver install, against

@@ -21,8 +21,9 @@ reverse outputs. By default it **only listens**: nothing is sent on CAN, to the 
 | `lib/core/` | logic without hardware: radio session common to every protocol, CAN transmit gate, parking beeper, power policy, network policy, console line ring, JSON, login, firmware marker |
 | `lib/car_psa_aee2010/` | car profile of the reference car (Peugeot 508 SW 2015, PSA AEE2010) |
 | `lib/car_generic/` | profile for an unknown car: listen only, decodes nothing |
+| `lib/car_dbc/` | experimental car profiles from public frame descriptions (opendbc, PSA-RE), listen only; chosen at run time (`profile`, panel **Car and radio**) |
 | `lib/car_example/` | commented template for your own car profile (host tests only) |
-| `lib/radio_xp/`, `lib/radio_none/` | radio protocols: XP (UART 38400 8N1) and "none" |
+| `lib/radio_xp/`, `lib/radio_raise/`, `lib/radio_none/` | radio protocols: XP (UART 38400 8N1), Raise VW (experimental) and "none" |
 | `lib/radio_example/` | commented template for your own radio protocol, invented framing (host tests only) |
 | `lib/app/` | the `Decoder` class that ties the car profile and the radio protocol together |
 | `web/` | the panel page, its dictionaries (`web/i18n/`) and car data (`web/profiles/`) |

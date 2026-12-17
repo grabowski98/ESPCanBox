@@ -118,6 +118,26 @@ eq(L.variantDiffers('decoder_wifi_v2', 'decoder_tx1a9r_wifi_v2'), true, 'basic f
 eq(L.variantDiffers('decoder_tx_wifi_v2', 'decoder_tx_wifi_v2'), false, 'same variant');
 eq(L.variantDiffers('', 'decoder_tx_wifi_v2'), false, 'file not known: no question (the device checks mode and canTx)');
 
+// --- "Roll back" unavailable: the reason (GET /api/ota/status), and every reason has a text in every dictionary
+const RB = function (canRollback, image, scanned, known, bootable) {
+  return { canRollback: canRollback, other: { image: image, scanned: scanned, known: known, bootable: bootable } };
+};
+eq(L.rollbackWhy(RB(true, true, true, true, true)), null, 'rollback possible: no reason');
+eq(L.rollbackWhy(RB(true, false, false, false, false)), null, 'pending image (canRollback true): no reason even with an empty slot');
+eq(L.rollbackWhy(RB(false, false, true, false, false)), 'ota.rb.why.empty', 'empty other slot');
+eq(L.rollbackWhy(RB(false, true, false, false, false)), 'ota.rb.why.not_scanned', 'slot not scanned yet');
+eq(L.rollbackWhy(RB(false, true, true, false, true)), 'ota.rb.why.foreign', 'firmware without the marker');
+eq(L.rollbackWhy(RB(false, true, true, true, false)), 'ota.rb.why.not_bootable', 'firmware that will not boot');
+eq(L.rollbackWhy(RB(false, true, true, true, true)), 'ota.rb.why.check', 'refused by the image check');
+eq(L.rollbackWhy({ canRollback: false }), 'ota.rb.why.empty', 'no "other" object: treated as empty');
+eq(L.rollbackWhy(null), null, 'no status yet: no reason');
+fs.readdirSync(path.join(web, 'i18n')).filter(function (f) { return /\.json$/.test(f); }).forEach(function (f) {
+  const dict = JSON.parse(fs.readFileSync(path.join(web, 'i18n', f), 'utf8'));
+  ['empty', 'not_scanned', 'foreign', 'not_bootable', 'check'].forEach(function (k) {
+    ok(typeof dict['ota.rb.why.' + k] === 'string' && dict['ota.rb.why.' + k].length > 0, f + ': ota.rb.why.' + k);
+  });
+});
+
 // --- API words: every word has a text in every dictionary
 const words = L.words;
 ['ok', 'error'].forEach(function (w) { ok(Object.prototype.hasOwnProperty.call(words.OTA_RESULT, w), 'last.result "' + w + '" has a text'); });
@@ -131,6 +151,48 @@ fs.readdirSync(path.join(web, 'i18n')).filter(function (f) { return /\.json$/.te
     });
   });
 });
+
+// --- CAN archive download in pages (GET /api/canarchive.log, X-Archive-Next / X-Archive-Head)
+eq(L.archiveNext(0, '33', '100'), 33, 'archive: first page, next 33 of head 100');
+eq(L.archiveNext(33, '65', 100), 65, 'archive: middle page (head as a number from the first page)');
+eq(L.archiveNext(97, '101', 100), null, 'archive: next past the head of the first page = done');
+eq(L.archiveNext(0, '2', '1'), null, 'archive: a single block = one page');
+eq(L.archiveNext(5, '5', 100), null, 'archive: a next that does not advance ends the loop');
+eq(L.archiveNext(5, '3', 100), null, 'archive: a next that goes back ends the loop');
+eq(L.archiveNext(0, null, '100'), null, 'archive: no X-Archive-Next header (older firmware) = one page');
+eq(L.archiveNext(0, '33', null), null, 'archive: no X-Archive-Head header = one page');
+eq(L.archiveNext(0, 'x', '100'), null, 'archive: a header that is not a number ends the loop');
+
+// --- Car and radio choice (GET / POST /api/profile)
+{
+  const P = { locked: false, active: { car: 'psa_aee2010', radio: 'xp', bitrate: 125000 }, stored: null,
+    cars: [{ id: 'psa_aee2010' }, { id: 'vw_mqb' }], radios: [{ id: 'xp' }, { id: 'raise' }],
+    bitrates: [50000, 100000, 125000, 250000, 500000, 1000000] };
+  eq(JSON.stringify(L.profileForm('vw_mqb', 'raise', '0')), '{"car":"vw_mqb","radio":"raise"}', 'profile: bitrate 0 is not sent');
+  eq(JSON.stringify(L.profileForm('vw_mqb', 'raise', '500000')), '{"car":"vw_mqb","radio":"raise","bitrate":"500000"}', 'profile: bitrate sent');
+  eq(L.profileCheck(P, 'vw_mqb', 'raise', '0'), null, 'profile: valid choice');
+  eq(L.profileCheck(P, 'bmw', 'raise', '0'), 'prof.err.car', 'profile: unknown car');
+  eq(L.profileCheck(P, 'vw_mqb', 'foo', '0'), 'prof.err.radio', 'profile: unknown radio');
+  eq(L.profileCheck(P, 'vw_mqb', 'xp', '83333'), 'prof.err.bitrate', 'profile: bitrate not in the list');
+  eq(L.profileCheck(Object.assign({}, P, { locked: true }), 'vw_mqb', 'xp', '0'), 'prof.err.locked', 'profile: transmitting build');
+  eq(L.profileCheck(null, 'vw_mqb', 'xp', '0'), 'prof.err.locked', 'profile: no data yet');
+  eq(L.profileNext(P), null, 'profile: nothing stored = build default');
+  const S2 = Object.assign({}, P, { stored: { car: 'vw_mqb', radio: 'raise', bitrate: 0 } });
+  eq(L.profileSame(S2, 'vw_mqb', 'raise', '0'), true, 'profile: same as stored');
+  eq(L.profileSame(S2, 'vw_mqb', 'raise', '500000'), false, 'profile: other bitrate');
+  eq(L.profileSame(P, 'psa_aee2010', 'xp', '0'), false, 'profile: nothing stored, saving makes sense');
+}
+
+// --- Small window (car launcher, about 400 x 240): the compact layout exists and keeps the login and the tabs usable
+{
+  const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8');
+  const i = css.indexOf('@media (max-height: 420px) {');
+  ok(i >= 0, 'app.css has the compact layout for a low window');
+  const block = css.slice(i, css.indexOf('\n}\n', i));
+  ['.top { position: static; }', '#login-pw { grid-row: 3; grid-column: 1; }', '.login .btn.primary { margin: 0; grid-row: 3; grid-column: 2; }']
+    .forEach(function (r) { ok(block.indexOf(r) >= 0, 'compact layout: ' + r); });
+  ok(/@media \(max-height: 420px\) and \(max-width: 899px\) \{[\s\S]*?\.tabs-in \{ overflow-x: auto;/.test(css), 'compact layout: the tab row scrolls instead of overflowing');
+}
 
 if (failed) { console.log('FAIL   panel_logic: ' + failed + ' of ' + checks + ' checks'); process.exit(1); }
 console.log('OK     panel_logic (' + checks + ' checks)');

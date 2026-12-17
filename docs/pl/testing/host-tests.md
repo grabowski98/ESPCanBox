@@ -103,6 +103,7 @@ Krótka mapa. Sam skrypt (`firmware/tools/run_host_tests.sh`) ma komentarz nad k
 | `fw_variant` | nazwa wariantu programu ze znacznika (`lib/core/fw_variant.h`): każde środowisko `platformio.ini` i eksperymentalne programy z nadawaniem dają własną nazwę, obraz bez bajtu wariantu | syntetyczne |
 | `beep_tone` | ton pikania dla `tone` (`lib/core/beep_tone.h`): sprawdzenie zapisanej wartości, grany ton, argument konsoli | syntetyczne |
 | `sleep_log` | dziennik głębokiego uśpienia dla `sleeplog` (`lib/core/sleep_log.h`): nowy zapis po włączeniu zasilania, uśpienia zakończone przez magistralę albo restart, pierścień 8 ostatnich, wyzerowany zegar, drukowane linie | syntetyczne |
+| `can_archive` | archiwum CAN (`lib/core/can_archive.h`): każda zmiana wartości z dokładnym czasem, migawki co 10 s, rozmiar na godzinę; zawinięcie pierścienia, kopie nadpisanych bloków, długie przerwy, uszkodzone bloki, pełna tabela ID, linie tekstu | syntetyczne + `can_20261110_190421.log`, `centralka_can_20261119_150048.log` |
 | `panel_logic` | logika panelu WWW niezależna od strony (`web/app.js`, obiekt `LOGIC`): filtr ID CAN, przewijanie podglądu, tabela przycisków, polecenia w kolejce, formularz kalibracji napięcia, słowa API w każdym słowniku. Wymaga Node; bez niego skrypt pomija test (kod wyjścia 0) | syntetyczne |
 | `golden_stream` (trzy przebiegi) | cały strumień do radia, wyjścia i konsola, bajt po bajcie | pięć nagrań i cztery warianty, zobacz [Pliki wzorcowe](golden-files.md) |
 
