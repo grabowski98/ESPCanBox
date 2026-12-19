@@ -96,8 +96,9 @@ answers).
 
 [![Reverse gear: rear sensors active and beeping](../../assets/screenshots/panel-dashboard-park-rear.png)](../../assets/screenshots/panel-dashboard-park-rear.png)
 
-Reverse gear: the rear zones light up from far (green) to close (yellow) and the device beeps at
-the interval the car asks for.
+Reverse gear: the rear zones light up white with a dark outline (far), amber (middle) and red (near), the
+same palette as the tablet apps, without green; the device beeps at the interval the car asks for. The
+picture above still shows the earlier colours.
 
 [![Front and rear sensors active at the same time](../../assets/screenshots/panel-dashboard-park-front-rear.png)](../../assets/screenshots/panel-dashboard-park-front-rear.png)
 

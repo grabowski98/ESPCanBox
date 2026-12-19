@@ -948,13 +948,14 @@
   }
 
   // Top view of the car: sensor zones (0 = very close, 7 = no obstacle) and open doors.
+  // Bands as the tablet apps (ZonePalette.band): 0-1 near (z0), 2-3 middle (z3), 4-5 far (z5), 6-7 nothing lit.
   function zoneClass(z, active) {
     if (!active) return 'zone off';
-    if (z >= 7) return 'zone z7';
-    if (z >= 5) return 'zone z5';
-    if (z >= 3) return 'zone z3';
-    if (z >= 1) return 'zone z1';
-    return 'zone z0';
+    if (typeof z !== 'number' || z < 0 || z > 7) return 'zone z7';   // no data / out of range: nothing lit
+    if (z <= 1) return 'zone z0';
+    if (z <= 3) return 'zone z3';
+    if (z <= 5) return 'zone z5';
+    return 'zone z7';
   }
   function renderCar(park, doors) {
     const fa = park.fresh && park.frontStatus === 4, ra = park.fresh && park.rearStatus === 4;

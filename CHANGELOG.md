@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+### Changed
+- Panel: the parking sensor zones use the near / middle / far palette of the tablet apps: red `#ff3b30` (zones
+  0-1), amber `#ffb800` (2-3), white with a dark outline (4-5), nothing lit for 6-7; no green, so the bands stay
+  apart for colour-blind users. Before: five colours with green for "far" and a separate orange for zone 1-2.
+- Panel: six messages shortened to about 50 characters in every language (a message fits one line):
+  `tx.not_saved`, `err.car_busy`, `keymap.saved`, `radio.keytest.beside`, `park.vol_low`, `console.no_wifi`.
+
 ## [2.5.0] - 2026-12-19
 
 A minor release: the device keeps a copy of the newest part of the CAN archive in flash before deep sleep, and the

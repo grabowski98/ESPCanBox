@@ -21,10 +21,12 @@
   --bad: #ef5350;     /* text and outline: 4.5:1 on card2 */
   --bad-fill: #d32f2f; /* background under white text: 4.9:1 */
   --warn-fill: #fdd835; /* background under dark text */
-  --z0: #e53935;
-  --z1: #ff8a3d;
-  --z3: #fdd835;
-  --z5: #46c97c;   /* "far" zone: a different green from the accent */
+  /* Parking sensor zones: one near / middle / far palette for the panel and the tablet apps (ZonePalette):
+     no green (colour-blind friendly), the roles also differ in lightness; "far" is white with a dark outline. */
+  --z0: #ff3b30;
+  --z3: #ffb800;
+  --z5: #ffffff;
+  --z-edge: rgba(0, 0, 0, .5);
   --z7: #2c2f33;
   --car: #26282b;
   --glass: #45494e;
@@ -261,14 +263,13 @@ svg.car .lbl { fill: var(--muted); font-size: 11px; text-anchor: middle; }
 .zone { fill: var(--z7); transition: fill .15s; }
 .zone.off { fill: var(--z7); opacity: .45; }
 .zone.z0 { fill: var(--z0); }
-.zone.z1 { fill: var(--z1); }
 .zone.z3 { fill: var(--z3); }
-.zone.z5 { fill: var(--z5); }
+.zone.z5 { fill: var(--z5); stroke: var(--z-edge); stroke-width: 2; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; justify-content: center; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 6px; }
 .sw.z0 { background: var(--z0); }
 .sw.z3 { background: var(--z3); }
-.sw.z5 { background: var(--z5); }
+.sw.z5 { background: var(--z5); box-shadow: inset 0 0 0 2px var(--z-edge); }
 .sw.door-open { background: var(--accent); }
 
 /* CAN */

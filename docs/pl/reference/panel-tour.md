@@ -105,8 +105,9 @@ ustawienie, o które prosiło radio. Program bez nadawania na CAN odrzuca to ust
 
 [![Wsteczny: tylne czujniki aktywne i pikają](../../assets/screenshots/panel-dashboard-park-rear.png)](../../assets/screenshots/panel-dashboard-park-rear.png)
 
-Wsteczny: tylne strefy świecą od zielonego (daleko) do żółtego (blisko), a urządzenie pika w odstępie,
-o który prosi auto.
+Wsteczny: tylne strefy świecą na biało z ciemnym obrysem (daleko), na bursztynowo (średnio) i na czerwono
+(blisko), tą samą paletą co aplikacje na tablecie, bez zieleni; urządzenie pika w odstępie, o który prosi
+auto. Zrzut powyżej pokazuje jeszcze wcześniejsze kolory.
 
 [![Przednie i tylne czujniki aktywne jednocześnie](../../assets/screenshots/pl/panel-dashboard-park-front-rear.png)](../../assets/screenshots/pl/panel-dashboard-park-front-rear.png)
 
