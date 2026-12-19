@@ -173,7 +173,7 @@
     no_net: 'err.no_net', mode_change: 'err.mode_change', no_rollback: 'err.no_rollback',
     length_required: 'err.length_required', too_large: 'err.too_large', locked: 'err.locked', flash: 'err.flash',
     overflow: 'err.overflow', busy: 'err.busy', not_ready: 'err.not_ready', aborted: 'err.aborted',
-    no_archive: 'err.no_archive'
+    no_archive: 'err.no_archive', no_saved: 'err.no_saved', saving: 'err.saving'
   };
   // Words of GET /api/ota/status (last.result, restartReason) -> dictionary keys; "none" is handled apart.
   const OTA_RESULT = { ok: 'ota.result.ok', error: 'ota.result.error' };
@@ -1285,33 +1285,39 @@
   // CAN archive: hours of changes kept in the device's PSRAM (GET /api/canarchive.log). The device sends it in
   // pages of 32 blocks (headers X-Archive-Next / X-Archive-Head), so that one response stays short and the
   // other panel requests get through between pages; the pages are joined into one file here.
+  // saved = the copy the device wrote to flash before the last sleep (?saved=1, same paging; 503 no_saved / saving).
+  // One download at a time: both buttons share archiveBusy (the device serves one page per request anyway).
   let archiveBusy = false;
-  async function downloadArchive() {
+  async function downloadArchive(saved) {
     if (archiveBusy) return;
     archiveBusy = true;
-    const btn = $('btn-archive-dl');
+    const btn = $(saved ? 'btn-archive-saved-dl' : 'btn-archive-dl');
+    const label = saved ? t('can.archive_saved_dl') : t('can.archive_dl');
     btn.disabled = true;
     const mask = $('mask-vin').checked;
     const parts = [];
     let from = 0, head = null, err = null;
     try {
       for (;;) {
-        const r = await api('GET', '/api/canarchive.log?from=' + from + (mask ? '' : '&mask=0'), { blob: true, timeout: 60000 });
+        const r = await api('GET', '/api/canarchive.log?from=' + from + (saved ? '&saved=1' : '') + (mask ? '' : '&mask=0'),
+          { blob: true, timeout: 60000 });
         if (r.status !== 200 || !r.blob) { err = r; break; }
         parts.push(r.blob);
         const h = r.headers;
         const next = LOGIC.archiveNext(from, h ? h.get('X-Archive-Next') : null, head === null && h ? h.get('X-Archive-Head') : head);
         if (head === null && h) head = Number(h.get('X-Archive-Head'));
-        btn.textContent = t('can.archive_dl') + ' ' + parts.length;
+        btn.textContent = label + ' ' + parts.length;
         if (next === null) break;
         from = next;
       }
     } finally {
       archiveBusy = false;
       btn.disabled = false;
-      btn.textContent = t('can.archive_dl');
+      btn.textContent = label;
     }
-    if (err === null) saveFile(IDENT.slug + '_can_archive_' + stamp() + '.log', new Blob(parts, { type: 'text/plain' }));
+    if (err === null) {
+      saveFile(IDENT.slug + (saved ? '_can_archive_saved_' : '_can_archive_') + stamp() + '.log', new Blob(parts, { type: 'text/plain' }));
+    }
     else toast(t('can.dl_error', { err: errText(err) }), true);
   }
 
@@ -2155,7 +2161,8 @@
     });
     on('btn-rec-save', 'click', saveRecording);
     on('btn-trace-dl', 'click', downloadDeviceTrace);
-    on('btn-archive-dl', 'click', downloadArchive);
+    on('btn-archive-dl', 'click', function () { downloadArchive(false); });
+    on('btn-archive-saved-dl', 'click', function () { downloadArchive(true); });
     on('mask-vin', 'change', function () {
       Object.keys(tableRows).forEach(function (k) { tableRows[k].maskedShown = false; tableRows[k].data = ''; clear(tableRows[k].cells[5]); });
       rerenderTrace();

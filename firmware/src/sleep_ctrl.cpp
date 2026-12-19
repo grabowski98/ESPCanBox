@@ -10,6 +10,7 @@
 #include "audio_out.h"
 #include "config.h"
 #include "console.h"
+#include "net/archive.h"
 #include "net/net.h"
 #include "outputs.h"
 #include "sleep_log.h"
@@ -62,6 +63,7 @@ void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs) {
     if (sleepBusActivity(drv, busAlive, rxLow) || accOn || holdAwake || HWCDC::isPlugged()) {
         lastActiveMs = nowMs;
         netStopAsked = false;      // falling asleep interrupted: next time we count the time from scratch
+        archiveSaveAbort();        // a copy of the CAN archive to flash in progress stops (net/archive.h)
         return;
     }
     if ((uint32_t)(nowMs - lastActiveMs) < SLEEP_AFTER_MS) return;
@@ -84,6 +86,11 @@ void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs) {
         netStopAsked = false;
         return;
     }
+
+    // --- CAN archive: copy of its newest part to flash, one sector per pass (net/archive.h) ---
+    // The loop keeps running between sectors (the car may wake up: then the branch above stops the copy). At most
+    // ARCHIVE_SAVE_MAX_MS; without network, PSRAM or the flash partition it returns true at once.
+    if (!archiveSaveBeforeSleep(nowMs)) return;
 
     // --- network: switching off the Wi-Fi radio before sleep (without network netPrepareSleep() returns true at once) ---
     // netPrepareSleep() does not wait: it asks the net_wifi task to stop and says whether the radio has already stopped.

@@ -12,6 +12,7 @@
 #include "console.h"
 #include "line_assembler.h"
 #include "loop_policy.h"
+#include "net/archive.h"      // "archive": CAN archive and its copy on flash (stubs without network)
 #include "net/net.h"
 #include "outputs.h"
 #include "radio_uart.h"
@@ -873,6 +874,14 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         cmdLang(line[4] == ' ' ? line + 5 : line + 4, decoder.carBusy(now));
     } else if (strcmp(line, "profile") == 0 || strncmp(line, "profile ", 8) == 0) {
         cmdProfile(line[7] == ' ' ? line + 8 : line + 7, decoder.carBusy(now));
+    } else if (strcmp(line, "archive") == 0) {
+        archivePrintStatus();
+    } else if (strcmp(line, "archive save") == 0) {
+        // Bench and measurement: the same copy the device makes before sleep, now. One sector per loop pass
+        // (tens of ms each), so not while the car needs the device.
+        if (decoder.carBusy(now)) conPrintln("[archive] not now: the car needs the device (reverse, sensors)");
+        else if (archiveSaveManual(now)) conPrintln("[archive] copying to flash; \"archive\" shows the result");
+        else conPrintln("[archive] no copy: archive off, no partition, nothing to copy or a copy is running");
     } else if (strcmp(line, "settings") == 0) {
         printSettings();
     } else if (strncmp(line, "settings import ", 16) == 0) {
@@ -946,7 +955,7 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         // One line per group: a single line was longer than the console buffer (CON_PRINTF_MAX 256) and the
         // panel log line (200), so its end was cut. No line may start with "can0 " or "#" (format for tools).
         // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out.
-        conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map | car | car watch | sleeplog");
+        conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map | car | car watch | sleeplog | archive [save]");
         conPrintln("Commands, sound and keys: vol 0-100 | tone [HZ|default] | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset");
         conPrintln("Commands, car and radio: profile | profile set CAR RADIO [BITRATE] | profile default (after a restart)");
         conPrintln("Commands, other: lang [CODE|default] | settings import JSON | vcal [VOLTS|reset] | cantx on|off | vset on|off NN"

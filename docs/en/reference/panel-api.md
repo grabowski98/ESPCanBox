@@ -189,6 +189,8 @@ have `Content-Length`.
 | 503 | `busy` | the command queue is full or the data is busy for a moment; try again shortly |
 | 503 | `not_ready` | the device has just started and has no state snapshot yet (the first 0.2 s), or it has no device password yet |
 | 503 | `no_archive` | `/api/canarchive.log`: the device has no CAN archive (no PSRAM) |
+| 503 | `no_saved` | `/api/canarchive.log?saved=1`: there is no copy on flash (none made yet, or no `spiffs` partition) |
+| 503 | `saving` | `/api/canarchive.log?saved=1`: the copy is being written right now; try again in a minute |
 
 ## 2. Public requests
 
@@ -571,10 +573,14 @@ response stays short and the panel's other requests get through between pages.
   being written). Ask page after page with `from` = `X-Archive-Next` until it is greater than the
   `X-Archive-Head` of the FIRST page; join the pages in order. The panel does exactly that.
 - `mask` as in `/api/trace.log`.
+- `saved=1` (optional, firmware 2.5.0 and newer): instead of the live archive, the copy the device wrote to
+  flash before the last deep sleep (see below). Same pages, headers and `mask`.
 
 Errors before the first byte: `400 bad_request` (`from` not a number), `401`, `429`,
-`503 no_archive` (the module has no PSRAM, or it was not found at start). After sending has started,
-an error ends with a dropped connection.
+`503 no_archive` (the module has no PSRAM, or it was not found at start). With `saved=1`:
+`503 no_saved` (no copy yet, or the image has no `spiffs` data partition) and `503 saving` (a copy is
+being written now; try again in a minute). After sending has started, an error ends with a dropped
+connection.
 
 Headers as `/api/trace.log`, file name `<slug>_can_archive.log`. The whole archive is up to about
 20 MB of text: allow a minute over the device's own network.
@@ -594,6 +600,20 @@ Headers as `/api/trace.log`, file name `<slug>_can_archive.log`. The whole archi
 - `# lost N blocks (overwritten during the download)`: the ring went round between pages or while a
   page was being sent (only on a very slow download).
 - Format of the device memory: `firmware/lib/core/can_archive.h`.
+
+**Copy before sleep (`saved=1`).** Before deep sleep the device copies the newest part of the archive
+to the flash data partition `spiffs` (1.5 MB: up to 383 blocks of 4 KB, about 55 min of bus traffic),
+but only after at least 2 min of bus traffic in that run, so a short wake-up does not replace the copy
+of a drive. The copy stays until the next copy. File name `<slug>_can_archive_saved.log`; its first
+page starts with a different header line, with the clock of THAT run:
+
+```text
+# CAN archive copy saved to flash before sleep by firmware <version>, 383 blocks; time in seconds since the device started in THAT run (bus 0.512..4210.300 s, copy at 4213.020 s)
+```
+
+`; only the newest part of that run's archive` is added when the run's archive was longer than the
+copy. Console: `archive` shows the copy, `archive save` makes one now (bench). Format on flash:
+`firmware/lib/core/archive_save.h`.
 
 ### GET /api/watch
 

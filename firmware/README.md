@@ -18,7 +18,7 @@ reverse outputs. By default it **only listens**: nothing is sent on CAN, to the 
 | `src/can_tx/` | CAN transmit hardware (compiled only in `decoder_tx_wifi`, the only place with `twai_transmit`) |
 | `boards/` | one header per board with the pin numbers, plus the common pin checks and a template |
 | `include/project_identity.h` | project name and compatibility values, generated from `../project.json` |
-| `lib/core/` | logic without hardware: radio session common to every protocol, CAN transmit gate, parking beeper, power policy, network policy, console line ring, JSON, login, firmware marker |
+| `lib/core/` | logic without hardware: radio session common to every protocol, CAN transmit gate, parking beeper, power policy, network policy, console line ring, JSON, login, firmware marker, CAN archive and its copy on flash before sleep (`can_archive`, `archive_save`) |
 | `lib/car_psa_aee2010/` | car profile of the reference car (Peugeot 508 SW 2015, PSA AEE2010) |
 | `lib/car_generic/` | profile for an unknown car: listen only, decodes nothing |
 | `lib/car_dbc/` | experimental car profiles from public frame descriptions (opendbc, PSA-RE), listen only; chosen at run time (`profile`, panel **Car and radio**) |

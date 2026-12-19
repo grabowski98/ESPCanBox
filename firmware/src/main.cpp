@@ -307,6 +307,7 @@ void loop() {
         const CanStats cs = canStats();
         archiveSnapshot(now, cs.received, cs.missed + cs.overrun);
     }
+    archiveLoop(now);              // "archive save" from the console: one flash sector per pass
 
     if (canHealthPoll(now)) {
         const CanHealthInfo& h = canHealth();

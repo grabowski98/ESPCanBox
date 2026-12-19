@@ -8,6 +8,34 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-19
+
+A minor release: the device keeps a copy of the newest part of the CAN archive in flash before deep sleep, and the
+panel outlines and status colours meet a minimum contrast in both themes. The console line formats and the panel API
+stay backward compatible (`FW_API_VERSION` 1); the new query parameter and console commands are additive.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass (including the copy format
+on a car capture). On the bench (board v2, USB power, no CAN bus) `archive save` with a temporary synthetic fill
+copied 383 blocks (1.5 MB) in 4.9 s onto erased flash and 9.5 s over a previous copy, the longest single step 24 ms;
+the copy survived a restart and a reflash and a flash dump read back 383 of 383 valid blocks. **Not checked yet:**
+the copy started by a real deep sleep (a USB-powered board does not sleep), downloading the copy over Wi-Fi, the
+behaviour in a car, the new panel colours on real hardware.
+
+### Added
+- CAN archive copy before sleep: before deep sleep the device copies the newest part of the CAN archive (PSRAM) to
+  the flash data partition `spiffs` (1.5 MB, up to 383 blocks of 4 KB, about 55 min of bus traffic), only after at
+  least 2 min of bus traffic in that run; the copy stays until the next copy. Download: `GET
+  /api/canarchive.log?saved=1` (same pages and `mask` as the live archive; `503 no_saved`, `503 saving`) and the
+  panel button **Download the copy from before the last sleep** in the CAN tab. Console `archive` (status) and
+  `archive save` (make a copy now, bench). Format `lib/core/archive_save.h`; the mock serves it too.
+
+### Changed
+- Panel: buttons, fields, cards, status tiles, chips and the header and tab bars have an outline of at least 3:1
+  against the background in both themes (new colour `--edge`; before it was about 1.2:1 to 1.4:1 and a button
+  was hard to see on a white background). Red text in the dark theme and amber text in the light theme now reach
+  4.5:1; the red and amber backgrounds under text have their own colours (`--bad-fill`, `--warn-fill`). Same rule
+  as the tablet apps.
+
 ## [2.4.0] - 2026-12-17
 
 A minor release: one image for many cars (choose the car profile, the radio protocol and the CAN bus speed in the

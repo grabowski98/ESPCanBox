@@ -143,6 +143,9 @@ const words = L.words;
 ['ok', 'error'].forEach(function (w) { ok(Object.prototype.hasOwnProperty.call(words.OTA_RESULT, w), 'last.result "' + w + '" has a text'); });
 ['user', 'ota', 'rollback'].forEach(function (w) { ok(Object.prototype.hasOwnProperty.call(words.RESTART_REASON, w), 'restartReason "' + w + '" has a text'); });
 ok(Object.prototype.hasOwnProperty.call(words.ERRORS, 'aborted'), 'error word "aborted" has a text');
+['no_saved', 'saving'].forEach(function (w) {   // GET /api/canarchive.log?saved=1
+  ok(Object.prototype.hasOwnProperty.call(words.ERRORS, w), 'error word "' + w + '" has a text');
+});
 fs.readdirSync(path.join(web, 'i18n')).filter(function (f) { return /\.json$/.test(f); }).forEach(function (f) {
   const dict = JSON.parse(fs.readFileSync(path.join(web, 'i18n', f), 'utf8'));
   Object.keys(words).forEach(function (m) {

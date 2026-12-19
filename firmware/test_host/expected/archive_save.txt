@@ -1,0 +1,38 @@
+### archive_save
+OK    rule: no frames = no copy
+OK    rule: bus active 1 ms under 2 min = no copy
+OK    rule: bus active 2 min = copy
+OK    rule: across the millis() wrap
+OK    header: round trip
+OK    header: fields kept
+OK    header: one changed bit is rejected (crc)
+OK    header: erased flash is not a copy
+OK    no copy on a new flash (zeros)
+OK    no copy on an erased flash
+OK    archive off: nothing to copy
+OK    flash of one sector: nothing to copy
+OK    short archive: copy starts
+OK    short archive: done in count + 2 steps
+OK    short archive: every block
+OK    short archive: blocks equal the live ones
+      9 blocks, 10 erases, 10 writes
+OK    small flash: the newest 16 blocks
+OK    small flash: blocks equal the live ones
+OK    small flash: blocks outside the copy are not given
+OK    second copy replaces the first
+OK    interrupted copy: no copy offered
+OK    write error: copy failed, nothing offered
+OK    overwritten during the copy: copy still done
+OK    overwritten during the copy: those blocks missing
+OK (0 failed)
+### code=0
+### archive_save can_20261110_190421.log
+      186700 frames, 856 s, 101 blocks in the archive
+OK    rule follows the bus time
+OK    copy starts
+OK    copy done
+OK    every copied block equals the live one
+      copy: 101 blocks, 35938 records
+OK    the copy has records
+OK (0 failed)
+### code=0

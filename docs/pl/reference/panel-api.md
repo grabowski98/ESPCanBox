@@ -194,6 +194,8 @@ musi mieć `Content-Length`.
 | 503 | `busy` | kolejka poleceń jest pełna albo dane są na chwilę zajęte; spróbuj za chwilę |
 | 503 | `not_ready` | urządzenie dopiero wystartowało i nie ma jeszcze migawki stanu (pierwsze 0,2 s) albo nie ma jeszcze hasła urządzenia |
 | 503 | `no_archive` | `/api/canarchive.log`: urządzenie nie ma archiwum CAN (brak PSRAM) |
+| 503 | `no_saved` | `/api/canarchive.log?saved=1`: nie ma kopii we flash (jeszcze nie powstała albo brak partycji `spiffs`) |
+| 503 | `saving` | `/api/canarchive.log?saved=1`: kopia właśnie się zapisuje; spróbuj za minutę |
 
 ## 2. Zapytania publiczne {#2-public-requests}
 
@@ -575,10 +577,14 @@ odpowiedź była krótka, a inne zapytania panelu przechodziły między stronami
   zapisywany teraz). Pytaj stronę po stronie z `from` = `X-Archive-Next`, aż będzie większe niż
   `X-Archive-Head` PIERWSZEJ strony; połącz strony po kolei. Panel robi dokładnie to.
 - `mask` jak w `/api/trace.log`.
+- `saved=1` (opcjonalny, firmware 2.5.0 i nowsze): zamiast bieżącego archiwum kopia, którą urządzenie
+  zapisało we flash przed ostatnim głębokim snem (niżej). Te same strony, nagłówki i `mask`.
 
 Błędy przed pierwszym bajtem: `400 bad_request` (`from` nie jest liczbą), `401`, `429`,
-`503 no_archive` (moduł nie ma PSRAM albo nie znaleziono jej przy starcie). Gdy wysyłanie już
-ruszyło, błąd kończy się zerwaniem połączenia.
+`503 no_archive` (moduł nie ma PSRAM albo nie znaleziono jej przy starcie). Z `saved=1`:
+`503 no_saved` (jeszcze nie ma kopii albo obraz nie ma partycji danych `spiffs`) i `503 saving`
+(kopia właśnie się zapisuje; spróbuj za minutę). Gdy wysyłanie już ruszyło, błąd kończy się
+zerwaniem połączenia.
 
 Nagłówki jak w `/api/trace.log`, nazwa pliku `<slug>_can_archive.log`. Całe archiwum to do ok.
 20 MB tekstu: przez własną sieć urządzenia licz około minuty.
@@ -598,6 +604,21 @@ Nagłówki jak w `/api/trace.log`, nazwa pliku `<slug>_can_archive.log`. Całe a
 - `# lost N blocks (overwritten during the download)`: pierścień zawinął się między stronami albo
   w trakcie wysyłania strony (tylko przy bardzo wolnym pobieraniu).
 - Format w pamięci urządzenia: `firmware/lib/core/can_archive.h`.
+
+**Kopia przed snem (`saved=1`).** Przed głębokim snem urządzenie kopiuje najnowszą część archiwum
+na partycję danych `spiffs` we flash (1,5 MB: do 383 bloków po 4 KB, ok. 55 min ruchu na
+magistrali), ale tylko po co najmniej 2 min ruchu w tym przebiegu, żeby krótkie wybudzenie nie
+zastąpiło kopii z jazdy. Kopia zostaje do następnej kopii. Nazwa pliku
+`<slug>_can_archive_saved.log`; pierwsza strona zaczyna się inną linią nagłówka, z zegarem TAMTEGO
+przebiegu:
+
+```text
+# CAN archive copy saved to flash before sleep by firmware <version>, 383 blocks; time in seconds since the device started in THAT run (bus 0.512..4210.300 s, copy at 4213.020 s)
+```
+
+`; only the newest part of that run's archive` dochodzi, gdy archiwum tamtego przebiegu było dłuższe
+niż kopia. Konsola: `archive` pokazuje kopię, `archive save` robi ją teraz (biurko). Format we
+flash: `firmware/lib/core/archive_save.h`.
 
 ### GET /api/watch {#get-apiwatch}
 

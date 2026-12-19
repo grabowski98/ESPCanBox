@@ -39,7 +39,17 @@ const uint8_t LEN_SPECIAL = 15;
 const uint16_t TYPE_COUNTERS = 1;
 const uint8_t MAX_IDS = 128;                    // the car sends about 70 identifiers (measured 10.11.2026)
 
-class Writer {
+// Something blocks can be read from: the live ring (Writer) or its copy on flash (archive_save.h SavedSource).
+class BlockSource {
+public:
+    virtual ~BlockSource() = default;
+    virtual uint32_t headSeq() const = 0;       // the newest block (0 = none)
+    virtual uint32_t oldestSeq() const = 0;     // the oldest block still there
+    // Copies block 'seq' into out[BLOCK_SIZE]; returns its length (header included), 0 = not available.
+    virtual uint32_t copyBlock(uint32_t seq, uint8_t* out) const = 0;
+};
+
+class Writer : public BlockSource {
 public:
     // mem: at least MIN_BLOCKS * BLOCK_SIZE bytes (the rest after the last whole block is unused).
     // false = too little memory: the writer stays off (onFrame / poll do nothing).
@@ -55,11 +65,11 @@ public:
 
     // ---------- for readers (any task) ----------
     uint32_t blocks() const { return blocks_; }
-    uint32_t headSeq() const;                   // sequence number of the block being written (0 = off)
-    uint32_t oldestSeq() const;                 // the oldest block still in the ring
+    uint32_t headSeq() const override;          // sequence number of the block being written (0 = off)
+    uint32_t oldestSeq() const override;        // the oldest block still in the ring
     // Copies block 'seq' into out[BLOCK_SIZE]. Returns its length in bytes (header included), 0 = the block
     // is not in the ring any more (overwritten) or does not exist yet.
-    uint32_t copyBlock(uint32_t seq, uint8_t* out) const;
+    uint32_t copyBlock(uint32_t seq, uint8_t* out) const override;
 
     // Counters for "stat" and the panel (main loop only).
     uint32_t written() const { return written_; }       // frame records written

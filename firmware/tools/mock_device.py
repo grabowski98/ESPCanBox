@@ -286,6 +286,9 @@ class Device:
         self.archive_last = {}
         self.archive_snap_ms = 0
         self.archive_received = 0
+        # Copy on flash made before sleep (lib/core/archive_save.h): the mock makes it only on "archive save";
+        # None = no copy (GET /api/canarchive.log?saved=1 answers 503 no_saved).
+        self.archive_saved = None          # (saved_ms, first_ms, last_ms, records)
         self.table = {}
         self.table_overflow = 0
         self.rx = 0
@@ -758,6 +761,27 @@ class Device:
                 self.log("[audio] tone=%dHz" % self.tone_hz)
             else:
                 self.log("[audio] usage: tone 300-2500 (Hz) | tone default; tone unchanged")
+        elif line == "archive":
+            self.log("[archive] PSRAM 1536 blocks, newest 1, oldest 1; frames written %d, unchanged 0" % len(self.archive))
+            self.log("[archive] flash partition 1536 KB at 0x290000: up to 383 blocks; bus time this run %d s"
+                     % int((now - self.archive[0][0]) / 1000 if self.archive else 0))
+            sv = self.archive_saved
+            self.log("[archive] last copy: %s; %d blocks, %d ms, longest step %d ms"
+                     % (("done", 1, 40, 38) if sv else ("none since start", 0, 0, 0)))
+            if sv:
+                self.log("[archive] copy on flash: 1 blocks, made by %s at %d s of its run (bus %d..%d s)"
+                         % (self.running["version"], sv[0] // 1000, sv[1] // 1000, sv[2] // 1000))
+            else:
+                self.log("[archive] copy on flash: none")
+        elif line == "archive save":
+            if busy:
+                self.log("[archive] not now: the car needs the device (reverse, sensors)")
+            elif not self.archive:
+                self.log("[archive] no copy: archive off, no partition, nothing to copy or a copy is running")
+            else:
+                recs = list(self.archive)
+                self.archive_saved = (now, recs[0][0], recs[-1][0], recs)
+                self.log("[archive] copying to flash; \"archive\" shows the result")
         elif line == "sleeplog":
             self.log("[sleep] sleeps=0 wake-ups by bus=0 restarts=0 clock-resets=0 rtc=%ds (since power loss; RTC clock, a few %% off)" % int(now / 1000))
             self.log("[sleep] now awake %ds (last 0 of 0 sleeps shown)" % int(now / 1000))
@@ -836,7 +860,7 @@ class Device:
             if line != "help":
                 self.log('Unknown command: "%s" (help lists the commands)' % line)
             # From the panel the firmware does not show the wifi commands (USB only). Same lines as console_cmds.cpp.
-            self.log("Commands, state: stat | radio | ver | vset | cantx | settings | map")
+            self.log("Commands, state: stat | radio | ver | vset | cantx | settings | map | archive [save]")
             self.log("Commands, sound and keys: vol 0-100 | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset")
             self.log("Commands, other: lang [CODE|default] | settings import JSON | cantx on|off | vset on|off NN"
                      " | USB only: cantx reset, set NN VV, restart [force]")
@@ -1522,19 +1546,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def g_canarchive(self, q):
         """GET /api/canarchive.log: the CAN archive as text (format: docs/.../panel-api.md). The mock has a single
-        block: ?from=0/1 (or none) = everything, X-Archive-Head 1, X-Archive-Next 2; ?from=2 or more = empty."""
+        block: ?from=0/1 (or none) = everything, X-Archive-Head 1, X-Archive-Next 2; ?from=2 or more = empty.
+        ?saved=1: the copy made by the console "archive save" (503 no_saved without one), same paging."""
         dev = self.dev
         mask = q.get("mask") != "0"
+        saved = q.get("saved") == "1"
         frm = q.get("from", "0")
         if not frm.isdigit():
             return self.send_json(400, {"error": "bad_request", "detail": "from"})
         frm = int(frm)
+        if saved and dev.archive_saved is None:
+            return self.send_json(503, {"error": "no_saved"})
         lines = []
-        if frm == 0:                       # first page: the file header line
+        if frm == 0 and saved:             # first page of the copy: who made it and when
+            sv = dev.archive_saved
+            lines.append("# CAN archive copy saved to flash before sleep by firmware %s, 1 blocks; time in seconds since"
+                         " the device started in THAT run (bus %d.%03d..%d.%03d s, copy at %d.%03d s)"
+                         % (dev.running["version"], sv[1] // 1000, sv[1] % 1000, sv[2] // 1000, sv[2] % 1000,
+                            sv[0] // 1000, sv[0] % 1000))
+        elif frm == 0:                     # first page: the file header line
             lines.append("# %s %s %s; CAN archive: a frame only when its data change, every 10 s a snapshot of all IDs;"
                          " time in seconds since the device started; archive since 0.000 s"
                          % (PRODUCT, dev.running["version"], dev.running["mode"]))
-        for ms, ids, data in (list(dev.archive) if frm <= 1 else []):
+        records = dev.archive_saved[3] if saved else list(dev.archive)
+        for ms, ids, data in (records if frm <= 1 else []):
             if ids is None:
                 rec, lost = data.split(",")
                 lines.append("# (%d.%03d) snapshot: received %s, lost %s frames since start" % (ms // 1000, ms % 1000, rec, lost))
@@ -1545,7 +1580,8 @@ class Handler(BaseHTTPRequestHandler):
         body = ("\n".join(lines) + "\n").encode("utf-8") if lines else b""
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
-        self.send_header("Content-Disposition", 'attachment; filename="%s_can_archive.log"' % IDENT["PROJECT_SLUG"])
+        self.send_header("Content-Disposition", 'attachment; filename="%s_can_archive%s.log"'
+                         % (IDENT["PROJECT_SLUG"], "_saved" if saved else ""))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Archive-Next", str(2 if frm <= 1 else frm))
         self.send_header("X-Archive-Head", "1")

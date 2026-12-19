@@ -236,6 +236,13 @@ run can_archive
 run can_archive can_20261110_190421.log
 run can_archive centralka_can_20261119_150048.log
 finish can_archive
+# Copy of the CAN archive on flash before sleep (lib/core/archive_save.h) with a fake flash: synthetic cases,
+# then a capture from the car copied to a flash the size of the device partition.
+build archive_save archive_save.cpp can_archive.cpp candump.cpp
+rm -f "$OUT/archive_save.actual.txt"
+run archive_save
+run archive_save can_20261110_190421.log
+finish archive_save
 # Firmware update over the USB console ("ota" lines, SHA-256, session state machine) with a fake flash.
 test_one usb_ota "usb_ota.cpp fw_sha256.cpp fw_ident.cpp web_auth.cpp api_line.cpp"
 # Going back to the previous program: decision rules (Wi-Fi and USB) and the slot scan in steps.

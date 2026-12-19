@@ -7,15 +7,20 @@
   --bg: #0e0f10;
   --card: #151617;
   --card2: #1c1e20;
-  --line: #2c2f33;
+  --line: #2c2f33;   /* separators only (table rows, steps, drawing) */
   --hair: #222427;
+  /* outline of buttons, fields, cards, tiles and bars: at least 3:1 against bg, card and card2 in both
+     themes, so a control stands out from what is around it (same rule as the apps, STANDARD_UI) */
+  --edge: #6e7175;
   --text: #f4f3ee;
   --muted: #9a9c96;
   --accent: #b2c246;
   --accent-text: #283020;
   --ok: #b2c246;
   --warn: #fdd835;
-  --bad: #e53935;
+  --bad: #ef5350;     /* text and outline: 4.5:1 on card2 */
+  --bad-fill: #d32f2f; /* background under white text: 4.9:1 */
+  --warn-fill: #fdd835; /* background under dark text */
   --z0: #e53935;
   --z1: #ff8a3d;
   --z3: #fdd835;
@@ -42,13 +47,16 @@
     --card2: #f7f6f2;
     --line: #dddcd5;
     --hair: #e8e7e1;
+    --edge: #86857e;   /* 3.3:1 on bg, 3.7:1 on card */
     --text: #1b1c1a;
     --muted: #5f615b;
     --accent: #5f6d12;   /* darker accent: contrast on a light background */
     --accent-text: #ffffff;
     --ok: #5f6d12;
-    --warn: #a86b00;
+    --warn: #946000;   /* text: 4.7:1 on bg */
     --bad: #c62828;
+    --bad-fill: #c62828;
+    --warn-fill: #f5b400;
     --z7: #e4e3dd;
     --car: #d9d8d1;
     --glass: #a9aba4;
@@ -96,7 +104,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 h2 > span:not(.tag):not(.dot) { color: var(--text); }
 
 /* header: the bar spans the window, its content sits in the same column as the page content */
-.top { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--edge); }
 .top-in {
   max-width: var(--page); margin: 0 auto; padding: 10px 12px;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
@@ -105,7 +113,7 @@ h2 > span:not(.tag):not(.dot) { color: var(--text); }
 /* project icon: drawn on a 24 x 24 grid, so it is sharp only at 24 px (and 48 px) */
 .mark { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
-.badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--edge); color: var(--muted); white-space: nowrap; }
 .badge.warn { color: var(--warn); border-color: var(--warn); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
 .dot.ok { background: var(--ok); }
@@ -119,7 +127,7 @@ h2 > span:not(.tag):not(.dot) { color: var(--text); }
 .sbar { display: flex; gap: 6px; min-width: 0; }
 body:has(#app[hidden]) .sbar-row { display: none; }
 .tile {
-  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--line);
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--edge);
   background: var(--card2); color: var(--text); font: inherit; cursor: pointer; text-align: center;
   display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2;
 }
@@ -127,16 +135,16 @@ body:has(#app[hidden]) .sbar-row { display: none; }
 .tile b { font-size: 13px; overflow-wrap: anywhere; }
 .tile.ok { border-color: var(--ok); } .tile.ok b { color: var(--ok); }
 .tile.idle { border-color: var(--warn); } .tile.idle b { color: var(--warn); }
-.tile.bad { background: var(--bad); border-color: var(--bad); }
+.tile.bad { background: var(--bad-fill); border-color: var(--bad-fill); }
 .tile.bad b, .tile.bad span { color: #fff; }
 .tile.on { background: var(--accent); border-color: var(--accent); }
 .tile.on b, .tile.on span { color: var(--accent-text); }
-.sbar.stale .tile { background: var(--card2); border-color: var(--line); }
+.sbar.stale .tile { background: var(--card2); border-color: var(--edge); }
 .sbar.stale .tile b, .sbar.stale .tile span { color: var(--muted); }
 .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.banner { padding: 10px 16px; font-weight: 600; text-align: center; }
-.banner.bad { background: var(--bad); color: #fff; }
-.banner.warn { background: var(--warn); color: #1b1300; }
+.banner { padding: 10px 16px; font-weight: 600; text-align: center; border-bottom: 1px solid var(--edge); }
+.banner.bad { background: var(--bad-fill); color: #fff; }
+.banner.warn { background: var(--warn-fill); color: #1b1300; }
 
 /* layout */
 main, .login { max-width: var(--page); margin: 0 auto; padding: 12px; }
@@ -160,7 +168,7 @@ main, .login { max-width: var(--page); margin: 0 auto; padding: 12px; }
 /* A card is a column with the same padding on all four sides: the last element never adds space below
    itself, and in a row of cards the buttons line up at the bottom edge. */
 .card {
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); padding: 16px;
   margin-bottom: 12px; min-width: 0; display: flex; flex-direction: column;
   /* a tile of the status bar scrolls its card to just under the sticky header and tab bar */
   scroll-margin-top: calc(var(--top-h, 49px) + 8px);
@@ -187,7 +195,7 @@ main, .login { max-width: var(--page); margin: 0 auto; padding: 12px; }
 
 /* buttons and fields */
 .btn {
-  min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
+  min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--edge);
   background: var(--card2); color: var(--text); font: inherit; cursor: pointer;
 }
 .btn:disabled { opacity: .45; cursor: default; }
@@ -196,7 +204,7 @@ main, .login { max-width: var(--page); margin: 0 auto; padding: 12px; }
 .btn.ghost { background: transparent; }
 .btn.small { min-height: 36px; padding: 4px 10px; font-size: 14px; }
 input, select {
-  min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+  min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--edge);
   background: var(--card2); color: var(--text); font: inherit; max-width: 100%;
 }
 input[type=file] { padding: 8px; width: 100%; }
@@ -208,6 +216,7 @@ label.check input { min-height: 0; width: 20px; height: 20px; }
 form.card input:not([type=file]):not([type=checkbox]) { width: 100%; }
 .hex { width: 72px; font-family: var(--mono); text-transform: uppercase; }
 .hex.wide { width: 150px; }
+input::placeholder { color: var(--muted); opacity: 1; }   /* the browser default grey is under 4.5:1 */
 .hex::placeholder { text-transform: none; }
 input.wide { flex: 1 1 180px; min-width: 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
@@ -240,7 +249,7 @@ p { margin: 0 0 10px; }
 
 /* dashboard */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; justify-content: center; }
-.chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--edge); color: var(--muted); font-size: 14px; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 svg.car { display: block; width: 100%; max-width: 220px; height: auto; margin: 0 auto 6px; }
 svg.car .body { fill: var(--car); stroke: var(--line); stroke-width: 2; }
@@ -271,10 +280,10 @@ table.can tbody tr.sel { background: var(--card2); box-shadow: inset 3px 0 0 var
 table.can .id { font-family: var(--mono); font-weight: 600; }
 table.can .name { color: var(--muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 table.can .num { text-align: right; }
-table.can td.dim { color: var(--muted); opacity: .6; }
+table.can td.dim { color: var(--muted); }   /* no opacity: muted text keeps 4.5:1 */
 table.can .data { font-family: var(--mono); }
 .byte { display: inline-block; width: 2.4ch; text-align: center; border-radius: 3px; }
-.byte.chg { background: var(--warn); color: #1b1300; }
+.byte.chg { background: var(--warn-fill); color: #1b1300; }
 .mono-view {
   font-family: var(--mono); font-size: 12.5px; background: var(--card2); border-radius: 8px;
   padding: 8px; height: 360px; overflow: auto; overscroll-behavior: contain;
@@ -296,7 +305,7 @@ table.can .data { font-family: var(--mono); }
 /* radio: key remaps */
 .learn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .maprows { display: flex; flex-direction: column; gap: 8px; }
-.maprow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.maprow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--edge); border-radius: 10px; }
 .codepick { display: flex; gap: 6px; flex: 1 1 220px; min-width: 0; }
 .codepick select { flex: 1 1 auto; min-width: 0; }
 .arrow { color: var(--muted); padding: 0 2px; }
@@ -334,7 +343,7 @@ table.can .data { font-family: var(--mono); }
 /* tab bar: at the bottom on a phone, below the header on a wide screen */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: flex; background: var(--card); border-top: 1px solid var(--line);
+  display: flex; background: var(--card); border-top: 1px solid var(--edge);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .tabs-in { display: flex; flex: 1; max-width: var(--page); margin: 0 auto; }
@@ -413,7 +422,7 @@ body:has(#app[hidden]) .tabbar { display: none; }
   /* centred with auto margins, not left 50 % + translate: that would let a long message use only half
      of the window width and wrap it into a narrow column */
   position: fixed; left: 0; right: 0; margin: 0 auto; bottom: calc(80px + env(safe-area-inset-bottom));
-  width: max-content; max-width: min(560px, calc(100% - 32px)); text-align: center; background: var(--card2); border: 1px solid var(--line); color: var(--text);
+  width: max-content; max-width: min(560px, calc(100% - 32px)); text-align: center; background: var(--card2); border: 1px solid var(--edge); color: var(--text);
   padding: 10px 14px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30;
 }
 .toast.show { opacity: 1; }
