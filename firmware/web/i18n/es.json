@@ -232,6 +232,7 @@
   "login.unknown_device": "Dispositivo desconocido",
   "login.wait_lock": "Espera a que termine el bloqueo",
   "modal.cancel": "Cancelar",
+  "modal.close": "Cerrar",
   "modal.ok": "Aceptar",
   "nav.can": "CAN",
   "nav.console": "Consola",

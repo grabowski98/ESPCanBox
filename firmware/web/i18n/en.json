@@ -231,6 +231,7 @@
   "login.unknown_device": "Unknown device",
   "login.wait_lock": "Wait until the lockout ends",
   "modal.cancel": "Cancel",
+  "modal.close": "Close",
   "modal.ok": "OK",
   "nav.can": "CAN",
   "nav.console": "Console",

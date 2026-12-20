@@ -5,7 +5,8 @@
 
 namespace tablet {
 
-const char* const CAR2_NAMES[CAR2_FIELDS] = {"t0", "t1", "t2", "air", "p126", "l227", "e3E1", "h2AD", "v1E8", "v2A7", "v267"};
+const char* const CAR2_NAMES[CAR2_FIELDS] = {"t0", "t1", "t2", "air", "p126", "l227", "e3E1", "h2AD", "v1E8", "v2A7", "v267",
+                                             "v0B6"};
 
 void hexField(const uint8_t* d, uint8_t len, bool valid, char* out, size_t cap) {
     if (cap == 0) return;
@@ -34,10 +35,10 @@ int formatCarLine(const CarLine& c, char* out, size_t cap) {
 }
 
 int formatCar2Line(const char* const v[CAR2_FIELDS], char* out, size_t cap) {
-    return snprintf(out, cap, "#car2 %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s\n",
+    return snprintf(out, cap, "#car2 %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s %s=%s\n",
                     CAR2_NAMES[0], v[0], CAR2_NAMES[1], v[1], CAR2_NAMES[2], v[2], CAR2_NAMES[3], v[3], CAR2_NAMES[4],
                     v[4], CAR2_NAMES[5], v[5], CAR2_NAMES[6], v[6], CAR2_NAMES[7], v[7], CAR2_NAMES[8], v[8],
-                    CAR2_NAMES[9], v[9], CAR2_NAMES[10], v[10]);
+                    CAR2_NAMES[9], v[9], CAR2_NAMES[10], v[10], CAR2_NAMES[11], v[11]);
 }
 
 int formatKeyLine(uint8_t code, uint8_t state, char* out, size_t cap) {

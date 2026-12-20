@@ -431,7 +431,7 @@ więc ich format zmienia się tylko zgodnie wstecz (zobacz [Wersje](versioning.m
 
 ```text
 #car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
-#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=-
+#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
 #key 9F 1
 #key 9F 0
 api 8 POST /api/restart x
@@ -458,7 +458,10 @@ Pola `#car`:
 nigdy nie przyszła albo jest starsza niż 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (komputer
 pokładowy), `air` = `350` (klimatyzacja), `p126` = `126` (stan czujników z BSI), `l227` = `227`
 (diody przycisków), `e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (ogrzewanie tylnej szyby),
-`v1E8`, `v2A7`, `v267` = `1E8`, `2A7`, `267` (zapamiętane prędkości).
+`v1E8`, `v2A7`, `v267` = `1E8`, `2A7`, `267` (zapamiętane prędkości), `v0B6` = `0B6` (prędkości, na magistrali
+mniej więcej co 50 ms; aplikacja na tablecie odróżnia z niego tylko „stoi” od „jedzie”). `v0B6` jest ostatnim
+polem, nowe w 2.5.0: klient czyta pola po nazwie i pomija nieznane, a starszy program po prostu nie ma
+`v0B6`. Linia ma najwyżej 263 bajty.
 
 `#key KK S` to jedno zdarzenie klawisza auta: `KK` = kod klawisza szesnastkowo, tak jak przyszedł
 z auta, przed zamianą dla radia (`map`); `S` = `1` wciśnięty, `2` przytrzymany, `0` puszczony.

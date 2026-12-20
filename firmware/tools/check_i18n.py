@@ -11,7 +11,7 @@
 #   - a file is not valid JSON, has a BOM, is not a flat object of strings (only "_meta" may be an object),
 #     or has a key that is not lower-case "group.name" (letters, digits, "_", upper-case hex allowed after a dot);
 #   - a key used by the panel (web/app.js, web/index.html, web/profiles/*.json) is missing in en.json;
-#   - a key of en.json is used nowhere (orphan in the source dictionary);
+#   - a key of en.json is used nowhere (orphan in the source dictionary; APP_ONLY_KEYS are used by the app);
 #   - a key of another language does not exist in en.json (orphan, usually a typo or a renamed key);
 #   - placeholders {name} of a translation differ from en.json, or the number of ` (code marks) is odd;
 #   - a plural key (base_one / _few / _many / _other) lacks a form the language needs
@@ -40,6 +40,10 @@ PLURAL_SUFFIXES = ("_zero", "_one", "_two", "_few", "_many", "_other")
 PLURAL_NEEDS = {"pl": ("one", "few", "many", "other"), "ru": ("one", "few", "many", "other"),
                 "uk": ("one", "few", "many", "other")}
 PLURAL_DEFAULT = ("one", "other")
+
+# Keys the panel does not use but the ESPCanBox Android app reads from these dictionaries (shared texts).
+# Not orphans. modal.close: "Close" for a sheet with nothing to save (the panel only has the OK / Cancel question).
+APP_ONLY_KEYS = {"modal.close"}
 
 # Literals of app.js that look like text but are technical (commands, CSS classes, file comments,
 # fault codes of the API). Anything else that reads like a sentence must come from the dictionary.
@@ -341,7 +345,7 @@ def main():
         err(errors, "key %s is used by the panel but missing in en.json" % k)
     for k in sorted(en_keys):
         b, _ = plural_base(k)
-        if k not in used and not (b and b in used):
+        if k not in used and not (b and b in used) and k not in APP_ONLY_KEYS:
             err(errors, "en.json: key %s is used nowhere (orphan)" % k)
 
     # ---- every language ----

@@ -68,6 +68,7 @@ void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus) {
         case psa::ID_SPEED_MEM_1E8: store(s_.f1E8, f, nowMs, fromBus); break;
         case psa::ID_SPEED_LIST_2A7: store(s_.f2A7, f, nowMs, fromBus); break;
         case psa::ID_SPEED_LIST_267: store(s_.f267, f, nowMs, fromBus); break;
+        case psa::ID_SPEED_0B6: store(s_.f0B6, f, nowMs, fromBus); break;
         // Doors: the same conditions under which psa::decodeDoors returns true (psa_signals.cpp);
         // agreement on a capture from the car is checked by test_host/car_state.cpp.
         case psa::ID_CAR_MESSAGE:

@@ -88,7 +88,8 @@ UI_LANGS = embed_web.lang_codes(os.path.join(PROJECT_DIR, "web"))
 I18N_URIS = set(embed_web.I18N_URI % c for c in UI_LANGS if c != embed_web.PAGE_LANG)
 # GET /api/watch: "#car2" fields in order (name, frame ID) and their freshness limit (src/console_cmds.cpp)
 CAR2_FIELDS = (("t0", "221"), ("t1", "2A1"), ("t2", "261"), ("air", "350"), ("p126", "126"), ("l227", "227"),
-               ("e3E1", "3E1"), ("h2AD", "2AD"), ("v1E8", "1E8"), ("v2A7", "2A7"), ("v267", "267"))
+               ("e3E1", "3E1"), ("h2AD", "2AD"), ("v1E8", "1E8"), ("v2A7", "2A7"), ("v267", "267"),
+               ("v0B6", "0B6"))
 CAR2_FRESH_MS = 3000
 WATCH_CHECK_S = 0.05          # "#car" checked every 50 ms (tablet::CAR_CHECK_MS)
 

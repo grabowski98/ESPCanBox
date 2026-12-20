@@ -36,6 +36,7 @@ struct CarState {
     RawFrame f221, f2A1, f261;               // trip computer: current page, trip 1, trip 2
     RawFrame f350;                           // climate control
     RawFrame f2AD, f1E8, f2A7, f267;         // rear window heating; stored speeds (limiter / cruise control)
+    RawFrame f0B6;                           // speeds (the tablet app: stopped / moving)
     // Ignition on: the last moment a 0F6 with ignition ON / ENGINE followed a 0F6 without it, or came first
     // (after startup, or after more than IGNITION_GAP_MS without 0F6: the bus slept). Cranking (ON -> 9x/8A -> ENGINE) is not a new start.
     bool ignitionOnSeen = false;

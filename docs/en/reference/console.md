@@ -424,7 +424,7 @@ reference: `firmware/lib/core/tablet_lines.h` and `firmware/lib/core/api_line.h`
 
 ```text
 #car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
-#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=-
+#car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
 #key 9F 1
 #key 9F 0
 api 8 POST /api/restart x
@@ -451,7 +451,10 @@ api 8 POST /api/restart x
 never came or is older than 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (trip computer), `air` =
 `350` (climate control), `p126` = `126` (sensors state from the BSI), `l227` = `227` (button LEDs),
 `e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (rear window heating), `v1E8`, `v2A7`, `v267` =
-`1E8`, `2A7`, `267` (stored speeds).
+`1E8`, `2A7`, `267` (stored speeds), `v0B6` = `0B6` (speeds, about every 50 ms on the bus; the tablet app
+uses it only to tell "stopped" from "moving"). `v0B6` is the last field, new in 2.5.0: a client reads
+the fields by name and ignores ones it does not know, and older firmware simply has no `v0B6`. The line is up to
+263 bytes long.
 
 `#key KK S` is one car key event: `KK` = the key code in hex as it came from the car, before the
 remapping for the radio (`map`); `S` = `1` pressed, `2` held, `0` released.

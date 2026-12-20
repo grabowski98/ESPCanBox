@@ -8,8 +8,9 @@
 //        V = volts with 2 decimals or "-"; T = deg C with 1 decimal or "-";
 //        P = six zones "rl,rc,rr,fl,fc,fr" (rear left, centre, right, front left, centre, right) or "-";
 //        S = last vehicle settings frame (bytes without spaces) or "-".
-//   #car2 t0=.. t1=.. t2=.. air=.. p126=.. l227=.. e3E1=.. h2AD=.. v1E8=.. v2A7=.. v267=..
+//   #car2 t0=.. t1=.. t2=.. air=.. p126=.. l227=.. e3E1=.. h2AD=.. v1E8=.. v2A7=.. v267=.. v0B6=..
 //        raw frames (bytes without spaces) or "-" when the frame never came or is older than the caller's limit.
+//        New fields only at the end (v0B6 since 2.5.0): a parser reading fields by name keeps working.
 //   #key KK S
 //        one key event: KK = key code (2 hex digits), S = 1 pressed, 2 held, 0 released.
 // Test: test_host/tablet_lines.cpp.
@@ -41,10 +42,12 @@ int formatCarLine(const CarLine& c, char* out, size_t cap);
 void hexField(const uint8_t* d, uint8_t len, bool valid, char* out, size_t cap);
 
 // Field names of the "#car2" line, in order.
-const size_t CAR2_FIELDS = 11;
+const size_t CAR2_FIELDS = 12;
 extern const char* const CAR2_NAMES[CAR2_FIELDS];
 // The "#car2" line with '\n' from the values in CAR2_NAMES order (each from hexField).
-// Worst case: 11 fields of 16 characters + names = 241 characters + zero (CON_PRINTF_MAX is 256).
+// Worst case: 12 fields of 16 characters + names = 263 characters with '\n', longer than CON_PRINTF_MAX (256):
+// the caller writes it with conUsbWrite into a buffer of CAR2_LINE_MAX.
+const size_t CAR2_LINE_MAX = 288;
 int formatCar2Line(const char* const values[CAR2_FIELDS], char* out, size_t cap);
 
 // The "#key KK S" line with '\n'.

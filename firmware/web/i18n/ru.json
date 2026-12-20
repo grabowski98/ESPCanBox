@@ -236,6 +236,7 @@
   "login.unknown_device": "Неизвестное устройство",
   "login.wait_lock": "Дождитесь окончания блокировки",
   "modal.cancel": "Отмена",
+  "modal.close": "Закрыть",
   "modal.ok": "OK",
   "nav.can": "CAN",
   "nav.console": "Консоль",

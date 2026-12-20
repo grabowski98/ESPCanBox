@@ -8,25 +8,22 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
-### Changed
-- Panel: the parking sensor zones use the near / middle / far palette of the tablet apps: red `#ff3b30` (zones
-  0-1), amber `#ffb800` (2-3), white with a dark outline (4-5), nothing lit for 6-7; no green, so the bands stay
-  apart for colour-blind users. Before: five colours with green for "far" and a separate orange for zone 1-2.
-- Panel: six messages shortened to about 50 characters in every language (a message fits one line):
-  `tx.not_saved`, `err.car_busy`, `keymap.saved`, `radio.keytest.beside`, `park.vol_low`, `console.no_wifi`.
+## [2.5.0] - 2026-12-20
 
-## [2.5.0] - 2026-12-19
-
-A minor release: the device keeps a copy of the newest part of the CAN archive in flash before deep sleep, and the
-panel outlines and status colours meet a minimum contrast in both themes. The console line formats and the panel API
-stay backward compatible (`FW_API_VERSION` 1); the new query parameter and console commands are additive.
+A minor release: the device keeps a copy of the newest part of the CAN archive in flash before deep sleep, the
+tablet line `#car2` carries the speeds frame `0B6`, and the panel follows the look of the tablet apps (minimum
+contrast in both themes, parking zones without green, red open doors, shorter messages). The console line formats
+and the panel API stay backward compatible (`FW_API_VERSION` 1); the new query parameter, field and console commands
+are additive.
 
 **Status: tried on the bench only.** Every environment compiles and the host tests pass (including the copy format
-on a car capture). On the bench (board v2, USB power, no CAN bus) `archive save` with a temporary synthetic fill
-copied 383 blocks (1.5 MB) in 4.9 s onto erased flash and 9.5 s over a previous copy, the longest single step 24 ms;
-the copy survived a restart and a reflash and a flash dump read back 383 of 383 valid blocks. **Not checked yet:**
-the copy started by a real deep sleep (a USB-powered board does not sleep), downloading the copy over Wi-Fi, the
-behaviour in a car, the new panel colours on real hardware.
+and the `0B6` field on car captures). On the bench (board v2, USB power, no CAN bus) `archive save` with a temporary
+synthetic fill copied 383 blocks (1.5 MB) in 4.9 s onto erased flash and 9.5 s over a previous copy, the longest
+single step 24 ms; the copy survived a restart and a reflash and a flash dump read back 383 of 383 valid blocks. Over
+Wi-Fi with the device password the copy downloaded in 12 pages (`401` without the password, the file name and the
+header line as described). **Not checked yet:** the copy started by a real deep sleep (a USB-powered board does not
+sleep), `503 no_saved` and `503 saving` over Wi-Fi, the download button clicked in a browser, `v0B6` from a real
+bus, the behaviour in a car, the new panel colours on a phone or tablet.
 
 ### Added
 - CAN archive copy before sleep: before deep sleep the device copies the newest part of the CAN archive (PSRAM) to
@@ -35,6 +32,15 @@ behaviour in a car, the new panel colours on real hardware.
   /api/canarchive.log?saved=1` (same pages and `mask` as the live archive; `503 no_saved`, `503 saving`) and the
   panel button **Download the copy from before the last sleep** in the CAN tab. Console `archive` (status) and
   `archive save` (make a copy now, bench). Format `lib/core/archive_save.h`; the mock serves it too.
+- Tablet line `#car2` (USB `car watch` and `GET /api/watch`): new last field `v0B6` with the raw `0B6` frame
+  (speeds), `-` when it never came or is older than 3 s, as the other fields. The tablet app uses it to tell
+  "stopped" from "moving" (no app self-update while driving) without the `dump` stream. Additive: older clients
+  read the fields by name. The line is now up to 263 bytes, so it is written to USB without the 256-byte printf
+  buffer (`conUsbWrite`) and the watch ring accepts lines up to 288 bytes. Receive only, nothing goes to the bus.
+  Host tests `tablet_lines` and `car_state` (0B6 on both car captures).
+- Panel dictionaries: key `modal.close` ("Close") in all six languages, for the Android app's sheets with nothing to
+  save (choice lists, information); "Cancel" stays for discarding changes. The panel itself does not use it yet;
+  `tools/check_i18n.py` lists it in `APP_ONLY_KEYS`, so it is not reported as an orphan.
 
 ### Changed
 - Panel: buttons, fields, cards, status tiles, chips and the header and tab bars have an outline of at least 3:1
@@ -42,6 +48,13 @@ behaviour in a car, the new panel colours on real hardware.
   was hard to see on a white background). Red text in the dark theme and amber text in the light theme now reach
   4.5:1; the red and amber backgrounds under text have their own colours (`--bad-fill`, `--warn-fill`). Same rule
   as the tablet apps.
+- Panel: the parking sensor zones use the near / middle / far palette of the tablet apps: red `#ff3b30` (zones
+  0-1), amber `#ffb800` (2-3), white with a dark outline (4-5), nothing lit for 6-7; no green, so the bands stay
+  apart for colour-blind users. Before: five colours with green for "far" and a separate orange for zone 1-2.
+- Panel: open doors on the top view and in its legend are red (`--bad`), as in the tablet apps (before: the
+  accent colour). The question dialog is up to 560 px wide (was 520 px), the text sheet width of the apps.
+- Panel: six messages shortened to about 50 characters in every language (a message fits one line):
+  `tx.not_saved`, `err.car_busy`, `keymap.saved`, `radio.keytest.beside`, `park.vol_low`, `console.no_wifi`.
 
 ## [2.4.0] - 2026-12-17
 

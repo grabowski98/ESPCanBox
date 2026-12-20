@@ -81,6 +81,9 @@ void conPrintln(const char* text = "");
 // Who calls: ONLY the main loop. A call from another task is skipped entirely.
 void conUsbPrintf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void conUsbPrintln(const char* text = "");
+// n bytes exactly as given, ONLY to USB, no length limit (no CON_PRINTF_MAX buffer): for ready lines longer than
+// that buffer ("#car2", up to 263 bytes). Who calls: ONLY the main loop.
+void conUsbWrite(const char* p, size_t n);
 
 // One line ONLY to the panel ring; it does not reach USB.
 // Who calls: any task (web server, update handling, also the main loop).

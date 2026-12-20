@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "tablet_lines.h"
+#include "watch_stream.h"
 
 static int failures = 0;
 
@@ -21,7 +22,7 @@ static void checkLine(const char* got, const char* want, const char* what) {
 }
 
 int main() {
-    char line[256];
+    char line[tablet::CAR2_LINE_MAX];
 
     std::printf("== #car ==\n");
     tablet::CarLine c;
@@ -75,18 +76,24 @@ int main() {
 
     std::printf("== #car2 ==\n");
     const char* v[tablet::CAR2_FIELDS] = {"0012AB34CD56EF00", "-", "-", "0800001E1E40", "00B000", "40001100",
-                                          "00000040", "20", "-", "-", "-"};
+                                          "00000040", "20", "-", "-", "-", "-"};
     tablet::formatCar2Line(v, line, sizeof(line));
     checkLine(line,
               "#car2 t0=0012AB34CD56EF00 t1=- t2=- air=0800001E1E40 p126=00B000 l227=40001100 e3E1=00000040 h2AD=20 "
-              "v1E8=- v2A7=- v267=-\n",
-              "example from Car2LineTest");
+              "v1E8=- v2A7=- v267=- v0B6=-\n",
+              "example from Car2LineTest (v0B6 last)");
+    const char* v2[tablet::CAR2_FIELDS] = {"-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "199E00000006C2D0"};
+    tablet::formatCar2Line(v2, line, sizeof(line));
+    checkLine(line, "#car2 t0=- t1=- t2=- air=- p126=- l227=- e3E1=- h2AD=- v1E8=- v2A7=- v267=- v0B6=199E00000006C2D0\n",
+              "v0B6 with a frame from the capture can_20261110_190421.log");
     const char* full = "0011223344556677";
     const char* w[tablet::CAR2_FIELDS];
     for (size_t i = 0; i < tablet::CAR2_FIELDS; i++) w[i] = full;
     n = tablet::formatCar2Line(w, line, sizeof(line));
     std::printf("  longest line: %d characters\n", n);
-    check(n > 0 && n < 256 && line[n - 1] == '\n', "longest #car2 fits in 256 (CON_PRINTF_MAX)");
+    check(n == 263 && line[n - 1] == '\n', "longest #car2: 263 bytes with the line end");
+    check((size_t)n < tablet::CAR2_LINE_MAX && (size_t)n <= watchstream::LINE_BYTES_MAX,
+          "longest #car2 fits CAR2_LINE_MAX and the watch ring line limit (USB: conUsbWrite, no printf buffer)");
 
     std::printf("== #key ==\n");
     tablet::formatKeyLine(0x14, 1, line, sizeof(line));

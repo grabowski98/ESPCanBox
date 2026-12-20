@@ -152,7 +152,7 @@ static int formatCarLine(char* out, size_t cap, uint32_t now) {
 }
 
 // "#car2": raw frames for the tablet app (trip computer, climate control, sensors state from the BSI, button
-// LEDs, Stop and Start, rear window heating, stored speeds). A field is "-" when the frame never came or is
+// LEDs, Stop and Start, rear window heating, stored speeds, speeds 0B6: stopped / moving). A field is "-" when the frame never came or is
 // older than 3 s. The "#car" format is unchanged.
 static const uint32_t CAR2_FRESH_MS = 3000;
 static void car2Field(const RawFrame& r, uint32_t now, char* out, size_t cap) {
@@ -161,9 +161,9 @@ static void car2Field(const RawFrame& r, uint32_t now, char* out, size_t cap) {
 
 static int formatCar2Line(char* out, size_t cap, uint32_t now) {
     const CarState& c = decoder.car();
-    // In the order of tablet::CAR2_NAMES: t0 t1 t2 air p126 l227 e3E1 h2AD v1E8 v2A7 v267.
+    // In the order of tablet::CAR2_NAMES: t0 t1 t2 air p126 l227 e3E1 h2AD v1E8 v2A7 v267 v0B6.
     const RawFrame* frames[tablet::CAR2_FIELDS] = {&c.f221, &c.f2A1, &c.f261, &c.f350, &c.f126, &c.f227,
-                                                   &c.f3E1, &c.f2AD, &c.f1E8, &c.f2A7, &c.f267};
+                                                   &c.f3E1, &c.f2AD, &c.f1E8, &c.f2A7, &c.f267, &c.f0B6};
     char vals[tablet::CAR2_FIELDS][20];
     const char* v[tablet::CAR2_FIELDS];
     for (size_t i = 0; i < tablet::CAR2_FIELDS; i++) {
@@ -194,7 +194,7 @@ static uint32_t s_watchGenSeen = 0;             // last Wi-Fi watch client serve
 
 static void watchEmit(const char* line, int len, bool usb, bool wifi) {
     if (len <= 0) return;
-    if (usb) conUsbPrintf("%s", line);
+    if (usb) conUsbWrite(line, strlen(line));   // no CON_PRINTF_MAX limit: "#car2" is up to 263 bytes
     if (wifi) watchPushLine(line, strlen(line));   // strlen: a truncated snprintf result is not the length
 }
 
@@ -226,7 +226,7 @@ void cmdPollCarWatch(uint32_t now) {
             strcpy(s_carLast, c);
             s_carSentMs = now;
         }
-        char l[256];
+        char l[tablet::CAR2_LINE_MAX];   // "#car2" line up to 263 bytes
         watchEmit(l, formatCar2Line(l, sizeof(l), now), false, true);
     }
     // The same reverse value that formatCarLine prints (no extra filtering): a change is checked at once.
@@ -235,7 +235,7 @@ void cmdPollCarWatch(uint32_t now) {
     const tablet::CarWatchStep step = tablet::carWatchStep(now, decoder.power().reverse, s_carWatchState);
     if (!step.checkCar) return;
     if (step.sendCar2) {
-        char l2[256];   // "#car2" line up to 241 characters
+        char l2[tablet::CAR2_LINE_MAX];   // "#car2" line up to 263 bytes
         watchEmit(l2, formatCar2Line(l2, sizeof(l2), now), route.usb, route.wifiPeriodic);
     }
     char line[200];

@@ -35,6 +35,10 @@ const uint32_t ID_REAR_DEFROST = 0x2AD;   // 5 B: rear window heating
 const uint32_t ID_SPEED_MEM_1E8 = 0x1E8;  // five stored speeds (like UART 3B)
 const uint32_t ID_SPEED_LIST_2A7 = 0x2A7; // speed list (like UART 3D)
 const uint32_t ID_SPEED_LIST_267 = 0x267; // speed list (like UART 3D); this is NOT 0x10B (steering angle)
+// Speeds frame, every ~50 ms. Raw read only (tablet line "#car2"). Bytes counted from 1: 1-2 engine speed,
+// 3-4 vehicle speed; the tablet app uses only 3-4 zero / non-zero (stopped / moving). Scales unverified on this
+// car (idle in the capture 10.11.2026: 199E 0000).
+const uint32_t ID_SPEED_0B6 = 0x0B6;      // 8 B
 const uint32_t ID_CLIMATE = 0x350;        // 7 B: climate control
 const uint32_t ID_OPTIONS = 0x361;        // 6 B: which settings the car has -> frame 3C
 const uint32_t ID_STOP_START = 0x3E1;     // 5 B: Stop/Start state -> frame 38, since E6

@@ -232,6 +232,7 @@
   "login.unknown_device": "Unbekanntes Gerät",
   "login.wait_lock": "Bitte warten, bis die Sperre abläuft",
   "modal.cancel": "Abbrechen",
+  "modal.close": "Schließen",
   "modal.ok": "OK",
   "nav.can": "CAN",
   "nav.console": "Konsole",

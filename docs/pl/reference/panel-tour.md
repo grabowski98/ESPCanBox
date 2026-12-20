@@ -93,7 +93,7 @@ alternatorowi.
 
 [![Otwarte drzwi kierowcy i bagażnik](../../assets/screenshots/panel-dashboard-doors-open.png)](../../assets/screenshots/panel-dashboard-doors-open.png)
 
-Otwarte drzwi robią się niebieskie na widoku z góry, a panel wypisuje je z nazwy.
+Otwarte drzwi robią się czerwone na widoku z góry (jak w aplikacjach na tablecie), a panel wypisuje je z nazwy. Zrzut powyżej pokazuje jeszcze wcześniejszy kolor.
 
 [![Wiersz Ustawienia pojazdu: ostatnia komenda radia odrzucona przez program bez nadawania](../../assets/screenshots/panel-dashboard-vehicle-settings.png)](../../assets/screenshots/panel-dashboard-vehicle-settings.png)
 

@@ -12,12 +12,12 @@
 
 namespace watchstream {
 
-// Ring size in bytes. The car watch produces about 350 B/s ("#car2" up to 242 B every 1 s, "#car" about
+// Ring size in bytes. The car watch produces about 350 B/s ("#car2" up to 263 B every 1 s, "#car" about
 // 90 B every 2 s or on a change, "#key" 10 B per key event), so 2 KB hold about 5 s of lines for a client
 // that is slow for a moment.
 const size_t RING_BYTES = 2048;
-// Longest accepted line including '\n' ("#car2" is at most 241 characters + '\n').
-const size_t LINE_BYTES_MAX = 256;
+// Longest accepted line including '\n' ("#car2" is at most 263 bytes with '\n', tablet::CAR2_LINE_MAX 288).
+const size_t LINE_BYTES_MAX = 288;
 // Data bytes in one HTTP chunk (whole lines only; a line longer than this is never pushed).
 const size_t CHUNK_DATA_MAX = 512;
 // Room for the chunk framing: up to 3 hex digits + CRLF before the data, CRLF after it.

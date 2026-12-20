@@ -84,7 +84,7 @@ Lights on: the Lights chip follows the lighting frame `036` while the ignition i
 
 [![Driver door and boot open](../../assets/screenshots/panel-dashboard-doors-open.png)](../../assets/screenshots/panel-dashboard-doors-open.png)
 
-Open doors turn blue on the top view and are listed by name.
+Open doors turn red on the top view (as in the tablet apps) and are listed by name. The picture above still shows the earlier colour.
 
 [![Vehicle settings row: last radio command refused by a build without transmission](../../assets/screenshots/panel-dashboard-vehicle-settings.png)](../../assets/screenshots/panel-dashboard-vehicle-settings.png)
 

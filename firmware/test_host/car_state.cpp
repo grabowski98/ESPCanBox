@@ -71,6 +71,9 @@ static int replay(const char* path) {
     uint32_t ms0F6 = 0, msLast = 0;
     unsigned frames = 0, n0F6 = 0, n036 = 0, n260 = 0, n361 = 0, n227 = 0, n3E1 = 0, n217 = 0;
     unsigned diffBody = 0, diffDoors = 0, diffTime = 0, diffAny = 0;
+    // 0B6 (tablet line "#car2"): after every frame CarState holds the last 0B6 of the capture, content and time.
+    RawFrame last0B6;
+    unsigned n0B6 = 0, diff0B6 = 0;
     long firstDoorsFrame = -1;
     char line[256];
     while (std::fgets(line, sizeof(line), fp)) {
@@ -102,6 +105,16 @@ static int replay(const char* path) {
         if (f.id == psa::ID_BUTTON_LEDS) n227++;
         if (f.id == psa::ID_STOP_START) n3E1++;
         if (f.id == psa::ID_FRAME_217) n217++;
+        if (f.id == psa::ID_SPEED_0B6) {
+            const uint8_t n = f.len > 8 ? 8 : f.len;
+            last0B6.seen = true;
+            last0B6.len = n;
+            last0B6.ms = now;
+            std::memset(last0B6.d, 0, 8);
+            std::memcpy(last0B6.d, f.data, n);
+            n0B6++;
+        }
+        if (!sameRaw(s.f0B6, last0B6)) diff0B6++;
 
         if (s.f0F6.seen != haveBody || s.body.ignitionRaw != body.ignitionRaw || s.body.reverseGear != body.reverseGear)
             diffBody++;
@@ -120,6 +133,7 @@ static int replay(const char* path) {
     printRaw("227", s.f227, n227);
     printRaw("3E1", s.f3E1, n3E1);
     printRaw("217", s.f217, n217);
+    printRaw("0B6", s.f0B6, n0B6);
     std::printf("  ignition=0x%02X reverse=%u doors known=%u (first time at frame no. %ld)\n",
                 s.body.ignitionRaw, s.body.reverseGear, s.haveDoors, firstDoorsFrame);
     std::printf("  differences from the encoders: ignition/reverse %u, time 0F6 %u, doors %u, bus traffic %u\n",
@@ -128,6 +142,7 @@ static int replay(const char* path) {
     check(diffBody == 0 && diffTime == 0, "0F6: CarModel = decodeBodyState after every frame of the capture");
     check(diffDoors == 0, "haveDoors: CarModel = DoorEncoder after every frame of the capture");
     check(diffAny == 0, "msAnyFrame = time of every frame of the capture");
+    check(n0B6 > 0 && diff0B6 == 0, "0B6: CarState = last 0B6 of the capture after every frame (tablet line #car2)");
     return 0;
 }
 
@@ -185,12 +200,14 @@ int main(int argc, char** argv) {
         check(same(s.f2A7, {0x32, 0x46, 0x50, 0x5A, 0x6E, 0x82}, 1680), "2A7: content and time");
         m.onCanFrame(frame(0x267, {0x32, 0x46, 0x50, 0x5A, 0x6E, 0x82}), 1690, true);
         check(same(s.f267, {0x32, 0x46, 0x50, 0x5A, 0x6E, 0x82}, 1690), "267: content and time");
+        m.onCanFrame(frame(0x0B6, {0x19, 0x9E, 0x00, 0x00, 0x00, 0x06, 0xC2, 0xD0}), 1695, true);
+        check(same(s.f0B6, {0x19, 0x9E, 0x00, 0x00, 0x00, 0x06, 0xC2, 0xD0}, 1695), "0B6: content and time");
 
         check(same(s.f0F6, {0x8E, 0x01, 0x02, 0x03, 0x04, 0x05, 0x5C, 0x80}, 1000) &&
                   same(s.f036, {0x0E, 0x00, 0x80, 0x2F, 0x01, 0x80, 0x00, 0xA0}, 1100) &&
                   same(s.f260, {0xA4, 0x1C, 0x8F, 0xBB, 0xC5, 0x50, 0x00}, 1200),
               "later frames did not touch earlier ones");
-        check(s.haveAnyFrame && s.msAnyFrame == 1690, "msAnyFrame = time of the last frame");
+        check(s.haveAnyFrame && s.msAnyFrame == 1695, "msAnyFrame = time of the last frame");
 
         // a second frame with the same identifier replaces content and time
         m.onCanFrame(frame(0x260, {0x24, 0x1C, 0x97, 0xBA, 0x55, 0x40, 0x00}), 1700, true);

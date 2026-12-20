@@ -235,6 +235,7 @@
   "login.unknown_device": "Nieznane urządzenie",
   "login.wait_lock": "Poczekaj do końca blokady",
   "modal.cancel": "Anuluj",
+  "modal.close": "Zamknij",
   "modal.ok": "OK",
   "nav.can": "CAN",
   "nav.console": "Konsola",

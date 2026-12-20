@@ -214,6 +214,11 @@ void conUsbPrintf(const char* fmt, ...) {
     usbWrite(buf, n);
 }
 
+void conUsbWrite(const char* p, size_t n) {
+    if (!isOwner() || p == nullptr) return;
+    usbWrite(p, n);
+}
+
 void conUsbPrintln(const char* text) {
     if (!isOwner()) return;
     if (text == nullptr) text = "";

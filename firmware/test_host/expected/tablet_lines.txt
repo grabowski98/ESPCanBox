@@ -16,10 +16,13 @@ OK    length 0 -> -
 OK    length 9 cut to 8
 OK    buffer of 6: two whole bytes, terminated
 == #car2 ==
-  #car2 t0=0012AB34CD56EF00 t1=- t2=- air=0800001E1E40 p126=00B000 l227=40001100 e3E1=00000040 h2AD=20 v1E8=- v2A7=- v267=-
-OK    example from Car2LineTest
-  longest line: 241 characters
-OK    longest #car2 fits in 256 (CON_PRINTF_MAX)
+  #car2 t0=0012AB34CD56EF00 t1=- t2=- air=0800001E1E40 p126=00B000 l227=40001100 e3E1=00000040 h2AD=20 v1E8=- v2A7=- v267=- v0B6=-
+OK    example from Car2LineTest (v0B6 last)
+  #car2 t0=- t1=- t2=- air=- p126=- l227=- e3E1=- h2AD=- v1E8=- v2A7=- v267=- v0B6=199E00000006C2D0
+OK    v0B6 with a frame from the capture can_20261110_190421.log
+  longest line: 263 characters
+OK    longest #car2: 263 bytes with the line end
+OK    longest #car2 fits CAR2_LINE_MAX and the watch ring line limit (USB: conUsbWrite, no printf buffer)
 == #key ==
   #key 14 1
 OK    pressed
