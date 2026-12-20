@@ -33,6 +33,15 @@ formatu: czytają go narzędzia.
 Wszystkie leżą w `firmware/test_data/captures/`, pochodzą z auta wzorcowego (Peugeot 508 SW, PSA
 AEE2010, magistrala przy radiu, 125 kbit/s) i zostały nagrane w trybie tylko do nasłuchu.
 
+> [!IMPORTANT]
+> **Nieopublikowane**
+>
+> Te nagrania to prywatne dane jednego auta: nie ma ich w publicznym repozytorium (usunięte z całej
+> historii), zostają na komputerze opiekuna. Dokumentacja dalej podaje je jako dowód pomiaru. Bez
+> nich testy na PC pomijają każde uruchomienie na nagraniu ([Testy na PC](host-tests.md)). Do
+> pokazu panelu jest nagranie wygenerowane, `firmware/test_data/synthetic/psa_demo.log`
+> (`firmware/tools/make_demo_capture.py`).
+
 | Plik | Czym nagrany | Scenariusz |
 |---|---|---|
 | `can_20261110_190421.log` | sniffer (tylko CAN), podłączona skrzynka CAN z rynku wtórnego | długa sesja: zapłon, silnik, przyciski przy kierownicy, światła, drzwi, klimatyzacja z panelu auta i z radia, czujniki parkowania przód i tył, próby z tonem czujników, uśpienie |

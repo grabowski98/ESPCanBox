@@ -32,8 +32,8 @@ programu, w trybie dekoder. Dla każdego nagrania zapisuje trzy pliki:
 Część słów w tych plikach jest po polsku (na przykład `magistrala` = bus). Są częścią
 zamrożonych wzorców i zostają bez zmian.
 
-Test działa na pięciu nagraniach z `firmware/test_data/captures/` i na czterech wariantach jednego
-z nich:
+Test działa na pięciu nagraniach z `firmware/test_data/captures/` (tylko na komputerze opiekuna: nie
+są publiczne; bez nich test jest pomijany) i na czterech wariantach jednego z nich:
 
 | Wariant | Co symuluje |
 |---|---|

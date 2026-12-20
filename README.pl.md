@@ -156,7 +156,7 @@ Dalej: [Test na stole](docs/pl/quick-start/bench-test.md), potem
 [Montaż w aucie](docs/pl/install-in-car/checklist.md) dla auta wzorcowego.
 
 Nie masz jeszcze płytki? Makieta urządzenia uruchomi panel na twoim komputerze, z nagraniem:
-`python -I firmware/tools/mock_device.py firmware/test_data/captures/can_20261111_191045.log`
+`python -I firmware/tools/mock_device.py firmware/test_data/synthetic/psa_demo.log`
 (w Linuksie i macOS: `python3`; zobacz [Pierwsze uruchomienie](docs/pl/quick-start/first-boot.md)).
 
 ## Dokumentacja

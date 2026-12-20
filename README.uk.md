@@ -161,7 +161,7 @@ flash і 8 MB PSRAM (N16R8) та USB-кабель. Повний посібник
 [Встановлення в автомобіль](docs/en/install-in-car/checklist.md) для еталонного.
 
 Плати ще немає? Імітатор пристрою запускає панель на вашому комп'ютері з записом:
-`python -I firmware/tools/mock_device.py firmware/test_data/captures/can_20261111_191045.log`
+`python -I firmware/tools/mock_device.py firmware/test_data/synthetic/psa_demo.log`
 (у Linux і macOS — `python3`; див. [Перший запуск](docs/uk/quick-start/first-boot.md)).
 
 ## Документація

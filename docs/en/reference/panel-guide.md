@@ -15,7 +15,7 @@ English dictionary `firmware/web/i18n/en.json`. The requests behind each card ar
 >
 > `firmware/tools/mock_device.py` replays a CAN recording and serves the same panel on your
 > computer. In `firmware/` run
-> `python -I tools/mock_device.py test_data/captures/can_20261111_191045.log` and open
+> `python -I tools/mock_device.py test_data/synthetic/psa_demo.log` and open
 > `http://127.0.0.1:8080/`. The password is printed at start. More options:
 > [Panel API, chapter 9](panel-api.md#9-requirements-for-the-mock-firmwaretoolsmock_devicepy).
 

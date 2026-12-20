@@ -71,6 +71,13 @@ wyjścia:
 
 Inny katalog z nagraniami podasz przez `LOGS=/path/to/captures`.
 
+Nagrań auta wzorcowego nie ma w publicznym repozytorium. Gdy w katalogu nie ma żadnego nagrania,
+skrypt wypisuje `NOTE   no car recordings ...`, pomija każde uruchomienie na nagraniu (`SKIP   name`
+dla testu, który nie ma nic innego), porównuje resztę z tą częścią wzorca, która nagrania nie
+potrzebuje, i kończy na `All tests without car recordings match the references; N runs or tests on
+recordings skipped.` Tak działa CI. `REQUIRE_CAPTURES=1` zamienia brak nagrań w błąd;
+`tools/release_check.sh` ustawia to poza CI, więc na komputerze opiekuna wymagany jest pełny przebieg.
+
 ## Co sprawdzają testy {#what-the-tests-check}
 
 Krótka mapa. Sam skrypt (`firmware/tools/run_host_tests.sh`) ma komentarz nad każdym testem.

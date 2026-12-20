@@ -163,7 +163,7 @@ Siguiente paso: [Prueba en banco](docs/es/quick-start/bench-test.md); después,
 
 ¿Todavía no tienes placa? El simulador del dispositivo ejecuta el panel en tu ordenador con una
 grabación:
-`python -I firmware/tools/mock_device.py firmware/test_data/captures/can_20261111_191045.log`
+`python -I firmware/tools/mock_device.py firmware/test_data/synthetic/psa_demo.log`
 (en Linux y macOS: `python3`; consulta [Primer arranque](docs/es/quick-start/first-boot.md)).
 
 ## Documentación

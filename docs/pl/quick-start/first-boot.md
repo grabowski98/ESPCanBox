@@ -159,7 +159,7 @@ W terminalu otwartym w folderze `firmware` uruchom (w Linuksie i macOS wpisz `py
 `python`):
 
 ```text
-python -I tools/mock_device.py test_data/captures/can_20261111_191045.log
+python -I tools/mock_device.py test_data/synthetic/psa_demo.log
 ```
 
 Skrypt wypisuje adres i losowe hasło makiety:
@@ -173,7 +173,7 @@ mock password: ...
 2. Zaloguj się hasłem makiety. Oczekiwany wynik: Pulpit z ruchem z nagrania.
 3. Nie zamykaj okna terminala, póki używasz panelu. Makietę zatrzymasz klawiszami Ctrl+C.
 
-Użyj nagrania, w którym ruch jest od początku, takiego jak `can_20261111_191045.log`; nagranie,
+Użyj nagrania, w którym ruch jest od początku, takiego jak `psa_demo.log`; nagranie,
 które zaczyna się od cichej magistrali, przez ten czas nie pokazuje żadnego ruchu.
 
 Przydatne opcje:

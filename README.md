@@ -148,7 +148,7 @@ Next: [Bench test](docs/en/quick-start/bench-test.md), then
 [Install in the car](docs/en/install-in-car/checklist.md) for the reference car.
 
 No board yet? The mock device runs the panel on your computer with a recording:
-`python -I firmware/tools/mock_device.py firmware/test_data/captures/can_20261111_191045.log`
+`python -I firmware/tools/mock_device.py firmware/test_data/synthetic/psa_demo.log`
 (on Linux and macOS: `python3`; see [First boot](docs/en/quick-start/first-boot.md)).
 
 ## Documentation

@@ -18,3 +18,13 @@ fp-info-cache
 *.lck
 _autosave-*
 \#auto_saved_files\#
+
+# Recordings of the reference car: private, kept only on the maintainer's computer (the host tests read
+# them from here; without them the runs on recordings are skipped). tools/release_check.sh refuses them.
+firmware/test_data/captures/can_20261110_190421.log
+firmware/test_data/captures/can_20261111_190551.log
+firmware/test_data/captures/can_20261111_190817.log
+firmware/test_data/captures/can_20261111_191045.log
+firmware/test_data/captures/centralka_can_20261117_184411.log
+firmware/test_data/captures/centralka_can_20261119_150048.log
+firmware/test_data/captures/centralka_konsola_20261119_150048.txt

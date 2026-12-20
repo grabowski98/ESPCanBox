@@ -21,7 +21,7 @@ strona [API panelu](panel-api.md).
 >
 > `firmware/tools/mock_device.py` odtwarza nagranie CAN i serwuje ten sam panel na twoim
 > komputerze. W `firmware/` uruchom
-> `python -I tools/mock_device.py test_data/captures/can_20261111_191045.log` i otwórz
+> `python -I tools/mock_device.py test_data/synthetic/psa_demo.log` i otwórz
 > `http://127.0.0.1:8080/`. Hasło makieta wypisuje przy starcie. Więcej opcji:
 > [API panelu, rozdział 9](panel-api.md#9-requirements-for-the-mock-firmwaretoolsmock_devicepy).
 

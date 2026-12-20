@@ -16,6 +16,12 @@
 # from the directory test_data/captures/ (frames 336/3B6/2B6 overwritten by ../tools/sanitize_capture.py).
 # The capture directory can be given with the variable LOGS (e.g. LOGS=/other/captures bash tools/run_host_tests.sh).
 #
+# The recordings of the reference car are NOT in the public repository (private data of the car): they
+# are kept only on the maintainer's computer in test_data/captures/ (ignored by git). Without them
+# (CI, a fresh clone) every run on a car recording is skipped and the rest is compared with the part of
+# the reference that needs no recording; the summary says how many runs were skipped.
+# REQUIRE_CAPTURES=1 turns a missing recording into a failure (the full run before a release).
+#
 # Reference = the whole program output (stdout and stderr together, without CR characters) for every run
 # from the list below, with the header "### test arguments" and the footer "### code=N" (program exit code).
 set -u
@@ -35,6 +41,24 @@ fi
 
 mkdir -p "$OUT" "$EXP"
 rm -f "$OUT/.warned"
+
+# Car recordings present? NOCAP=1: none in $LOGS, runs that need one are skipped.
+NOCAP=0
+SKIPPED=0
+if ! ls "$LOGS"/*.log > /dev/null 2>&1; then
+    if [ "${REQUIRE_CAPTURES:-0}" = "1" ]; then
+        echo "FAIL   no car recordings in $LOGS (REQUIRE_CAPTURES=1)" >&2
+        exit 1
+    fi
+    if [ $REC -eq 1 ]; then
+        echo "FAIL   --record-golden needs the car recordings in $LOGS" >&2
+        exit 1
+    fi
+    NOCAP=1
+    echo "NOTE   no car recordings in $LOGS: runs on recordings are skipped (they are not in the public repository)"
+fi
+# A header token that names a car recording (can_YYYYMMDD_HHMMSS.log, centralka_can_...).
+CAPTURE_TOKEN_RE='^(centralka_)?can_[0-9]{8}_[0-9]{6}[.]log$'
 
 # Compiler command. CXX may consist of several words (e.g. "ccache g++"), hence no quotes.
 CXX=${CXX:-}
@@ -116,6 +140,10 @@ run() {
     local name=$1
     local log=${2:-}
     local rc
+    if [ -n "$log" ] && [ $NOCAP -eq 1 ]; then
+        SKIPPED=$((SKIPPED + 1))
+        return 0
+    fi
     if [ -n "$log" ]; then
         if [ ! -f "$LOGS/$log" ]; then
             echo "FAIL   $name: no capture $LOGS/$log"
@@ -162,13 +190,38 @@ finish() {
         echo "FAIL   $name: no reference $EXP/$name.txt"
         exit 1
     fi
-    if ! diff -u "$EXP/$name.txt" "$OUT/$name.actual.txt" > "$OUT/$name.diff.txt"; then
-        echo "DIFF   $name: reference $EXP/$name.txt, result $OUT/$name.actual.txt"
+    local ref="$EXP/$name.txt"
+    if [ $NOCAP -eq 1 ]; then
+        # Only the runs without a car recording: drop every "### ..." block whose header names one.
+        ref="$OUT/$name.expected_nocap.txt"
+        awk -v re="$CAPTURE_TOKEN_RE" '
+            /^### / && !/^### code=/ { keep = 1; for (i = 3; i <= NF; i++) if ($i ~ re) keep = 0 }
+            keep { print }
+            /^### code=/ { keep = 1 }
+        ' "$EXP/$name.txt" > "$ref"
+        touch "$OUT/$name.actual.txt"
+        if [ ! -s "$ref" ] && [ ! -s "$OUT/$name.actual.txt" ]; then
+            echo "SKIP   $name (only runs on car recordings)"
+            return
+        fi
+    fi
+    if ! diff -u "$ref" "$OUT/$name.actual.txt" > "$OUT/$name.diff.txt"; then
+        echo "DIFF   $name: reference $ref, result $OUT/$name.actual.txt"
         head -40 "$OUT/$name.diff.txt"
         exit 1
     fi
     rm -f "$OUT/$name.diff.txt"
     echo "OK     $name"
+}
+
+# needs_captures NAME: in NOCAP mode count the test as skipped and return 1 (the caller skips it)
+needs_captures() {
+    if [ $NOCAP -eq 1 ]; then
+        SKIPPED=$((SKIPPED + 1))
+        echo "SKIP   $1 (only runs on car recordings)"
+        return 1
+    fi
+    return 0
 }
 
 # test NAME "lib/core files" [capture...]: without a capture, one run without arguments
@@ -266,6 +319,7 @@ build settings_38 $S38_LIBS
 rm -f "$OUT/settings_38.actual.txt"
 run settings_38
 S38_ARGS=""
+if needs_captures "settings_38 (recordings part)"; then
 for log in $S38_LOGS; do
     if [ ! -f "$LOGS/$log" ]; then
         echo "FAIL   settings_38: no capture $LOGS/$log"
@@ -279,6 +333,7 @@ echo "### settings_38 $S38_LOGS" >> "$OUT/settings_38.actual.txt"
 rc=${PIPESTATUS[0]}
 echo "### code=$rc" >> "$OUT/settings_38.actual.txt"
 if [ "$rc" -ne 0 ]; then BAD_RC="$BAD_RC settings_38"; fi
+fi
 finish settings_38
 
 # Radio commands and the pure logic of frame 15B. Nothing is transmitted: the tests
@@ -378,6 +433,7 @@ finish example_car
 # shellcheck disable=SC2086
 build radio_stub $S38_LIBS profile_example.cpp
 rm -f "$OUT/radio_stub.actual.txt"
+if needs_captures radio_stub; then
 if [ ! -f "$LOGS/can_20261111_191045.log" ]; then
     echo "FAIL   radio_stub: no capture $LOGS/can_20261111_191045.log"
     exit 1
@@ -389,6 +445,7 @@ rc=${PIPESTATUS[0]}
 echo "### code=$rc" >> "$OUT/radio_stub.actual.txt"
 if [ "$rc" -ne 0 ]; then BAD_RC="$BAD_RC radio_stub"; fi
 finish radio_stub
+fi
 # radio_example: the template radio protocol lib/radio_example (invented framing 55 AA LEN CMD DATA SUM, compiled
 # only here, never into the firmware) through the unchanged Decoder: every transmission is one frame of its own
 # framing, no XP frame and no 2E header anywhere in the stream; frames from the radio go through its parser and
@@ -396,6 +453,7 @@ finish radio_stub
 # shellcheck disable=SC2086
 build radio_example $S38_LIBS profile_example.cpp protocol_example.cpp
 rm -f "$OUT/radio_example.actual.txt"
+if needs_captures radio_example; then
 for log in can_20261111_191045.log can_20261110_190421.log; do
     if [ ! -f "$LOGS/$log" ]; then
         echo "FAIL   radio_example: no capture $LOGS/$log"
@@ -409,6 +467,7 @@ rc=${PIPESTATUS[0]}
 echo "### code=$rc" >> "$OUT/radio_example.actual.txt"
 if [ "$rc" -ne 0 ]; then BAD_RC="$BAD_RC radio_example"; fi
 finish radio_example
+fi
 
 # ---------- reference streams to the radio (golden) ----------
 # golden_stream replays a capture step by step (1 ms) and writes three files per capture and variant:
@@ -474,6 +533,7 @@ same_dir() {
     rm -f "$OUT/golden.diff.txt"
 }
 
+if needs_captures "golden_stream (three passes)"; then
 build golden_stream candump.cpp psa_frames.cpp xp_protocol.cpp xp_keys.cpp xp_keys_custom.cpp xp_parking.cpp \
     xp_car.cpp psa_signals.cpp xp_signals.cpp radio_session.cpp power_policy.cpp parking_beeper.cpp car_state.cpp vehicle_settings.cpp radio_commands.cpp \
     can_tx_gate.cpp settings_changer.cpp park_diag.cpp decoder.cpp xp_settings.cpp profile_psa_aee2010.cpp tx_allowlist.cpp protocol_xp.cpp \
@@ -523,6 +583,7 @@ else
     echo "OK     golden --decoder ($(ls "$GOLD" | wc -l) files)"
 fi
 finish golden_stream_decoder
+fi
 
 if [ $REC -eq 1 ]; then
     if [ -n "$BAD_RC" ]; then
@@ -542,6 +603,10 @@ fi
 if [ -e "$OUT/.warned" ]; then
     echo "FAIL   compiler warnings (listed above as WARN)"
     exit 1
+fi
+if [ $NOCAP -eq 1 ]; then
+    echo "All tests without car recordings match the references; $SKIPPED runs or tests on recordings skipped."
+    exit 0
 fi
 echo "All tests match the references."
 exit 0

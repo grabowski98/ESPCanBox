@@ -165,7 +165,7 @@
 [Установка в автомобиль](docs/en/install-in-car/checklist.md) для эталонного.
 
 Платы пока нет? Имитатор устройства запускает панель на вашем компьютере по записи:
-`python -I firmware/tools/mock_device.py firmware/test_data/captures/can_20261111_191045.log`
+`python -I firmware/tools/mock_device.py firmware/test_data/synthetic/psa_demo.log`
 (в Linux и macOS — `python3`; см. [Первый запуск](docs/ru/quick-start/first-boot.md)).
 
 ## Документация

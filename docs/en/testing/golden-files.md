@@ -25,8 +25,8 @@ firmware, in decoder mode. For each recording it writes three files:
 Some words inside these files are Polish (for example `magistrala` = bus). They are part of
 the frozen references and stay as they are.
 
-It runs on the five recordings of `firmware/test_data/captures/` and on four variants of one of
-them:
+It runs on the five recordings of `firmware/test_data/captures/` (only on the maintainer's computer:
+they are not published; without them the test is skipped) and on four variants of one of them:
 
 | Variant | What it simulates |
 |---|---|

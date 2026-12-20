@@ -12,7 +12,7 @@
 #              can_diff self test on the synthetic capture
 #              build of the nine environments (six for prototype v1, three for board v2), check_no_can_tx.sh, check_tx_profile_lock.sh
 #              check_layering.py, check_i18n.py (all six panel languages)
-#   root       set_project_name.py --check, scan_private.py, check_excluded.py, strip_exif.py --check,
+#   root       set_project_name.py --check, scan_private.py, recordings of the reference car untracked, check_excluded.py, strip_exif.py --check,
 #              check_provenance.py, check_doc_links.py, check_translations.py, make_screenshots.py --list,
 #              screenshot files against docs/assets/screenshots/manifest.json (size, sha256),
 #              make_logo_animation.py --check, mkdocs build --strict (into a temporary directory),
@@ -87,6 +87,14 @@ pio_build() { local args=""; for e in $ENVS; do args="$args -e $e"; done; $PIO r
 mkdocs_build() { $MKDOCS build --strict --site-dir "$TMP/site"; }
 # shellcheck disable=SC2086,SC2329  # called through step()
 actionlint_run() { $ACTIONLINT .github/workflows/*.yml; }
+# The recordings of the reference car (names in .gitignore) must never be committed again.
+# shellcheck disable=SC2329  # called through step()
+captures_untracked() {
+    local t
+    t=$(git ls-files firmware/test_data/captures | grep -E '/(centralka_)?(can|konsola)_2026111[0-9]_[0-9]{6}[.](log|txt)$')
+    if [ -n "$t" ]; then echo "tracked recordings of the reference car: $t"; return 1; fi
+    echo "no recording of the reference car tracked by git"
+}
 # Every file of the screenshot manifest exists with the recorded size and sha256, and no PNG is left out.
 # shellcheck disable=SC2329  # called through step()
 screenshots_manifest() {
@@ -112,7 +120,13 @@ sys.exit(1 if bad else 0)'
 }
 
 # --- firmware/ ---
-step host_tests firmware bash tools/run_host_tests.sh
+# The car recordings are only on the maintainer's computer (not in the repository): there the full run is
+# required (REQUIRE_CAPTURES=1); on CI (variable CI set) the runs on recordings are skipped.
+if [ -n "${CI:-}" ]; then
+    step host_tests firmware bash tools/run_host_tests.sh
+else
+    step host_tests firmware env REQUIRE_CAPTURES="${REQUIRE_CAPTURES:-1}" bash tools/run_host_tests.sh
+fi
 step can_diff_selftest firmware "$PYTHON" -I tools/can_diff.py test_data/synthetic/marker_demo.log --selftest
 if [ $SKIP_BUILD -eq 0 ]; then
     step build_envs firmware pio_build
@@ -129,6 +143,7 @@ step check_i18n firmware "$PYTHON" -I tools/check_i18n.py --langs "$LANGS"
 # --- repository root ---
 step project_identity . "$PYTHON" -I tools/set_project_name.py --check
 step scan_private . "$PYTHON" -I tools/scan_private.py .
+step captures_untracked . captures_untracked
 if [ -n "$BIN_DIR" ]; then
     step scan_private_binaries . "$PYTHON" -I tools/scan_private.py "$BIN_DIR"
 fi

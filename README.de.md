@@ -162,7 +162,7 @@ Weiter geht es mit dem [Prüftisch-Test](docs/de/quick-start/bench-test.md), dan
 [Einbau im Auto](docs/en/install-in-car/checklist.md) für das Referenzauto.
 
 Noch keine Platine? Das Mock-Gerät lässt das Panel mit einer Aufzeichnung auf Ihrem Computer laufen:
-`python -I firmware/tools/mock_device.py firmware/test_data/captures/can_20261111_191045.log`
+`python -I firmware/tools/mock_device.py firmware/test_data/synthetic/psa_demo.log`
 (unter Linux und macOS: `python3`; siehe [Erster Start](docs/de/quick-start/first-boot.md)).
 
 ## Dokumentation

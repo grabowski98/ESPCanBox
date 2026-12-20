@@ -1218,7 +1218,7 @@ Uruchom ją w `firmware/` poleceniem `python -I tools/mock_device.py <recording.
 `http://127.0.0.1:8080/`. Przy starcie wypisuje swoje hasło (albo użyj `--password`). Inne opcje:
 `--port`, `--host`, `--speed`, `--mode decoder`, `--lan`, `--lan-admin`, `--can-tx`, `--no-loop`,
 `--verbose`. Użyj nagrania, które ma ruch od początku, na przykład
-`test_data/captures/can_20261111_191045.log`.
+`test_data/synthetic/psa_demo.log`.
 
 ## 10. Tabele dla panelu {#10-tables-for-the-panel}
 

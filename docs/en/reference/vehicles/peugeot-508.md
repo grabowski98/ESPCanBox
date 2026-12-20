@@ -22,7 +22,7 @@ The repository keeps the detailed, binding files of this car in
 
 - **measured**: seen on this car, in a recording (file named) or in the console of the device.
   Recordings used by the tests are in `firmware/test_data/captures/`; their VIN frames are
-  overwritten.
+  overwritten. They are not published (private data of the car): the maintainer keeps them.
 - **unverified**: from a public description, mostly PSA-RE (github.com/prototux/PSA-RE,
   `buses/AEE2010.full/LS.INFO-DIV`, commit 67f7581e, Apache-2.0), not confirmed on this car.
   PSA-RE describes a whole family of cars. Three of its fields do not fit this car: `2E1`,

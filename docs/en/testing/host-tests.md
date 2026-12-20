@@ -64,6 +64,14 @@ If a line is not `OK`, the script stops at the first problem with a non-zero exi
 
 Another directory of recordings can be given with `LOGS=/path/to/captures`.
 
+The recordings of the reference car are not in the public repository. Without any recording in the
+directory the script prints `NOTE   no car recordings ...`, skips every run on a recording
+(`SKIP   name` for a test that has nothing else), compares the rest with the part of the reference
+that needs no recording and ends with `All tests without car recordings match the references; N runs
+or tests on recordings skipped.` CI runs this way. `REQUIRE_CAPTURES=1` turns missing recordings into
+a failure; `tools/release_check.sh` sets it outside CI, so the full run is required on the
+maintainer's computer.
+
 ## What the tests check
 
 A short map. The script itself (`firmware/tools/run_host_tests.sh`) has a comment above every test.

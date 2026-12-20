@@ -166,7 +166,7 @@ Führen Sie im Terminal, das im Ordner `firmware` geöffnet ist, Folgendes aus (
 macOS `python3` statt `python`):
 
 ```text
-python -I tools/mock_device.py test_data/captures/can_20261111_191045.log
+python -I tools/mock_device.py test_data/synthetic/psa_demo.log
 ```
 
 Das Skript gibt die Adresse und ein zufälliges Mock-Passwort aus:
@@ -182,7 +182,7 @@ mock password: ...
 3. Lassen Sie das Terminalfenster offen, solange Sie das Panel benutzen. Den Mock beenden Sie mit
    Strg+C.
 
-Nehmen Sie eine Aufzeichnung, in der von Anfang an Verkehr ist, etwa `can_20261111_191045.log`;
+Nehmen Sie eine Aufzeichnung, in der von Anfang an Verkehr ist, etwa `psa_demo.log`;
 beginnt eine Aufzeichnung mit ruhigem Bus, zeigt das Panel in dieser Zeit keinen Verkehr.
 
 Nützliche Optionen:

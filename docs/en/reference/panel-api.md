@@ -1217,7 +1217,7 @@ Start it with `python -I tools/mock_device.py <recording.log>` in `firmware/` an
 `http://127.0.0.1:8080/`. It prints its password at start (or use `--password`). Other options:
 `--port`, `--host`, `--speed`, `--mode decoder`, `--lan`, `--lan-admin`, `--can-tx`, `--no-loop`,
 `--verbose`. Use a recording that has traffic from the beginning, for example
-`test_data/captures/can_20261111_191045.log`.
+`test_data/synthetic/psa_demo.log`.
 
 ## 10. Tables for the panel
 

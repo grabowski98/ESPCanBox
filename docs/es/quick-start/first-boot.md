@@ -167,7 +167,7 @@ En el terminal abierto en la carpeta `firmware`, ejecuta (en Linux y macOS escri
 lugar de `python`):
 
 ```text
-python -I tools/mock_device.py test_data/captures/can_20261111_191045.log
+python -I tools/mock_device.py test_data/synthetic/psa_demo.log
 ```
 
 Muestra la dirección y una contraseña aleatoria del simulador:
@@ -182,7 +182,7 @@ mock password: ...
    la grabación.
 3. No cierres la ventana del terminal mientras uses el panel. Para detener el simulador, Ctrl+C.
 
-Usa una grabación que tenga tráfico desde el principio, como `can_20261111_191045.log`; si la
+Usa una grabación que tenga tráfico desde el principio, como `psa_demo.log`; si la
 grabación empieza con el bus en silencio, durante ese tiempo no verás tráfico.
 
 Opciones útiles:

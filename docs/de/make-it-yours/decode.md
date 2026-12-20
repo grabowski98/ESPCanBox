@@ -85,6 +85,10 @@ Markierungen sind die Kommentarzeilen, die mit `# STEP`, `# MARK`, `# MARKER` od
 
 ## Die Markierungen finden {#find-the-markers}
 
+> Die hier verwendeten Aufzeichnungen des Referenzautos sind nicht veröffentlicht (private Daten des
+> Autos). Führen Sie dieselben Befehle mit einer eigenen Aufzeichnung aus; die Ausgabe unten zeigt,
+> was zu erwarten ist.
+
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261110_190421.log --list
 ```

@@ -6,6 +6,17 @@ listen-only). `tools/run_host_tests.sh` reads the first five from this directory
 [radios/xp-simple-soft/provenance.md](../../../radios/xp-simple-soft/provenance.md) and are not read by
 the host tests.
 
+> [!IMPORTANT]
+> **The recordings are not published**
+>
+> They are private data of one car, so they are no longer in the public repository (removed from its
+> whole history). The maintainer keeps them in this directory on their own computer; `.gitignore` names
+> them and `tools/release_check.sh` refuses them. Without them `tools/run_host_tests.sh` skips every run
+> on a recording and compares the rest (CI does this). The table below still describes them, because the
+> documentation names them as the evidence of a measurement. For the panel demo use
+> `test_data/synthetic/psa_demo.log` (generated, `tools/make_demo_capture.py`). Recordings of your own
+> car still go here, anonymised, with a row in the table.
+
 ## Format
 
 One event per line, candump `-L` style:

@@ -8,6 +8,26 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+### Security
+- The recordings of the reference car (`firmware/test_data/captures/*.log`, the console file of 2026-11-19) are no
+  longer published: they were removed from the whole history of the public repository and stay on the maintainer's
+  computer. `.gitignore` names them and `tools/release_check.sh` refuses them (step `captures_untracked`).
+- `tools/scan_private.py` keeps no private values in the repository any more, not even as hashes: they come from a
+  local list (`--extra`, `SCAN_PRIVATE_LIST` or `~/.espcanbox/private_values.txt`); without it only the generic
+  rules run. The old hashed list was removed from the history too.
+- The reference car pages no longer give the warranty start date, the engine, the gearbox or the document they were
+  read from (also removed from the history).
+
+### Added
+- `firmware/test_data/synthetic/psa_demo.log`, a generated PSA AEE2010 recording (90 s: ignition, engine, lights, a
+  door, reverse with the rear sensors, driving), and its generator `firmware/tools/make_demo_capture.py`. The panel
+  demo in the README and the quick start uses it.
+
+### Changed
+- Host tests without the car recordings (CI, a fresh clone): every run on a recording is skipped and the rest is
+  compared with the part of the reference that needs none; the summary gives the number skipped.
+  `REQUIRE_CAPTURES=1` makes missing recordings a failure; `tools/release_check.sh` sets it outside CI.
+
 ## [2.5.0] - 2026-12-20
 
 A minor release: the device keeps a copy of the newest part of the CAN archive in flash before deep sleep, the

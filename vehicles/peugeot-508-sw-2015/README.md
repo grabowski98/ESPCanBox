@@ -18,7 +18,7 @@ Files:
   rows of the radio settings, climate and sound screens, and why `364` does not control the climate.
 
 Recordings used by the firmware tests: `firmware/test_data/captures/` (the VIN frames are
-overwritten).
+overwritten). They are not published (private data of the car): the maintainer keeps them.
 
 ## Status words
 

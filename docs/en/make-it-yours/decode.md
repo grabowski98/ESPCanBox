@@ -78,6 +78,9 @@ Polish word used in the reference recordings). Another pattern goes with `--mark
 
 ## Find the markers
 
+> The reference recordings used on this page are not published (private data of the car). Run the
+> same commands on a recording of your own; the output below shows what to expect.
+
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261110_190421.log --list
 ```

@@ -86,6 +86,10 @@ Los marcadores son las líneas de comentario que empiezan por `# STEP`, `# MARK`
 
 ## Encuentra los marcadores {#find-the-markers}
 
+> Las grabaciones del coche de referencia usadas en esta página no están publicadas (datos privados
+> del coche). Ejecuta los mismos comandos con una grabación propia; la salida de abajo muestra qué
+> esperar.
+
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261110_190421.log --list
 ```

@@ -18,15 +18,23 @@ Rules (all are errors unless noted):
   ssid-suffix    the device access point name with the real 4-hex-digit suffix of a unit
                  (documentation placeholders A1B2, ABCD, 0000, 1234 are allowed)
   literal        a known private value of the author's car or devices (serial numbers, VIN parts,
-                 part numbers). Kept here only as SHA-256 prefixes, so this file does not publish
-                 them; extra values can be given in a local file (--extra, never committed).
-  owner-name     the author's first name (also hashed); with --warn-only it is a warning in files
-                 under firmware/ and extras/ (code comments are translated in stage E2)
+                 part numbers), taken from the local private list (below)
+  owner-name     the author's first name, from the local private list; with --warn-only it is a
+                 warning in files under firmware/ and extras/
+
+The private list is a local file that is never committed, not even as hashes: --extra FILE, else
+the file named by the environment variable SCAN_PRIVATE_LIST, else ~/.espcanbox/private_values.txt
+if it exists. Without it only the generic rules run (CI on GitHub). One entry per line, '#' starts a
+comment:
+  VALUE                                  a literal (character class guessed from the value)
+  owner-name:VALUE                       the author's name
+  sha256:RULE:LENGTH:CLASS:HEX           RULE literal or owner-name, CLASS alpha, digit, hex or alnum,
+                                         HEX = first 32 hex digits of sha256(lower(value))
 With --warn-only every hit under _staging/ is a warning too: that directory is raw material for
 stage E10, is never published and is removed in E10 (tools/check_excluded.py checks that).
 
 Usage:
-    python -I tools/scan_private.py PATH [--warn-only] [--extra FILE] [--quiet]
+    python -I tools/scan_private.py PATH [--warn-only] [--extra FILE] [--no-private-list] [--quiet]
 Exit code: 0 = no errors (warnings allowed), 1 = errors found, 2 = bad usage.
 Uses only the Python standard library.
 """
@@ -73,22 +81,54 @@ CLASSES = {
     "hex": re.compile(r"[0-9A-Fa-f]+"),
     "alnum": re.compile(r"[0-9A-Za-z]+"),
 }
-HASHED = [
-    ("owner-name", 7, "alpha", "REMOVED-PRIVATE-HASH"),
-    ("literal", 8, "hex", "REMOVED-PRIVATE-HASH"),       # radio serial (prefix)
-    ("literal", 9, "digit", "REMOVED-PRIVATE-HASH"),     # battery part number
-    ("literal", 8, "digit", "REMOVED-PRIVATE-HASH"),     # device identifier (prefix)
-    ("literal", 8, "alnum", "REMOVED-PRIVATE-HASH"),     # VIN part
-    ("literal", 6, "alnum", "REMOVED-PRIVATE-HASH"),     # VIN part
-    ("literal", 16, "hex", "REMOVED-PRIVATE-HASH"),      # VIN part, hex encoded
-    ("literal", 12, "hex", "REMOVED-PRIVATE-HASH"),      # VIN part, hex encoded
-]
+HASHED = []   # private values live in a local list, not in the repository (see private_list_path)
 
 STRINGS_RE = re.compile(rb"[\x20-\x7e]{4,}")
 
 
 def h(text):
     return hashlib.sha256(text.lower().encode("utf-8")).hexdigest()[:32]
+
+
+def value_class(value):
+    return "digit" if value.isdigit() else "hex" if re.fullmatch(r"[0-9A-Fa-f]+", value) else \
+        "alpha" if value.isalpha() else "alnum"
+
+
+def parse_private_list(lines):
+    """Entries of the local private list -> [(rule, length, class, hash)]. Raises ValueError on a bad line."""
+    out = []
+    for no, raw in enumerate(lines, 1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("sha256:"):
+            parts = line.split(":")
+            if len(parts) != 5 or parts[1] not in ("literal", "owner-name") or not parts[2].isdigit() \
+                    or parts[3] not in CLASSES or not re.fullmatch(r"[0-9a-f]{32}", parts[4]):
+                raise ValueError("line %d: expected sha256:RULE:LENGTH:CLASS:HEX32" % no)
+            out.append((parts[1], int(parts[2]), parts[3], parts[4]))
+            continue
+        rule = "literal"
+        if line.startswith("owner-name:"):
+            rule, line = "owner-name", line[len("owner-name:"):].strip()
+        if not re.fullmatch(r"[0-9A-Za-z]+", line):
+            raise ValueError("line %d: a value has letters and digits only" % no)
+        out.append((rule, len(line), value_class(line), h(line)))
+    return out
+
+
+def private_list_path(extra, disabled):
+    """The local private list in use, or None."""
+    if disabled:
+        return None
+    if extra:
+        return extra
+    env = os.environ.get("SCAN_PRIVATE_LIST")
+    if env:
+        return env
+    default = os.path.join(os.path.expanduser("~"), ".espcanbox", "private_values.txt")
+    return default if os.path.isfile(default) else None
 
 
 class Scanner:
@@ -99,11 +139,7 @@ class Scanner:
         self.errors = 0
         self.warnings = 0
         self.files = 0
-        hashed = list(HASHED)
-        for value in extra:
-            cls = "digit" if value.isdigit() else "hex" if re.fullmatch(r"[0-9A-Fa-f]+", value) else \
-                "alpha" if value.isalpha() else "alnum"
-            hashed.append(("literal", len(value), cls, h(value)))
+        hashed = list(HASHED) + list(extra)
         # group by (class, length) -> {hash: rule}
         self.groups = {}
         for rule, length, cls, digest in hashed:
@@ -203,20 +239,29 @@ def main():
     ap.add_argument("path", help="directory (or file) to scan")
     ap.add_argument("--warn-only", action="store_true",
                     help="author's first name under firmware/ and extras/ is a warning, not an error")
-    ap.add_argument("--extra", help="local file with more private values, one per line (not committed)")
+    ap.add_argument("--extra", help="local private list (default: $SCAN_PRIVATE_LIST, else "
+                                    "~/.espcanbox/private_values.txt if it exists); never committed")
+    ap.add_argument("--no-private-list", action="store_true", help="generic rules only")
     ap.add_argument("--quiet", action="store_true", help="print errors only")
     args = ap.parse_args()
     if not os.path.exists(args.path):
         print("no such path: " + args.path, file=sys.stderr)
         return 2
     extra = []
-    if args.extra:
-        with open(args.extra, encoding="utf-8") as f:
-            extra = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+    plist = private_list_path(args.extra, args.no_private_list)
+    if plist:
+        try:
+            with open(plist, encoding="utf-8") as f:
+                extra = parse_private_list(f)
+        except (OSError, ValueError) as e:
+            print("private list %s: %s" % (plist, e), file=sys.stderr)
+            return 2
     root = os.path.abspath(args.path)
     s = Scanner(root, args.warn_only, extra, args.quiet)
     s.scan()
-    print("scan_private: %d files, %d errors, %d warnings" % (s.files, s.errors, s.warnings))
+    print("scan_private: %d files, %d errors, %d warnings, %s" % (
+        s.files, s.errors, s.warnings,
+        "private list: %d entries" % len(extra) if plist else "no private list (generic rules only)"))
     return 1 if s.errors else 0
 
 

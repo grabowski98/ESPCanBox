@@ -150,7 +150,7 @@ In the terminal opened in the `firmware` folder, run (on Linux and macOS type `p
 of `python`):
 
 ```text
-python -I tools/mock_device.py test_data/captures/can_20261111_191045.log
+python -I tools/mock_device.py test_data/synthetic/psa_demo.log
 ```
 
 It prints the address and a random mock password:
@@ -164,7 +164,7 @@ mock password: ...
 2. Log in with the mock password. Expected: the Dashboard with traffic from the recording.
 3. Keep the terminal window open while you use the panel. Stop the mock with Ctrl+C.
 
-Use a recording that has traffic from the start, such as `can_20261111_191045.log`; a recording
+Use a recording that has traffic from the start, such as `psa_demo.log`; a recording
 that starts with a quiet bus shows no traffic during that time.
 
 Useful options:

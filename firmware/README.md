@@ -93,7 +93,7 @@ bash tools/check_no_can_tx.sh          # after building all environments: no twa
 ```
 
 Try the web panel without a board:
-`python -I tools/mock_device.py test_data/captures/can_20261111_191045.log`, then open
+`python -I tools/mock_device.py test_data/synthetic/psa_demo.log`, then open
 `http://127.0.0.1:8080/`.
 
 ## Documentation

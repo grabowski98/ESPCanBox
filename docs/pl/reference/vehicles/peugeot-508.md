@@ -27,7 +27,7 @@ Szczegółowe, wiążące pliki tego auta są w repozytorium w `vehicles/peugeot
 
 - **zmierzone** (measured): widziane w tym aucie, w nagraniu (z nazwą pliku) albo w konsoli
   urządzenia. Nagrania używane przez testy są w `firmware/test_data/captures/`; ich ramki z VIN są
-  nadpisane.
+  nadpisane. Nie są publiczne (prywatne dane auta): ma je opiekun projektu.
 - **niezweryfikowane** (unverified): z publicznego opisu, głównie PSA-RE
   (github.com/prototux/PSA-RE, `buses/AEE2010.full/LS.INFO-DIV`, commit 67f7581e, Apache-2.0),
   niepotwierdzone w tym aucie. PSA-RE opisuje całą rodzinę aut. Trzy jego pola nie pasują do tego

@@ -27,6 +27,15 @@ change this format: tools read it.
 All in `firmware/test_data/captures/`, all from the reference car (Peugeot 508 SW, PSA AEE2010,
 the bus at the radio, 125 kbit/s), all recorded listen-only.
 
+> [!IMPORTANT]
+> **Not published**
+>
+> These recordings are private data of one car: they are not in the public repository (removed
+> from its whole history) and stay on the maintainer's computer. The documentation still names them
+> as the evidence of a measurement. Without them the host tests skip every run on a recording
+> ([Host tests](host-tests.md)). For the panel demo there is a generated recording,
+> `firmware/test_data/synthetic/psa_demo.log` (`firmware/tools/make_demo_capture.py`).
+
 | File | Recorded with | Scenario |
 |---|---|---|
 | `can_20261110_190421.log` | sniffer (CAN only), an aftermarket CAN box connected | long session: ignition, engine, steering wheel buttons, lights, doors, climate from the car panel and from the radio, parking sensors front and rear, parking tone trials, sleep |

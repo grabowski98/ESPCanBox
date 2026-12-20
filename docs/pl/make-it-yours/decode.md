@@ -84,6 +84,9 @@ Znaczniki to linie komentarza, które zaczynają się od `# STEP`, `# MARK`, `# 
 
 ## Znajdź znaczniki {#find-the-markers}
 
+> Nagrania auta wzorcowego użyte na tej stronie nie są publiczne (prywatne dane auta). Uruchom te
+> same polecenia na własnym nagraniu; wynik poniżej pokazuje, czego się spodziewać.
+
 ```
 python -I firmware/tools/can_diff.py firmware/test_data/captures/can_20261110_190421.log --list
 ```
