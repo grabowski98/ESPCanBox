@@ -8,6 +8,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-20
+
+A patch release about privacy and the repository; the firmware behaves as 2.5.0 (only the version string changed).
+The history of the public repository was rewritten: the commits and the tags v2.0.0 to v2.5.0 have new hashes (tag
+v2.5.0 is now commit `784d8fa`, earlier `d271c58`); the files of the earlier releases are unchanged.
+
+**Status: tried on the bench only.** Every environment compiles, the host tests pass with the car recordings on the
+maintainer's computer and without them on CI; the desk board runs this build. Nothing was checked in a car.
+
 ### Security
 - The recordings of the reference car (`firmware/test_data/captures/*.log`, the console file of 2026-11-19) are no
   longer published: they were removed from the whole history of the public repository and stay on the maintainer's
