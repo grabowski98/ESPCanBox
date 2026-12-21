@@ -141,7 +141,7 @@ with the ignition off.
 
 [![Armed after the restart](../../assets/screenshots/panel-dashboard-cantx-armed.png)](../../assets/screenshots/panel-dashboard-cantx-armed.png)
 
-After the restart the Transmit tile of the status bar reads "armed" (blue) and the gate is ready.
+After the restart the Transmit tile of the status bar reads "armed" (tile filled with the accent colour) and the gate is ready.
 
 [![Transmit build opened from the home network](../../assets/screenshots/panel-dashboard-cantx-home-network.png)](../../assets/screenshots/panel-dashboard-cantx-home-network.png)
 

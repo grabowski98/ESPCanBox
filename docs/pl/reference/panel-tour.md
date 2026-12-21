@@ -152,7 +152,7 @@ wykona się dopiero przy wyłączonym zapłonie.
 
 [![Uzbrojone po restarcie](../../assets/screenshots/panel-dashboard-cantx-armed.png)](../../assets/screenshots/panel-dashboard-cantx-armed.png)
 
-Po restarcie kafel Nadawanie na pasku stanu mówi „uzbrojone” (niebieski), a brama jest gotowa.
+Po restarcie kafel Nadawanie na pasku stanu mówi „uzbrojone” (kafel wypełniony kolorem akcentu), a brama jest gotowa.
 
 [![Program z nadawaniem otwarty z sieci domowej](../../assets/screenshots/panel-dashboard-cantx-home-network.png)](../../assets/screenshots/panel-dashboard-cantx-home-network.png)
 

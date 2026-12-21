@@ -17,7 +17,7 @@
   --accent: #b2c246;
   --accent-text: #283020;
   --ok: #b2c246;
-  --warn: #fdd835;
+  --warn: #ffb800;   /* one amber per theme, same as the app module (caution role) */
   --bad: #ef5350;     /* text and outline: 4.5:1 on card2 */
   --bad-fill: #d32f2f; /* background under white text: 4.9:1 */
   --warn-fill: #fdd835; /* background under dark text */
@@ -55,7 +55,7 @@
     --accent: #5f6d12;   /* darker accent: contrast on a light background */
     --accent-text: #ffffff;
     --ok: #5f6d12;
-    --warn: #946000;   /* text: 4.7:1 on bg */
+    --warn: #755500;   /* text: 6.1:1 on bg; same as the app module */
     --bad: #c62828;
     --bad-fill: #c62828;
     --warn-fill: #f5b400;
@@ -123,18 +123,22 @@ h2 > span:not(.tag):not(.dot) { color: var(--text); }
 .dot.bad { background: var(--bad); }
 /* Status bar: four tiles (label above, state word below) filled from /api/status. On a narrow screen
    they take a row of their own under the brand; from 900 px they sit under the tab bar. Colours:
-   ok green, idle amber, bad red (filled), on blue (filled: transmission armed), no class = neutral.
+   ok accent outline, idle amber, bad red (filled), on accent (filled: transmission armed), no class = neutral.
+   Same look as the app's status strip component (caption 17/400 above value 22/600, left aligned,
+   radius 12, padding 12, min height 76, gap 8); only the small car window keeps a compact row.
    .stale: no state snapshot for 3 s, every tile is grey (app.js markStale). */
 .sbar-row { max-width: var(--page); margin: 0 auto; padding: 0 12px 8px; }
-.sbar { display: flex; gap: 6px; min-width: 0; }
+.sbar { display: flex; gap: 8px; min-width: 0; }
 body:has(#app[hidden]) .sbar-row { display: none; }
 .tile {
-  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--edge);
-  background: var(--card2); color: var(--text); font: inherit; cursor: pointer; text-align: center;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2;
+  flex: 1 1 0; min-width: 0; min-height: 76px; padding: 12px; border-radius: 12px; border: 1px solid var(--edge);
+  background: var(--card2); color: var(--text); font: inherit; cursor: pointer; text-align: left;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.2;
 }
-.tile span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.tile b { font-size: 13px; overflow-wrap: anywhere; }
+.tile span { font-size: 17px; font-weight: 400; color: var(--muted); max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile b { font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.tile:active { background: var(--car); }
 .tile.ok { border-color: var(--ok); } .tile.ok b { color: var(--ok); }
 .tile.idle { border-color: var(--warn); } .tile.idle b { color: var(--warn); }
 .tile.bad { background: var(--bad-fill); border-color: var(--bad-fill); }
@@ -143,6 +147,14 @@ body:has(#app[hidden]) .sbar-row { display: none; }
 .tile.on b, .tile.on span { color: var(--accent-text); }
 .sbar.stale .tile { background: var(--card2); border-color: var(--edge); }
 .sbar.stale .tile b, .sbar.stale .tile span { color: var(--muted); }
+.sbar.stale .tile:active { background: var(--car); }
+/* Phone width: four tiles of 17/22 px text would break words letter by letter; smaller text, same layout. */
+@media (max-width: 699px) {
+  .sbar { gap: 6px; }
+  .tile { min-height: 56px; padding: 6px; }
+  .tile span { font-size: 12px; }
+  .tile b { font-size: 13px; overflow-wrap: normal; }
+}
 .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .banner { padding: 10px 16px; font-weight: 600; text-align: center; border-bottom: 1px solid var(--edge); }
 .banner.bad { background: var(--bad-fill); color: #fff; }
@@ -361,8 +373,6 @@ body:has(#app[hidden]) .tabbar { display: none; }
      (information); app.js keeps --top-h equal to the real header height */
   .top-in { min-height: 48px; padding: 0 12px; flex-wrap: nowrap; }
   .sbar-row { padding: 6px 12px; }
-  .sbar { max-width: 640px; margin: 0 auto; }
-  .tile { min-height: 36px; padding: 0 8px; }
   .tabbar { position: static; flex: 1 1 auto; min-width: 0; border: 0; padding-bottom: 0; background: none; }
   .sbar-row { border-top: 1px solid var(--line); }
   .badges { flex: none; }
@@ -390,7 +400,8 @@ body:has(#app[hidden]) .tabbar { display: none; }
   .badges { display: none; }
   .sbar-row { padding: 0 10px 4px; }
   .tile { min-height: 34px; padding: 2px 4px; line-height: 1.1; }
-  .tile span { font-size: 10px; }
+  .tile { align-items: center; text-align: center; border-radius: 10px; }
+  .tile span { font-size: 10px; text-transform: uppercase; }
   .tile b { font-size: 12px; overflow-wrap: normal; }
   .card { scroll-margin-top: 8px; }
   .login { padding: 6px 10px; }

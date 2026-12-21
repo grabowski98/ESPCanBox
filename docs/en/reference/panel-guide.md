@@ -85,7 +85,7 @@ The name of the network and the `.local` name come from `ap_ssid_prefix` and `md
   | **CAN** | "alive, N/s", "silent" or "error" | the CAN bus card |
   | **Radio** | "answers" (a frame from the radio in the last 90 s), "silent", "has not responded" or "port error" | the Radio tab |
   | **Sensors** | the parking-sensor state from the car frame, or "sound: error" | the Parking sensors card |
-  | **Transmit** | "listen only", "armed after restart", "armed" (blue), "BLOCKED" (red) or "listen-only build" | the CAN transmission card |
+  | **Transmit** | "listen only", "armed after restart", "armed" (tile filled with the accent colour), "BLOCKED" (red) or "listen-only build" | the CAN transmission card |
 
   When the panel has had no state snapshot for 3 s, every tile goes grey and says "no data".
 - The panel remembers the last tab in this browser and returns to it after login (except the CAN

@@ -94,7 +94,7 @@ je tam tylko wtedy, gdy zmieniasz nazwę projektu.
   | **CAN** | „żyje, N/s”, „cisza” albo „błąd” | karta Magistrala CAN |
   | **Radio** | „odpowiada” (ramka od radia w ostatnich 90 s), „milczy”, „nie odezwało się” albo „port: błąd” | zakładka Radio |
   | **Czujniki** | stan czujników parkowania z ramki auta albo „dźwięk: błąd” | karta Czujniki parkowania |
-  | **Nadawanie** | „tylko nasłuch”, „czeka na restart”, „uzbrojone” (niebieski), „ZABLOKOWANE” (czerwony) albo „program tylko słucha” | karta Nadawanie na CAN |
+  | **Nadawanie** | „tylko nasłuch”, „czeka na restart”, „uzbrojone” (kafel wypełniony kolorem akcentu), „ZABLOKOWANE” (czerwony) albo „program tylko słucha” | karta Nadawanie na CAN |
 
   Gdy panel przez 3 s nie dostanie odczytu stanu, wszystkie kafle szarzeją i pokazują „brak danych”.
 - Panel pamięta ostatnią zakładkę w tej przeglądarce i wraca do niej po zalogowaniu (z wyjątkiem

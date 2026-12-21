@@ -8,6 +8,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+### Changed
+- Panel: the status bar (CAN, Radio, Sensors, Transmit) looks like the status strip of the Android app: four equal
+  tiles 76 px high, 8 px apart, radius 12, padding 12; caption 17 px normal weight above the value 22 px semibold,
+  left aligned, captions in sentence case. A narrow phone screen and the small car window (height up to 420 px) keep
+  smaller text. Pressing a tile darkens it as in the app. Only CSS changed; CAN, the radio link and transmission are
+  untouched.
+- Panel: the warning amber is the one of the app (`#FFB800` dark, `#755500` light, earlier `#FDD835` / `#946000`);
+  it is used for every warning in the panel. The panel guides no longer call the armed Transmit tile blue: it is
+  filled with the accent colour.
+
 ## [2.5.1] - 2026-12-20
 
 A patch release about privacy and the repository; the firmware behaves as 2.5.0 (only the version string changed).
