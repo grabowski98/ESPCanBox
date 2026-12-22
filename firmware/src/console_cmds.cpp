@@ -716,11 +716,17 @@ static void handleTxCommand(const cantx::Parsed& c, uint32_t now, cantx::Source 
             }
             if (!canListenOnly()) conPrintln("[cantx] until a restart the controller stays in NORMAL mode with the transmitter closed");
             break;
-        case cantx::Cmd::RESET:
+        case cantx::Cmd::RESET: {
+            const bool tecFault = decoder.canTxStats().fault == TxFault::TEC;
             decoder.canTxClearFault();
             conPrintln("[cantx] latch cleared");
+            // The counter belongs to the controller: with no frame sent it cannot go down.
+            if (tecFault)
+                conPrintf("[cantx] the transmit error counter is still %u (limit %u): the next frame locks the gate again, "
+                          "only a restart clears it\n", decoder.canTxStats().tec, (unsigned)CanTxGate::TEC_LATCH);
             printCanTx();
             break;
+        }
         case cantx::Cmd::MASK_ON:
         case cantx::Cmd::MASK_OFF: {
             uint32_t mask = 0;
@@ -957,7 +963,16 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         decoder.setKeyLog(!decoder.keyLog());
         conPrintf("[key] printing=%u\n", decoder.keyLog());
     } else if (line[0] != 0) {
-        if (strcmp(line, "help") != 0) conPrintf("Unknown command: \"%s\" (help lists the commands)\n", line);
+        if (strcmp(line, "help") != 0) {
+            const char* text = "Unknown command: \"%s\" (help lists the commands)\n";
+            if (fromUsb) {
+                // A typo in "wifi pass ..." lands here with the password: the text stays on USB, not in the panel log.
+                conUsbPrintf(text, line);
+                conLogf("Unknown command on USB (its text is shown only there)");
+            } else {
+                conPrintf(text, line);
+            }
+        }
         // One line per group: a single line was longer than the console buffer (CON_PRINTF_MAX 256) and the
         // panel log line (200), so its end was cut. No line may start with "can0 " or "#" (format for tools).
         // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out.

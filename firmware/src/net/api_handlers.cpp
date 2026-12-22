@@ -1436,7 +1436,8 @@ static void usbReplyNow(uint16_t id, uint16_t code, const char* errCode) {
 static esp_err_t apiOtaStatusUsb(ApiIo& io) {
     OtaStatus st;
     otaGetStatusQuick(st);
-    const bool carBusy = diagGetStatus(s_snap) && carNeedsDevice(s_snap);
+    diagGetStatus(s_snap);                   // lock taken: the previous snapshot stays, better than "not busy"
+    const bool carBusy = carNeedsDevice(s_snap);
     JsonWriter j(io.buf(), io.cap());
     otaStatusJson(j, st, carBusy);
     return io.json(j);

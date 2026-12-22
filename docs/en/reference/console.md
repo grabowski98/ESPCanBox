@@ -88,7 +88,7 @@ The command names are English. Some old command names still work as aliases, see
 | `archive` | CAN archive (firmware 2.5.0 and newer, builds with network): blocks in PSRAM, the flash partition `spiffs` (size, address, up to how many blocks a copy holds), bus time in this run, the result of the last copy before sleep (`done`, `FAILED (flash error)`, `stopped (too long), no copy`, `interrupted (the car woke up), no copy`; blocks, time, longest step) and the copy on flash (blocks, firmware, when it was made, bus time it covers), for example `[archive] copy on flash: 383 blocks, made by <version> at 4213 s of its run (bus 0..4210 s)`. Download the copy: panel CAN tab or `GET /api/canarchive.log?saved=1`. |
 | `archive save` | Bench and measurement: makes the copy before sleep now, one flash sector per main loop pass (tens of ms each); `archive` shows the result. Refused while the car needs the device (reverse, sensors), and when there is no archive, no partition, nothing to copy or a copy is running. It replaces the previous copy. |
 | `ver` | Product, version, mode and build time, and at the end `env=` the firmware variant (the PlatformIO environment, as `sys.env` in `/api/status`; empty in programs up to 2.1.0), for example `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes env=listen`. |
-| `help` | The list of commands in four lines (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Any unknown command prints `Unknown command: "..."` and the same list. |
+| `help` | The list of commands in four lines (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Any unknown command prints `Unknown command: "..."` and the same list. For a command typed on USB the panel log gets only `Unknown command on USB`, without its text: a typo in a `wifi` command could hold a password. |
 
 `stat` prints lines like these:
 
@@ -222,7 +222,7 @@ other program they answer `[cantx] built=0: no CAN transmit in this build (CAN l
 | `cantx` | State: built or not, armed now, armed after a restart, controller mode, mask, gate state, counters, TEC / REC (transmit and receive error counters), reason of a latch. | anywhere In the `controller:` line `no ack=` counts EVERY failed transmission (TWAI alert `TX_FAILED`), not only a missing acknowledgement: a bit error (for example the TX jumper JP2 open on board v2) is counted there too; the kind of error is not recorded. |
 | `cantx on` | Stores the arming. It takes effect **after a restart** of the device and only for this exact program (the build string is stored). Flashing any other program disarms. | USB, panel on the device network |
 | `cantx off` | Disarms immediately and stores it. The controller returns to listen-only at the next start. | USB, panel on the device network |
-| `cantx reset` | Clears the latch of the transmit gate after an error. | USB only |
+| `cantx reset` | Clears the latch of the transmit gate after an error. After `transmit error counter` only a restart helps. | USB only |
 | `vset on NN`, `vset off NN` | Turns item `NN` (hex) of the settings mask on or off. Stored in flash. | USB, panel on the device network |
 | `set NN VV` | The same as the radio command `80 NN VV`, for tests without the radio. Same checks, same gate. | USB only |
 
@@ -356,7 +356,7 @@ cable and esptool.
    need it (the same rule as after an update over Wi-Fi; with the ignition on it waits). The USB
    port disappears for a few seconds. After the restart the new program awaits confirmation:
    `ver` shows the new version, and after about 20 s of normal running the program confirms
-   itself. If it does not (crash, no network for 60 s), the device goes back to the previous program
+   itself. If it does not (crash, no network for 60 s although Wi-Fi is on), the device goes back to the previous program
    by itself. The panel shows this as `otaState` in `/api/status` and `GET /api/ota/status`; over
    the cable read `api <id> GET /api/ota/status` until `state` is `valid`. A reset during the wait
    also sends it back: open the port again without DTR/RTS (pyserial: set `dtr` and `rts` to

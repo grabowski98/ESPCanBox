@@ -7,6 +7,7 @@
 #include <cstring>
 #include <vector>
 
+#include "ota_confirm.h"
 #include "ota_rollback.h"
 
 static int failures = 0;
@@ -179,7 +180,58 @@ static void testScan() {
     }
 }
 
+// Confirmation of a freshly uploaded program (lib/core/ota_confirm.h), with the limits of src/net/ota.h.
+static void testConfirm() {
+    using namespace otaconfirm;
+    std::printf("--- confirmation of a new program ---\n");
+    const uint32_t AFTER = 20000, TIMEOUT = 60000;
+
+    // Runs the countdown every 10 ms for 'ms'; returns the first action other than WAIT and its time.
+    struct Run { Action act; uint32_t at; };
+    auto run = [&](uint32_t t0, uint32_t ms, bool net, bool busy, bool acc) {
+        Countdown c(AFTER, TIMEOUT);
+        c.start(t0);
+        for (uint32_t t = 10; t <= ms; t += 10) {
+            const Action a = c.poll(t0 + t, net, busy, acc);
+            if (a != Action::WAIT) return Run{a, t};
+        }
+        return Run{Action::WAIT, ms};
+    };
+    Run r = run(1000, 300000, networkAccepted(true, true, false), false, false);
+    check(r.act == Action::CONFIRM && r.at == AFTER, "network works: confirmed after 20 s");
+    r = run(1000, 300000, networkAccepted(false, true, false), false, false);
+    check(r.act == Action::ROLLBACK && r.at == TIMEOUT + 10, "network did not come up: back after 60 s");
+    r = run(1000, 300000, networkAccepted(false, false, false), false, false);
+    check(r.act == Action::CONFIRM && r.at == AFTER, "Wi-Fi switched off by the user: confirmed after 20 s");
+    r = run(1000, 300000, networkAccepted(false, true, true), false, false);
+    check(r.act == Action::CONFIRM && r.at == AFTER,
+          "network held after crash restarts (repair over USB): confirmed after 20 s, never back");
+    r = run(1000, 300000, false, false, true);
+    check(r.act == Action::WAIT, "no network with ACC: no restart while driving");
+    r = run(1000, 300000, true, true, false);
+    check(r.act == Action::WAIT, "reverse or sensors: no flash write");
+    r = run(0xFFFFFFFFu - 5000, 300000, true, false, false);
+    check(r.act == Action::CONFIRM && r.at == AFTER, "millis() wraps during the countdown: still 20 s");
+    {
+        Countdown c(AFTER, TIMEOUT);
+        c.start(0);
+        uint32_t back = 0;
+        for (uint32_t t = 10; t <= 300000 && back == 0; t += 10)
+            if (c.poll(t, false, false, t <= 50000) == Action::ROLLBACK) back = t;
+        check(back == 50000 + TIMEOUT + 10, "no network: 50 s with ACC do not count towards the 60 s");
+    }
+
+    check(atBoot(false, false, true) == Boot::NONE, "start of a confirmed program: nothing to decide");
+    check(atBoot(true, false, true) == Boot::ROLLBACK, "drivers failed: back, also with the mode mark");
+    check(atBoot(true, true, true) == Boot::CONFIRM, "mode mark: confirmed at once");
+    check(atBoot(true, true, false) == Boot::COUNTDOWN, "no mark: countdown");
+    check(markMatches("0123456789ABCDEF", "0123456789ABCDEF") && !markMatches("0123456789ABCDEF", "0123456789ABCDEE") &&
+              !markMatches("", "") && !markMatches("0123", "0123") && !markMatches(nullptr, "0123456789ABCDEF"),
+          "the stored mark counts only for the program with the same full hash");
+}
+
 int main() {
+    testConfirm();
     testDecide();
     testScan();
     std::printf("ota_rollback: %d checks, %d errors\n", checks, failures);

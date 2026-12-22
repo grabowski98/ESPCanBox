@@ -215,7 +215,13 @@ static void testFlashWriteBusy() {
           "flash write for the gate: an update or the archive copy of \"archive save\"");
 }
 
+static void testHubLockWait() {
+    check(hubLockWaitMs(true, 2, 100) == 2 && hubLockWaitMs(false, 2, 100) == 100,
+          "hub lock: the main loop (also for the panel over USB) waits 2 ms, other tasks 100 ms");
+}
+
 int main() {
+    testHubLockWait();
     testFlashWriteBusy();
     testSaveDeferral();
     testDeadline();

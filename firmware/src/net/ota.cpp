@@ -17,10 +17,12 @@
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 
+#include "app_state.h"
 #include "console.h"
 #include "diag_hub.h"
 #include "http_server.h"
 #include "ota.h"
+#include "ota_confirm.h"      // confirm / go back / wait (lib/core, test_host/ota_rollback)
 #include "ota_rollback.h"     // rollback::decide, SlotScan (lib/core, test_host/ota_rollback)
 #include "version.h"
 #include "fw_variant.h"
@@ -33,14 +35,18 @@ extern volatile bool g_canTxWindow;   // main.cpp: CAN transmitter window open
 // transmission would be armed without a new "cantx on" (review 18.11.2026).
 static void disarmBeforeSwitch() {
     char tag[SET_CANTX_TAG_MAX];
-    if (settingsGetCanTxTag(tag, sizeof(tag))) settingsClearCanTxTag();
+    if (!settingsGetCanTxTag(tag, sizeof(tag))) return;
+    if (settingsClearCanTxTag() != SetResult::OK) return;
+    // When the switch fails afterwards this program keeps running: its state must say that the next start is disarmed.
+    app.txArmNext = false;
+    conPrintln("[cantx] stored arming cleared before the program switch; the next start is disarmed");
 }
 
 // Without this definition the Arduino core confirms new firmware already before setup() and the automatic
 // rollback of faulty firmware would never work. It must be in src/ (not in a library).
 extern "C" bool verifyRollbackLater() { return true; }
 
-// ---------- mode-change marker (RTC memory, survives a software restart) ----------
+// ---------- mode-change marker (settings memory and RTC memory) ----------
 
 // Written in step F when uploading an image in a different operating mode; checked and cleared in otaBootCheck.
 // RTC_NOINIT: at power-on the content is random, hence the magic and the comparison of the ELF hash.
@@ -51,13 +57,30 @@ struct OtaModeMark {
 static const uint32_t OTA_MODE_MARK_MAGIC = 0x4D4F4445;   // "MODE"
 static RTC_NOINIT_ATTR OtaModeMark s_modeMark;
 
+static void toHexUpper(const uint8_t* b, size_t n, char* out);
+
+// The restart waits for the ignition to go off, so power may be cut before it (the user re-plugs the wires): the RTC
+// mark is then lost and the previous mode could come back by itself. Hence a second copy in the settings memory (NVS),
+// written BEFORE the switch. The RTC copy stays for a target program older than the NVS key and for a failed NVS write.
+static void setModeMark(const uint8_t* elf) {
+    char hex[otaconfirm::MARK_LEN + 1];
+    toHexUpper(elf, sizeof(s_modeMark.elf), hex);
+    if (settingsSetOtaModeMark(hex) != SetResult::OK)
+        conPrintln("[ota] mode change: mark write failed, do not cut the power before the restart");
+    memcpy(s_modeMark.elf, elf, sizeof(s_modeMark.elf));
+    s_modeMark.magic = OTA_MODE_MARK_MAGIC;
+}
+
+static void clearModeMark() {
+    s_modeMark.magic = 0;
+    settingsClearOtaModeMark();              // missing key: no flash write
+}
+
 // ---------- state of the running firmware (changed by the main loop) ----------
 
 static volatile OtaImgState s_state = OtaImgState::NONE;
 static char s_elf[17] = {0};
-static uint32_t s_bootMs = 0;            // start of the countdown to confirmation
-static uint32_t s_lastPollMs = 0;
-static uint32_t s_heldMs = 0;            // time with netHeld (does not count towards OTA_CONFIRM_NET_TIMEOUT_MS)
+static otaconfirm::Countdown s_countdown(OTA_CONFIRM_AFTER_MS, OTA_CONFIRM_NET_TIMEOUT_MS);
 static uint8_t s_confirmTries = 0;
 static uint32_t s_nextTryMs = 0;
 static volatile bool s_confirmDone = false;   // end of PENDING state handling (given up or rejected)
@@ -153,9 +176,12 @@ void otaBootCheck(bool driversOk) {
     const esp_app_desc_t* d = esp_app_get_description();
     toHexUpper(d->app_elf_sha256, 8, s_elf);
 
-    // Mode-change marker: valid only with a correct magic and the hash of THIS firmware; always cleared.
-    bool modeMark = s_modeMark.magic == OTA_MODE_MARK_MAGIC && memcmp(s_modeMark.elf, d->app_elf_sha256, 8) == 0;
-    s_modeMark.magic = 0;
+    // Mode-change marker: valid only with the hash of THIS firmware; always cleared (after the confirmation, so that a
+    // power loss between the two does not lose it).
+    char stored[otaconfirm::MARK_LEN + 1];
+    const bool modeMark =
+        (s_modeMark.magic == OTA_MODE_MARK_MAGIC && memcmp(s_modeMark.elf, d->app_elf_sha256, 8) == 0) ||
+        (settingsGetOtaModeMark(stored, sizeof(stored)) && otaconfirm::markMatches(stored, s_elf));
 
     OtaImgState st = OtaImgState::NONE;
     const esp_partition_t* run = esp_ota_get_running_partition();
@@ -165,9 +191,11 @@ void otaBootCheck(bool driversOk) {
         else if (ist == ESP_OTA_IMG_VALID) st = OtaImgState::VALID;
     }
     s_state = st;
-    if (st != OtaImgState::PENDING) return;
+    const otaconfirm::Boot act = otaconfirm::atBoot(st == OtaImgState::PENDING, driversOk, modeMark);
+    if (act != otaconfirm::Boot::CONFIRM) clearModeMark();
+    if (act == otaconfirm::Boot::NONE) return;
 
-    if (!driversOk) {
+    if (act == otaconfirm::Boot::ROLLBACK) {
         conPrintf("[ota] drivers or network did not come up, rolling back\n");
         disarmBeforeSwitch();
         esp_err_t e = esp_ota_mark_app_invalid_rollback_and_reboot();   // does not return on success
@@ -178,10 +206,11 @@ void otaBootCheck(bool driversOk) {
         s_confirmDone = true;
         return;
     }
-    if (modeMark) {
+    if (act == otaconfirm::Boot::CONFIRM) {
         // Firmware uploaded with consent to a mode change: confirmation right away, so that a power loss while
         // re-plugging wires does not bring back the previous mode. The outputs are still off.
         esp_err_t e = esp_ota_mark_app_valid_cancel_rollback();
+        clearModeMark();
         if (e == ESP_OK) {
             s_state = OtaImgState::VALID;
             conPrintf("[ota] mode change: confirmed at once, no automatic rollback\n");
@@ -189,9 +218,7 @@ void otaBootCheck(bool driversOk) {
         }
         conPrintf("[ota] mode change: confirmation failed (%s), normal countdown\n", esp_err_to_name(e));
     }
-    s_bootMs = millis();
-    s_lastPollMs = s_bootMs;
-    s_heldMs = 0;
+    s_countdown.start(millis());
 }
 
 // ---------- main loop ----------
@@ -199,19 +226,8 @@ void otaBootCheck(bool driversOk) {
 void otaConfirmPoll(uint32_t nowMs, bool netHealthy, bool netHeld, bool accOn) {
     if (s_state != OtaImgState::PENDING || s_confirmDone) return;
 
-    uint32_t dt = nowMs - s_lastPollMs;
-    s_lastPollMs = nowMs;
-    if (netHeld) {                           // the car needs the device: no flash write
-        s_heldMs += dt;
-        return;
-    }
-    // The radio has ACC: the confirmation may be written, but the time does not count towards the automatic rollback
-    // (rollback = restart, and a restart with ACC would remove power from the radio while driving).
-    if (accOn) s_heldMs += dt;
-    int32_t since = (int32_t)(nowMs - s_bootMs);
-    if (since < 0) since = 0;
-
-    if ((uint32_t)since >= OTA_CONFIRM_AFTER_MS && netHealthy) {
+    const otaconfirm::Action act = s_countdown.poll(nowMs, netHealthy, netHeld, accOn);
+    if (act == otaconfirm::Action::CONFIRM) {
         if (s_confirmTries > 0 && (int32_t)(nowMs - s_nextTryMs) < 0) return;
         esp_err_t e = esp_ota_mark_app_valid_cancel_rollback();     // flash write, once per update
         if (e == ESP_OK) {
@@ -229,8 +245,7 @@ void otaConfirmPoll(uint32_t nowMs, bool netHealthy, bool netHeld, bool accOn) {
         return;
     }
 
-    uint32_t effective = (uint32_t)since > s_heldMs ? (uint32_t)since - s_heldMs : 0;
-    if (!netHealthy && !accOn && effective > OTA_CONFIRM_NET_TIMEOUT_MS) {
+    if (act == otaconfirm::Action::ROLLBACK) {
         // The network did not come up: without it the new firmware could no longer be fixed without a cable.
         if (!otaTryClaim()) return;          // another rollback is already in progress or a restart is scheduled
         disarmBeforeSwitch();
@@ -259,15 +274,13 @@ bool otaExecuteRollback(bool modeChange) {
         // Hash of the target image for the mode-change marker (read before switching).
         esp_app_desc_t desc;
         bool haveDesc = other != nullptr && esp_ota_get_partition_description(other, &desc) == ESP_OK;
+        // With rollback enabled the target starts as PENDING_VERIFY. Without the marker a power loss
+        // while re-plugging wires (or no network for 60 s) would bring back the previous mode,
+        // e.g. a decoder transmitting to the radio in parallel with the RP5 box. Marker = confirmation right away.
+        if (modeChange && haveDesc) setModeMark(desc.app_elf_sha256);
         // IDF itself checks the checksum and SHA-256 of that image before switching.
         e = other != nullptr ? esp_ota_set_boot_partition(other) : ESP_ERR_NOT_FOUND;
-        if (e == ESP_OK && modeChange && haveDesc) {
-            // With rollback enabled the target starts as PENDING_VERIFY. Without the marker a power loss
-            // while re-plugging wires (or no network for 60 s) would bring back the previous mode,
-            // e.g. a decoder transmitting to the radio in parallel with the RP5 box. Marker = confirmation right away.
-            s_modeMark.magic = OTA_MODE_MARK_MAGIC;
-            memcpy(s_modeMark.elf, desc.app_elf_sha256, sizeof(s_modeMark.elf));
-        }
+        if (e != ESP_OK && modeChange) clearModeMark();
     }
     if (e != ESP_OK) {
         conPrintf("[ota] rollback failed: %s\n", esp_err_to_name(e));
@@ -532,9 +545,8 @@ void otaGetStatus(OtaStatus& out) {
     const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
     out.slotSize = next != nullptr ? next->size : 0;
     if (s_state == OtaImgState::PENDING && !s_confirmDone) {
-        int32_t since = (int32_t)(millis() - s_bootMs);
-        if (since < 0) since = 0;
-        out.confirmInMs = (uint32_t)since < OTA_CONFIRM_AFTER_MS ? OTA_CONFIRM_AFTER_MS - (uint32_t)since : 0;
+        const uint32_t since = s_countdown.sinceBoot(millis());
+        out.confirmInMs = since < OTA_CONFIRM_AFTER_MS ? OTA_CONFIRM_AFTER_MS - since : 0;
     }
     out.busy = otaBusy();                    // an upload over Wi-Fi or over the USB console
     out.restartPending = otaRestartPending();
@@ -563,9 +575,8 @@ void otaGetStatusQuick(OtaStatus& out) {
     const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
     out.slotSize = next != nullptr ? next->size : 0;
     if (s_state == OtaImgState::PENDING && !s_confirmDone) {
-        int32_t since = (int32_t)(millis() - s_bootMs);
-        if (since < 0) since = 0;
-        out.confirmInMs = (uint32_t)since < OTA_CONFIRM_AFTER_MS ? OTA_CONFIRM_AFTER_MS - (uint32_t)since : 0;
+        const uint32_t since = s_countdown.sinceBoot(millis());
+        out.confirmInMs = since < OTA_CONFIRM_AFTER_MS ? OTA_CONFIRM_AFTER_MS - since : 0;
     }
     out.busy = otaBusy();
     out.restartPending = otaRestartPending();
@@ -964,15 +975,13 @@ static esp_err_t handleUpload(httpd_req_t* req) {
 
     // F. Switching the bootloader to the new slot.
     disarmBeforeSwitch();
+    if (modeChange) setModeMark(newElf);
     e = esp_ota_set_boot_partition(part);
     if (e != ESP_OK) {
+        if (modeChange) clearModeMark();
         s_busy = false;
         otaRelease();
         return otaReject(req, 0, HttpStatus::INTERNAL, "flash", esp_err_to_name(e), got);
-    }
-    if (modeChange) {
-        s_modeMark.magic = OTA_MODE_MARK_MAGIC;
-        memcpy(s_modeMark.elf, newElf, sizeof(newElf));
     }
     otaScheduleRestart(RestartReason::OTA, OTA_RESTART_DELAY_MS);   // the claim stays until the restart
     setLast(OtaLastResult::OK, "", (uint32_t)got);

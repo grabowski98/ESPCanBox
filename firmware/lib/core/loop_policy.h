@@ -56,6 +56,10 @@ struct Deadline {
     uint32_t leftMs(uint32_t nowMs) const { return running(nowMs) ? (uint32_t)(untilMs - nowMs) : 0; }
 };
 
+// How long a task waits for the diagnostic hub lock (src/net/diag_hub.cpp). The main loop also serves the panel over
+// USB ("api" lines), so it must use its own short limit there as well: CAN, the radio and the beeps go first.
+inline uint32_t hubLockWaitMs(bool mainLoop, uint32_t mainMs, uint32_t otherMs) { return mainLoop ? mainMs : otherMs; }
+
 // Flash write in progress, for the CAN transmit gate (refusal FLASH_BUSY) and the longer 0F6 freshness limit: a
 // firmware update, or the CAN archive copy started with "archive save" (one sector per loop pass).
 inline bool flashWriteBusy(bool updateBusy, bool archiveCopy) { return updateBusy || archiveCopy; }

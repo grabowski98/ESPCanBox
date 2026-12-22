@@ -14,6 +14,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 - Transmit gate: a frame pasted on the USB console no longer satisfies a transmit condition. Ignition, bus traffic and
   the state frames (`260`, `361`, `126`, `227`) must come from the CAN controller, as `docs/en/safety/transmit.md` says;
   before, only frames pasted in the panel were refused. Pasted frames still drive everything else as before.
+- A mistyped command on USB (for example `wfi pass ...`) no longer lands with its text, and so with the password, in the
+  log of the web panel. The text is printed on USB only.
 
 ### Fixed
 - `archive save` never writes flash while the CAN transmitter window is open, and the gate refuses with
@@ -24,6 +26,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
   settle time that was too short.
 - USB: the lines `#car`, `#car2` and `#key` are sent whole or not at all and always start at the beginning of a line.
   The USB transmit buffer is 1024 B (was 256 B, shorter than the longest `#car2` line). The line format is unchanged.
+- An update or a rollback over USB is no longer undone after 60 s when Wi-Fi is held after crash restarts: in that state
+  USB is the only way to repair the device.
+- Update with a change of the operating mode: the mark that keeps the previous mode from coming back by itself now
+  survives a power cut before the restart (settings memory; before, only RTC memory).
+- The main loop watchdog (5 s) runs from the start of `setup()` and in the builds without network too. An update that
+  hangs while starting now goes back to the previous program without cutting the power.
+- When a program switch fails after the stored transmit arming was cleared, the state says so (`armNext` false and a
+  `[cantx]` line). Before, it still promised an armed next start.
+- The panel over USB: the main loop waits at most 2 ms for the shared data (was 100 ms per read), then answers
+  `503 busy`; radio, beeps and CAN go first.
+- `cantx reset` after `transmit error counter` says that only a restart clears the counter of the controller.
 
 ## [2.5.2] - 2026-12-22
 

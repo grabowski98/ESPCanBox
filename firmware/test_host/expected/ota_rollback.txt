@@ -1,4 +1,18 @@
 ### ota_rollback
+--- confirmation of a new program ---
+OK    network works: confirmed after 20 s
+OK    network did not come up: back after 60 s
+OK    Wi-Fi switched off by the user: confirmed after 20 s
+OK    network held after crash restarts (repair over USB): confirmed after 20 s, never back
+OK    no network with ACC: no restart while driving
+OK    reverse or sensors: no flash write
+OK    millis() wraps during the countdown: still 20 s
+OK    no network: 50 s with ACC do not count towards the 60 s
+OK    start of a confirmed program: nothing to decide
+OK    drivers failed: back, also with the mode mark
+OK    mode mark: confirmed at once
+OK    no mark: countdown
+OK    the stored mark counts only for the program with the same full hash
 --- decision (same order as over Wi-Fi) ---
 OK    parked, previous program of the same mode: allowed, no mode marker
 OK    no state snapshot: 503 not_ready
@@ -26,5 +40,5 @@ OK    read error: FAILED, no marker
 OK    start again after a failure: found
 OK    cancelled: step reads nothing
 OK    empty slot (size 0): DONE at once
-ota_rollback: 25 checks, 0 errors
+ota_rollback: 38 checks, 0 errors
 ### code=0

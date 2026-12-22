@@ -456,6 +456,11 @@ static void testConditions() {
         TxRefuse r = s.req();
         check(r == TxRefuse::FAULT && s.gate.state() == TxState::FAULT && s.gate.stats().fault == TxFault::TEC && !s.port.on,
               "TEC = 32: latch FAULT");
+        s.gate.clearFault();
+        const bool cleared = s.gate.state() == TxState::IDLE;
+        r = s.req();
+        check(cleared && r == TxRefuse::FAULT && s.gate.stats().fault == TxFault::TEC && !s.port.on,
+              "TEC = 32 after clearFault: the next request latches again (only a restart clears the counter)");
         Sim b;
         b.port.h.state = 2;
         TxRefuse rb = b.req();

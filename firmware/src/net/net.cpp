@@ -21,6 +21,7 @@
 #include "esp_random.h"
 #include "net_policy.h"
 #include "ota.h"
+#include "ota_confirm.h"
 #include "settings.h"
 #include "ui_lang.h"
 #include "web_auth.h"
@@ -150,10 +151,9 @@ static void measureLoad() {
 // ---------- start ----------
 
 bool netBegin() {
-    // 1. Main loop watchdog (5 s, restart). The loop does not wait for the network, so it fires only on
-    //    a real hang. From this moment the rest of setup() must also fit within 5 s.
-    enableLoopWDT();
-    if (!loopTaskWDTEnabled) conPrintln("[wifi] warning: the main loop watchdog is not enabled");
+    // 1. The main loop watchdog (5 s, restart) already runs: main.cpp turns it on at the start of setup(). The rest of
+    //    setup() gets the full 5 s from here.
+    if (loopTaskWDTEnabled) feedLoopWDT();
 
     // 2. Fault-restart counter. BROWNOUT does not count (engine cranking is not a program error).
     esp_reset_reason_t r = esp_reset_reason();
@@ -391,7 +391,7 @@ bool netLoop(const NetLoopInputs& in, uint32_t nowMs) {
 
 void netConfirmHealthy(uint32_t nowMs) {
     if (!s_ok || !otaPendingVerify()) return;   // outside the confirmation period: one flag
-    bool netHealthy = wifiMgrServing() || !s_netEnabled;
+    const bool netHealthy = otaconfirm::networkAccepted(wifiMgrServing(), s_netEnabled, s_blocked);
     otaConfirmPoll(nowMs, netHealthy, s_carBusy, s_accOn);
 }
 

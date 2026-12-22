@@ -916,7 +916,8 @@ outputs. Upload it only when the CAN box is unplugged (two transmitters on one l
 ACC sources short the outputs). So an image in another mode than the running one needs the
 parameter `mode=1`, and the panel asks a separate question first. A program uploaded with
 `mode=1` confirms itself right after its first good start (no `pending` period), so that a power
-loss while you rewire does not bring back the previous mode.
+loss while you rewire does not bring back the previous mode. The mark for this is kept in the settings
+memory, so it also works when the power is cut before the restart.
 
 **CAN transmission (`canTx`).** The marker of the file says whether the program can transmit on
 the car CAN. The device treats a `canTx` difference between the file and the running program like
@@ -1013,8 +1014,9 @@ it waits until that state ends (`pending` can then last longer than 20 s). When 
 network do not come up at the start, when the network does not start within 60 s (counted without
 the time with ACC; the rollback waits for the ignition to go off), or when the device hangs (loop
 watchdog) or restarts before the confirmation, the previous program comes back. In the `pending`
-state the device does not sleep and accepts no further file. Exception: a program uploaded with
-`mode=1` confirms itself at once.
+state the device does not sleep and accepts no further file. Exceptions: a program uploaded with
+`mode=1` confirms itself at once; with Wi-Fi switched off (`wifi off`) or held after crash restarts
+(`wifi.blocked`) the network is not a condition, so a repair over USB stays.
 
 The panel, after the `ok` answer, asks `GET /api/hello` (no login) every 1 s until `boot` changes,
 then `GET /api/ota/status` (with the same password), and compares `running.elf` with the value from

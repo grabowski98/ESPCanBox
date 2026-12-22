@@ -921,7 +921,7 @@ tylko przy wypiętej skrzynce CAN (dwa nadajniki na jednej linii i dwa źródła
 wyjść). Dlatego obraz w innym trybie niż działający wymaga parametru `mode=1`, a panel najpierw
 zadaje osobne pytanie. Program wgrany z `mode=1` potwierdza się zaraz po pierwszym udanym starcie
 (bez okresu `pending`), żeby utrata zasilania w trakcie przepinania nie przywróciła poprzedniego
-trybu.
+trybu. Znacznik tego jest w pamięci ustawień, więc działa także po odcięciu zasilania przed restartem.
 
 **Nadawanie na CAN (`canTx`).** Znacznik pliku mówi, czy program umie nadawać na CAN auta.
 Różnicę `canTx` między plikiem a działającym programem urządzenie traktuje jak zmianę trybu:
@@ -1016,7 +1016,9 @@ do końca tego stanu (`pending` może wtedy trwać dłużej niż 20 s). Gdy przy
 sterowniki albo sieć, gdy sieć nie wystartuje w ciągu 60 s (liczone bez czasu z ACC; cofnięcie
 czeka na wyłączenie zapłonu) albo gdy urządzenie się zawiesi (strażnik pętli) lub zrestartuje
 przed potwierdzeniem, wraca poprzedni program. W stanie `pending` urządzenie nie zasypia i nie
-przyjmuje kolejnego pliku. Wyjątek: program wgrany z `mode=1` potwierdza się od razu.
+przyjmuje kolejnego pliku. Wyjątki: program wgrany z `mode=1` potwierdza się od razu; gdy Wi-Fi jest
+wyłączone (`wifi off`) albo wstrzymane po awariach (`wifi.blocked`), sieć nie jest warunkiem, więc
+naprawa przez USB zostaje.
 
 Po odpowiedzi `ok` panel pyta `GET /api/hello` (bez logowania) co 1 s, aż zmieni się `boot`, potem
 `GET /api/ota/status` (z tym samym hasłem) i porównuje `running.elf` z wartością z odpowiedzi na

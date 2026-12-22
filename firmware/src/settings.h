@@ -182,6 +182,12 @@ SetResult settingsSetLanAdmin(bool on);
 // Transmit arming: 'build' = build string of the running program (1..23 printable characters).
 SetResult settingsSetCanTxTag(const char* build);
 SetResult settingsClearCanTxTag();                              // disarming (missing key = OK)
+// Mode-change mark of a program update (net/ota.cpp): the ELF hash (16 hex characters) of the program that confirms
+// itself at its first start. Not in the settings backup. Missing key = false / OK. Set and Clear also from the web task
+// at the end of an upload, like the arming above.
+bool settingsGetOtaModeMark(char* out, size_t cap);
+SetResult settingsSetOtaModeMark(const char* elfHex);
+SetResult settingsClearOtaModeMark();
 SetResult settingsSetVsetMask(uint32_t mask);
 // Panel language: 'code' must be uilang::wellFormed (otherwise INVALID); the caller checks it is one of the
 // image's dictionaries. Equal to the stored value = no flash write. Clear = back to English (missing key = OK).

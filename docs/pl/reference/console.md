@@ -94,7 +94,7 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
 | `archive` | Archiwum CAN (firmware 2.5.0 i nowsze, wersje z siecią): bloki w PSRAM, partycja `spiffs` we flash (rozmiar, adres, do ilu bloków mieści kopia), czas ruchu na magistrali w tym przebiegu, wynik ostatniej kopii przed snem (`done`, `FAILED (flash error)`, `stopped (too long), no copy`, `interrupted (the car woke up), no copy`; bloki, czas, najdłuższy krok) i kopia we flash (bloki, firmware, kiedy powstała, jaki czas magistrali obejmuje), na przykład `[archive] copy on flash: 383 blocks, made by <version> at 4213 s of its run (bus 0..4210 s)`. Pobranie kopii: zakładka CAN panelu albo `GET /api/canarchive.log?saved=1`. |
 | `archive save` | Biurko i pomiary: robi teraz kopię jak przed snem, jeden sektor flash na przebieg pętli głównej (po kilkadziesiąt ms); wynik pokazuje `archive`. Odmawia, gdy auto potrzebuje urządzenia (wsteczny, czujniki), oraz gdy nie ma archiwum, partycji, nic do skopiowania albo kopia już trwa. Zastępuje poprzednią kopię. |
 | `ver` | Produkt, wersja, tryb i czas kompilacji, a na końcu `env=` wariant programu (środowisko PlatformIO, jak `sys.env` w `/api/status`; puste w programach do 2.1.0), na przykład `[ver] <product> 2.0.0 listen, built Nov 18 2026 01:33:28 tx=none net=yes env=listen`. |
-| `help` | Lista poleceń w czterech liniach (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Każde nieznane polecenie wypisuje `Unknown command: "..."` i tę samą listę. |
+| `help` | Lista poleceń w czterech liniach (`Commands, state: ...`, `sound and keys`, `other`, `debug`). Każde nieznane polecenie wypisuje `Unknown command: "..."` i tę samą listę. Przy poleceniu wpisanym przez USB do dziennika panelu trafia tylko `Unknown command on USB`, bez treści: literówka w poleceniu `wifi` mogłaby zawierać hasło. |
 
 `stat` wypisuje linie takie jak te:
 
@@ -230,7 +230,7 @@ albo `[cantx] REFUSED: this program cannot transmit on CAN`.
 | `cantx` | Stan: zbudowane czy nie, uzbrojone teraz, uzbrojone po restarcie, tryb kontrolera, maska, stan bramy, liczniki, TEC / REC (liczniki błędów nadawania i odbioru), przyczyna blokady. | zewsząd W linii `controller:` `no ack=` liczy KAŻDE nieudane nadanie (alert TWAI `TX_FAILED`), nie tylko brak potwierdzenia: błąd bitu (np. rozpięta zworka nadawania JP2 na płytce v2) też tam trafia; rodzaj błędu nie jest zapisywany. |
 | `cantx on` | Zapisuje uzbrojenie. Działa **po restarcie** urządzenia i tylko dla tego konkretnego programu (zapisywany jest napis kompilacji). Wgranie dowolnego innego programu rozbraja. | USB, panel w sieci urządzenia |
 | `cantx off` | Rozbraja od razu i zapisuje ten stan. Kontroler wraca do trybu tylko nasłuchu przy następnym starcie. | USB, panel w sieci urządzenia |
-| `cantx reset` | Zdejmuje blokadę bramy nadawania po błędzie. | tylko USB |
+| `cantx reset` | Zdejmuje blokadę bramy nadawania po błędzie. Po `transmit error counter` pomaga tylko restart. | tylko USB |
 | `vset on NN`, `vset off NN` | Włącza albo wyłącza pozycję `NN` (szesnastkowo) w masce ustawień. Zapisywane we flash. | USB, panel w sieci urządzenia |
 | `set NN VV` | To samo co komenda radia `80 NN VV`, do prób bez radia. Te same sprawdzenia, ta sama brama. | tylko USB |
 
@@ -364,7 +364,7 @@ Przez USB nie: użyj panelu w sieci urządzenia albo wgraj kablem przez esptool.
    potrzebuje (ta sama zasada co po aktualizacji przez Wi-Fi; przy włączonym zapłonie czeka). Port
    USB znika na kilka sekund. Po restarcie nowy program czeka na potwierdzenie: `ver` pokazuje nową
    wersję, a po około 20 s normalnej pracy program sam się potwierdza. Jeśli nie (awaria, brak sieci
-   przez 60 s), urządzenie samo wraca do poprzedniego programu. Panel pokazuje to jako `otaState`
+   przez 60 s mimo włączonego Wi-Fi), urządzenie samo wraca do poprzedniego programu. Panel pokazuje to jako `otaState`
    w `/api/status` i `GET /api/ota/status`; przez kabel czytaj `api <id> GET /api/ota/status`, aż
    `state` = `valid`. Reset w czasie oczekiwania też cofa program: otwieraj port ponownie bez DTR/RTS
    (pyserial: ustaw `dtr` i `rts` na `False` przed `open()`), inaczej samo otwarcie potrafi zresetować płytkę.

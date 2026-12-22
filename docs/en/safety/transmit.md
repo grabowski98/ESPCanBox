@@ -256,7 +256,9 @@ locks itself (state `fault`) after any of these:
 | after a settings change, other bits of `260` changed as well | `foreign bits of 260 changed` |
 | another reason from outside the gate | `external lock` |
 
-The latch stays until `cantx reset` (USB only) or a restart. Disarming does not clear it.
+The latch stays until `cantx reset` (USB only) or a restart. Disarming does not clear it. After
+`transmit error counter` only a restart helps: `cantx reset` clears the latch, but not the counter in the
+controller, so the next frame locks the gate again.
 
 ## One settings change
 

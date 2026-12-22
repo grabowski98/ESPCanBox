@@ -32,6 +32,7 @@ static const char* K_VOL = "vol";
 static const char* K_NET_ON = "net_on";
 static const char* K_LAN_ADMIN = "lan_admin";
 static const char* K_CANTX = "cantx";         // build string of the program in which "cantx on" was entered
+static const char* K_OTAMODE = "otamode";     // mode-change mark: ELF hash of the program that confirms itself at once
 static const char* K_VSETMASK = "vsetmask";   // mask of vehicle settings items
 static const char* K_UI_LANG = "ui_lang";     // web panel language code (lib/core/ui_lang.h)
 static const char* K_PROFILE = "profile";     // car / radio / bus speed choice (lib/core/profile_choice.h)
@@ -597,6 +598,22 @@ SetResult settingsSetCanTxTag(const char* build) {
     s_haveCanTxTag = true;
     portEXIT_CRITICAL(&s_mux);
     return SetResult::OK;
+}
+
+// Mode-change mark of an update: 16 hex characters. Read once at the start, so there is no copy in RAM.
+bool settingsGetOtaModeMark(char* out, size_t cap) {
+    if (cap > 0) out[0] = 0;
+    return s_nvsOk && loadText(K_OTAMODE, out, cap);
+}
+
+SetResult settingsSetOtaModeMark(const char* elfHex) {
+    if (elfHex == nullptr || strlen(elfHex) != 16) return SetResult::INVALID;
+    if (!s_nvsOk || !storeText(K_OTAMODE, elfHex)) return SetResult::STORE_FAILED;
+    return SetResult::OK;
+}
+
+SetResult settingsClearOtaModeMark() {
+    return s_nvsOk && clearKey(K_OTAMODE) ? SetResult::OK : SetResult::STORE_FAILED;
 }
 
 SetResult settingsClearCanTxTag() {

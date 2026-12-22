@@ -97,11 +97,8 @@ struct NetLoopInputs {
 // ---------- start ----------
 
 // Call once in setup(), after consoleBegin(), settingsBegin() and after the drivers. In order:
-//   1. enableLoopWDT() (esp32-hal.h): from this moment the main loop task is guarded by the
-//      watchdog (5 s, restart). The loop calls nothing that waits for the network, so it fires
-//      only on a real hang; without it a hung loop means no ACC, no beeping
-//      and no sleep until the battery is disconnected. Only in the build with networking (the build without
-//      networking behaves as before);
+//   1. feeds the main loop watchdog (5 s, restart), which main.cpp turns on at the start of setup() in every
+//      build. The loop calls nothing that waits for the network, so the watchdog fires only on a real hang;
 //   2. counter of fault restarts in RTC memory (RTC_NOINIT_ATTR, structure {magic, counter,
 //      held}; survives a software restart and deep sleep): reset reason PANIC, INT_WDT,
 //      TASK_WDT or WDT increments the counter; any other reason leaves it alone; POWERON (and a bad magic)

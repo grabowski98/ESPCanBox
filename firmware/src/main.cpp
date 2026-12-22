@@ -69,6 +69,7 @@ static bool txWindowOpen() {
     g_canTxWindow = open;
     return open;
 }
+extern bool loopTaskWDTEnabled;        // Arduino core (cores/esp32/main.cpp); no header declares it
 AppState app;                          // driver startup results, "dump", "test" (app_state.h)
 // Overnight parking sensors record (lib/car_psa_aee2010/park_diag.h): in RTC slow memory, which keeps its content
 // in deep sleep and loses it on power loss. Zero at power-on (no valid magic): ParkDiag::begin starts it fresh.
@@ -124,11 +125,15 @@ void setup() {
     gpio_set_level(PIN_CAN_SILENT, 1);
     pinMode(PIN_CAN_SILENT, OUTPUT);
     outputsBegin();                // first the 12 V outputs to the off state
+    // Main loop watchdog (5 s, restart) in every build, before the drivers: a program that hangs in setup() restarts, and
+    // the bootloader then goes back from an unconfirmed update. setup() takes under 1 s; loop() never waits.
+    enableLoopWDT();
     Serial.setRxBufferSize(USB_RX_BUFFER);   // before begin(); the default 256 B lost long lines (console_cmds.h)
     Serial.setTxBufferSize(USB_TX_BUFFER);   // also before begin(): room for a whole "#car2" line (console.h)
     Serial.begin(115200);
     Serial.setTxTimeoutMs(0);      // a missing computer must not block the program
     consoleBegin();                // from now on only this task (main loop) writes to USB
+    if (!loopTaskWDTEnabled) conPrintln("# warning: the main loop watchdog is not enabled");
     statusLed(0, 0, 8);
     // Settings from NVS (volume, button table, Wi-Fi). false = NVS unavailable: we run
     // on default values, like a program without settings.

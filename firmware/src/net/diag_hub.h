@@ -79,8 +79,8 @@ void diagPublishStatus(const StatusSnapshot& s);
 // is lost and diagDrops() grows.
 void diagLogLine(const char* text, size_t len, uint32_t ms);
 
-// ---------- reading: web task ----------
-// All of them wait for the lock at most DIAG_LOCK_WAIT_HTTP_MS. Buffers are supplied by the caller; they are
+// ---------- reading: web task, main loop ("api" lines over USB) ----------
+// All of them wait for the lock at most DIAG_LOCK_WAIT_HTTP_MS, the main loop at most DIAG_LOCK_WAIT_MAIN_MS. Buffers are supplied by the caller; they are
 // static working buffers of the web task (sizes in http_server.h), not the stack.
 
 // Copy of the latest state snapshot. false = none published yet or the lock is taken.

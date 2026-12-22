@@ -55,6 +55,7 @@ OK    REC = 5: temporary refusal CONTROLLER without a latch; REC = 0: accepted
 OK    REC = 130, controller stopped, recovering from bus-off: CONTROLLER without a latch
 OK    bus error 50 ms ago: CONTROLLER; 100 ms after the error: accepted
 OK    TEC = 32: latch FAULT
+OK    TEC = 32 after clearFault: the next request latches again (only a restart clears the counter)
 OK    bus-off: latch FAULT
 --- arbitration ---
 OK    arbitration lost 2 times, then ACK: 3 tries in one window, result ACKED
@@ -88,5 +89,5 @@ OK    transmitter invariant
 --- invariant in a long random run ---
 OK    start 1 s: 300000 steps of 1 ms, accepted requests 150, transmitter enables 150, longest 20 ms, invariant violations 0
 OK    with the counter wrapping through zero: 300000 steps of 1 ms, accepted requests 150, transmitter enables 150, longest 20 ms, invariant violations 0
-can_tx_gate: 77 checks, 0 errors
+can_tx_gate: 78 checks, 0 errors
 ### code=0

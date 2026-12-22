@@ -5,6 +5,7 @@
 #if NET_ENABLED
 
 #include "diag_hub.h"
+#include "loop_policy.h"
 
 #include <string.h>
 
@@ -33,6 +34,10 @@ static QueueHandle_t s_queue = nullptr;
 // The main loop task (the one that called diagBegin in setup()). By it diagLogLine recognises
 // how long it may wait for the lock.
 static TaskHandle_t s_loopTask = nullptr;
+// Lock limit of the calling task: the main loop also reads here ("api" lines over USB).
+static uint32_t waitMs() {
+    return hubLockWaitMs(xTaskGetCurrentTaskHandle() == s_loopTask, DIAG_LOCK_WAIT_MAIN_MS, DIAG_LOCK_WAIT_HTTP_MS);
+}
 
 static volatile bool s_ready = false;
 
@@ -123,8 +128,7 @@ void diagPublishStatus(const StatusSnapshot& s) {
 
 void diagLogLine(const char* text, size_t len, uint32_t ms) {
     if (!s_ready || text == nullptr) return;
-    uint32_t wait = (xTaskGetCurrentTaskHandle() == s_loopTask) ? DIAG_LOCK_WAIT_MAIN_MS : DIAG_LOCK_WAIT_HTTP_MS;
-    if (!lockFor(wait)) {
+    if (!lockFor(waitMs())) {
         countDrop();
         return;
     }
@@ -136,7 +140,7 @@ void diagLogLine(const char* text, size_t len, uint32_t ms) {
 
 bool diagGetStatus(StatusSnapshot& out) {
     if (!s_ready) return false;
-    if (!lockFor(DIAG_LOCK_WAIT_HTTP_MS)) return false;
+    if (!lockFor(waitMs())) return false;
     bool have = s_haveStatus;
     if (have) out = s_status;
     unlock();
@@ -147,7 +151,7 @@ size_t diagReadLog(uint32_t& cursor, LineLog::Entry* entries, size_t maxEntries,
                    uint32_t& dropped, bool& ok) {
     ok = false;
     if (!s_ready) return 0;
-    if (!lockFor(DIAG_LOCK_WAIT_HTTP_MS)) return 0;   // cursor and dropped unchanged
+    if (!lockFor(waitMs())) return 0;   // cursor and dropped unchanged
     size_t n = s_log.read(cursor, entries, maxEntries, text, textCap, dropped);
     unlock();
     ok = true;
@@ -158,7 +162,7 @@ size_t diagReadFrames(uint32_t& cursor, TraceRecord* out, size_t max, uint32_t& 
                       bool& ok) {
     ok = false;
     if (!s_ready) return 0;
-    if (!lockFor(DIAG_LOCK_WAIT_HTTP_MS)) return 0;
+    if (!lockFor(waitMs())) return 0;
     size_t n = s_trace.read(cursor, out, max, dropped, idFilter);
     unlock();
     ok = true;
@@ -168,7 +172,7 @@ size_t diagReadFrames(uint32_t& cursor, TraceRecord* out, size_t max, uint32_t& 
 uint8_t diagReadTable(TableEntry* out, uint8_t max, uint32_t& overflow, bool& ok) {
     ok = false;
     if (!s_ready || out == nullptr) return 0;
-    if (!lockFor(DIAG_LOCK_WAIT_HTTP_MS)) return 0;
+    if (!lockFor(waitMs())) return 0;
     uint8_t n = s_table.size();
     if (n > max) n = max;
     for (uint8_t i = 0; i < n; i++) out[i] = s_table.at(i);   // the table is already sorted by ID
@@ -180,7 +184,7 @@ uint8_t diagReadTable(TableEntry* out, uint8_t max, uint32_t& overflow, bool& ok
 
 bool diagHeads(uint32_t& logHead, uint32_t& logOldest, uint32_t& traceHead, uint32_t& traceOldest) {
     if (!s_ready) return false;
-    if (!lockFor(DIAG_LOCK_WAIT_HTTP_MS)) return false;
+    if (!lockFor(waitMs())) return false;
     logHead = s_log.head();
     logOldest = s_log.oldest();
     traceHead = s_trace.head();

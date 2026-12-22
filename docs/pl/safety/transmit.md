@@ -267,7 +267,9 @@ blokuje się sama (stan `fault`) po dowolnym z tych zdarzeń:
 | po zmianie ustawienia zmieniły się też inne bity `260` | `foreign bits of 260 changed` |
 | inna przyczyna spoza bramy | `external lock` |
 
-Blokada trwa do `cantx reset` (tylko USB) albo restartu. Rozbrojenie jej nie zdejmuje.
+Blokada trwa do `cantx reset` (tylko USB) albo restartu. Rozbrojenie jej nie zdejmuje. Po
+`transmit error counter` pomaga tylko restart: `cantx reset` zdejmuje blokadę, ale nie zeruje licznika
+w kontrolerze, więc następna ramka znowu blokuje bramę.
 
 ## Jedna zmiana ustawienia {#one-settings-change}
 
