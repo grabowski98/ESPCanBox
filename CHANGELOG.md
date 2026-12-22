@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-22
+
+A small panel release: only the look of the web panel changed, everything else behaves as 2.5.1.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass; the panel was checked in a
+desktop browser against the mock device (tablet, phone and small window sizes). Nothing was checked in a car.
+
 ### Changed
 - Panel: the status bar (CAN, Radio, Sensors, Transmit) looks like the status strip of the Android app: four equal
   tiles 76 px high, 8 px apart, radius 12, padding 12; caption 17 px normal weight above the value 22 px semibold,
