@@ -13,8 +13,8 @@ Tego klucza nie ma w repozytorium ani na GitHubie.
 > [!NOTE]
 > **Od którego wydania**
 >
-> Wydanie jest podpisane, gdy ma plik `SHA256SUMS.sig`. Wydania do 2.5.2 opublikowano bez niego. Samo
-> urządzenie nie sprawdza podpisu; pliki sprawdzasz na komputerze przed wgraniem.
+> Wydanie jest podpisane, gdy ma plik `SHA256SUMS.sig`. Pierwsze takie to 2.5.2, starsze nie
+> mają podpisu. Samo urządzenie nie sprawdza podpisu; pliki sprawdzasz na komputerze przed wgraniem.
 
 ## Sprawdź pobrane pliki {#check-a-download}
 

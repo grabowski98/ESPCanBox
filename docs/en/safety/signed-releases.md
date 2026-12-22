@@ -7,8 +7,8 @@ list of checksums. That key is not in the repository and not on GitHub.
 > [!NOTE]
 > **From which release**
 >
-> A release is signed when it has the file `SHA256SUMS.sig`. Releases up to 2.5.2 were published
-> without it. The device itself does not check the signature; you check the files on a computer
+> A release is signed when it has the file `SHA256SUMS.sig`. 2.5.2 is the first one;
+> older releases have no signature. The device itself does not check the signature; you check the files on a computer
 > before you flash them.
 
 ## Check a download
