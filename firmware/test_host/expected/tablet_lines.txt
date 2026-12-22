@@ -56,5 +56,10 @@ OK    both consumers: every line to both
 OK    USB output does not depend on Wi-Fi
 OK    USB output does not depend on Wi-Fi
 OK    client counter wrap: still a new client
+OK    busy USB port: every #car / #key line arrives whole or not at all, none glued to a cut line
+OK    room: exactly the line length is enough
+OK    after a cut line: one more byte for the line end
+OK    a line end the port did not accept does not count
+OK    an accepted line end does
 failures: 0
 ### code=0

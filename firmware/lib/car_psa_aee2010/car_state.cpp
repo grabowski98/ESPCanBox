@@ -1,23 +1,28 @@
 #include "car_state.h"
 
-void CarModel::store(RawFrame& r, const CanFrame& f, uint32_t nowMs, bool fromBus) {
+void CarModel::store(RawFrame& r, const CanFrame& f, uint32_t nowMs, bool pasted) {
     uint8_t n = f.len > 8 ? 8 : f.len;       // the length from the frame is not trusted
     for (uint8_t i = 0; i < 8; i++) r.d[i] = i < n ? f.data[i] : 0;
     r.len = n;
     r.seen = true;
     r.ms = nowMs;
-    r.pasted = !fromBus;
+    r.pasted = pasted;
 }
 
-void CarModel::onBusTraffic(uint32_t nowMs, bool fromBus) {
+void CarModel::onBusTraffic(uint32_t nowMs, bool fromBus, bool usbPaste) {
     if (fromBus) {
         s_.haveAnyFrame = true;
         s_.msAnyFrame = nowMs;
     }
+    if (fromBus && !usbPaste) {
+        s_.haveBusFrame = true;
+        s_.msBusFrame = nowMs;
+    }
 }
 
-void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus) {
-    onBusTraffic(nowMs, fromBus);
+void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus, bool usbPaste) {
+    onBusTraffic(nowMs, fromBus, usbPaste);
+    const bool pasted = !fromBus || usbPaste;
     switch (f.id) {
         case psa::ID_BODY_STATE: {
             psa::BodyState b;
@@ -31,7 +36,8 @@ void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus) {
                 const bool gap = !s_.f0F6.seen || (uint32_t)(nowMs - s_.f0F6.ms) > IGNITION_GAP_MS;
                 if (gap || b.ignition == vehicle::Ignition::OFF) ignitionWasOff_ = true;
                 if (onNow && ignitionWasOff_) {
-                    ignitionWasOff_ = false;
+                    // A pasted frame must not use up the start: the next real "ignition on" still gets its settle time.
+                    if (!pasted) ignitionWasOff_ = false;
                     s_.ignitionOnSeen = true;
                     s_.msIgnitionOn = nowMs;
                 }
@@ -50,25 +56,25 @@ void CarModel::onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus) {
                 s_.msIgnitionChange = nowMs;
             }
             s_.body = b;
-            store(s_.f0F6, f, nowMs, fromBus);
+            store(s_.f0F6, f, nowMs, pasted);
             break;
         }
-        case psa::ID_LIGHTING: store(s_.f036, f, nowMs, fromBus); break;
-        case psa::ID_PERSONALIZATION: store(s_.f260, f, nowMs, fromBus); break;
-        case psa::ID_OPTIONS: store(s_.f361, f, nowMs, fromBus); break;
-        case psa::ID_BUTTON_LEDS: store(s_.f227, f, nowMs, fromBus); break;
-        case psa::ID_PARKING_COMMAND: store(s_.f126, f, nowMs, fromBus); break;
-        case psa::ID_STOP_START: store(s_.f3E1, f, nowMs, fromBus); break;
-        case psa::ID_FRAME_217: store(s_.f217, f, nowMs, fromBus); break;
-        case psa::ID_TRIP_NOW: store(s_.f221, f, nowMs, fromBus); break;
-        case psa::ID_TRIP_1: store(s_.f2A1, f, nowMs, fromBus); break;
-        case psa::ID_TRIP_2: store(s_.f261, f, nowMs, fromBus); break;
-        case psa::ID_CLIMATE: store(s_.f350, f, nowMs, fromBus); break;
-        case psa::ID_REAR_DEFROST: store(s_.f2AD, f, nowMs, fromBus); break;
-        case psa::ID_SPEED_MEM_1E8: store(s_.f1E8, f, nowMs, fromBus); break;
-        case psa::ID_SPEED_LIST_2A7: store(s_.f2A7, f, nowMs, fromBus); break;
-        case psa::ID_SPEED_LIST_267: store(s_.f267, f, nowMs, fromBus); break;
-        case psa::ID_SPEED_0B6: store(s_.f0B6, f, nowMs, fromBus); break;
+        case psa::ID_LIGHTING: store(s_.f036, f, nowMs, pasted); break;
+        case psa::ID_PERSONALIZATION: store(s_.f260, f, nowMs, pasted); break;
+        case psa::ID_OPTIONS: store(s_.f361, f, nowMs, pasted); break;
+        case psa::ID_BUTTON_LEDS: store(s_.f227, f, nowMs, pasted); break;
+        case psa::ID_PARKING_COMMAND: store(s_.f126, f, nowMs, pasted); break;
+        case psa::ID_STOP_START: store(s_.f3E1, f, nowMs, pasted); break;
+        case psa::ID_FRAME_217: store(s_.f217, f, nowMs, pasted); break;
+        case psa::ID_TRIP_NOW: store(s_.f221, f, nowMs, pasted); break;
+        case psa::ID_TRIP_1: store(s_.f2A1, f, nowMs, pasted); break;
+        case psa::ID_TRIP_2: store(s_.f261, f, nowMs, pasted); break;
+        case psa::ID_CLIMATE: store(s_.f350, f, nowMs, pasted); break;
+        case psa::ID_REAR_DEFROST: store(s_.f2AD, f, nowMs, pasted); break;
+        case psa::ID_SPEED_MEM_1E8: store(s_.f1E8, f, nowMs, pasted); break;
+        case psa::ID_SPEED_LIST_2A7: store(s_.f2A7, f, nowMs, pasted); break;
+        case psa::ID_SPEED_LIST_267: store(s_.f267, f, nowMs, pasted); break;
+        case psa::ID_SPEED_0B6: store(s_.f0B6, f, nowMs, pasted); break;
         // Doors: the same conditions under which psa::decodeDoors returns true (psa_signals.cpp);
         // agreement on a capture from the car is checked by test_host/car_state.cpp.
         case psa::ID_CAR_MESSAGE:

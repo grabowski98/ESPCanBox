@@ -53,6 +53,8 @@ void archiveSaveAbort();
 // Console "archive save" (bench, measurement): starts a copy now, one sector per loop pass (archiveLoop).
 bool archiveSaveManual(uint32_t nowMs);
 void archiveLoop(uint32_t nowMs);
+// true = that copy is running (the transmit gate refuses with FLASH_BUSY until it ends).
+bool archiveManualBusy();
 // Console "archive": archive, partition, last copy (time, blocks, longest step) and the copy on flash.
 void archivePrintStatus();
 
@@ -68,6 +70,7 @@ static inline bool archiveSaveBeforeSleep(uint32_t) { return true; }
 static inline void archiveSaveAbort() {}
 static inline bool archiveSaveManual(uint32_t) { return false; }
 static inline void archiveLoop(uint32_t) {}
+static inline bool archiveManualBusy() { return false; }
 static inline void archivePrintStatus() {}
 
 #endif

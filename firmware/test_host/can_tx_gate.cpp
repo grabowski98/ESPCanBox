@@ -709,8 +709,60 @@ static void testSoak(uint32_t start, const char* what) {
           line);
 }
 
+// The loop pass time ('now' read once per pass) may be older than the real time: an NVS write or a long "api" reply
+// earlier in the same pass. The window and the settle time run on the port clock.
+struct ClockPort : MockPort {
+    uint32_t clockMs(uint32_t) override { return *now; }
+};
+static void testPassTimeBehind() {
+    std::printf("--- pass time older than the real time ---\n");
+    CanFrame f;
+    f.id = 0x15B;
+    f.len = 8;
+    for (int i = 0; i < 8; i++) f.data[i] = (uint8_t)(0x10 + i);
+    TxConditions c;
+    c.ignitionOk = true;
+    c.busAlive = true;
+    for (uint32_t start : {1000u, 0xFFFFFFF0u}) {
+        uint32_t real = start + 25;                       // 25 ms of work before the request in this pass
+        ClockPort p;
+        p.now = &real;
+        CanTxGate g;
+        g.begin(&p, &kCarPsaAee2010);
+        g.setArmed(true);
+        const bool ok = g.request(f, c, start) == TxRefuse::OK;
+        real++;
+        g.tick(c, real);
+        check(ok && g.state() == TxState::OPENING && p.sent.empty() && g.stats().fault == TxFault::NONE,
+              "opened 1 ms ago in a pass that began 26 ms ago: no WINDOW latch, no frame before the settle time");
+        for (int i = 0; i < 5; i++) {
+            real++;
+            g.tick(c, real);
+        }
+        TxOutcome o = TxOutcome::NONE;
+        check(p.sent.size() == 1 && g.takeOutcome(o) && o == TxOutcome::ACKED && g.state() == TxState::COOLDOWN && p.maxOnMs == 4,
+              "then the frame goes out and is acknowledged, transmitter on for 4 ms");
+    }
+    {
+        uint32_t real = 1010;
+        ClockPort p;
+        p.now = &real;
+        CanTxGate g;
+        g.begin(&p, &kCarPsaAee2010);
+        g.setArmed(true);
+        g.request(f, c, 1000);
+        g.tick(c, 1010);
+        check(p.sent.empty() && g.state() == TxState::OPENING, "pass 10 ms old at opening: the settle time is not skipped");
+        real += CanTxGate::WINDOW_MS;
+        g.tick(c, real);
+        check(p.sent.empty() && !p.on && g.state() == TxState::FAULT && g.stats().fault == TxFault::WINDOW,
+              "a real stall of 20 ms with the transmitter on still latches WINDOW");
+    }
+}
+
 int main() {
     testNotBuiltDisarmed();
+    testPassTimeBehind();
     testFrameList();
 #if !CAN_TX_EXPERIMENTAL
     testExperimentalOff();

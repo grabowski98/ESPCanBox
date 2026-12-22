@@ -46,7 +46,7 @@ const size_t CAR2_FIELDS = 12;
 extern const char* const CAR2_NAMES[CAR2_FIELDS];
 // The "#car2" line with '\n' from the values in CAR2_NAMES order (each from hexField).
 // Worst case: 12 fields of 16 characters + names = 263 characters with '\n', longer than CON_PRINTF_MAX (256):
-// the caller writes it with conUsbWrite into a buffer of CAR2_LINE_MAX.
+// the caller builds it in a buffer of CAR2_LINE_MAX and writes it with conUsbLine.
 const size_t CAR2_LINE_MAX = 288;
 int formatCar2Line(const char* const values[CAR2_FIELDS], char* out, size_t cap);
 

@@ -86,7 +86,8 @@ static void decoderLog(const char* line) { conPrintf("%s", line); }
 // fromBus = frame from the bus or pasted on USB (true, as before); false = pasted from the web panel.
 // A frame from the panel goes into the logic like any other, but does not count as bus traffic:
 // it does not extend the device's awake time or Wi-Fi operation (net.h).
-void handleFrame(const CanFrame& f, uint32_t now, bool fromBus) {
+// usbPaste = pasted on USB: like a bus frame, except for the transmit gate (docs/en/safety/transmit.md).
+void handleFrame(const CanFrame& f, uint32_t now, bool fromBus, bool usbPaste) {
     netOnCanFrame(f, now);                 // preview in the panel; does not wait (empty in the program without network)
     if (fromBus) archiveOnFrame(f, now);   // CAN archive in PSRAM: only bus traffic (empty without network)
     if (app.dumpCan) {                         // line format as in sniffer logs: can0 ID#DATA
@@ -96,7 +97,7 @@ void handleFrame(const CanFrame& f, uint32_t now, bool fromBus) {
         for (uint8_t i = 0; i < f.len; i++) conUsbPrintf("%02X", f.data[i]);
         conUsbPrintln();
     }
-    decoder.onCanFrame(f, now, fromBus);   // all the logic: buttons, data for the radio, sensors, ignition
+    decoder.onCanFrame(f, now, fromBus, usbPaste);   // all the logic: buttons, data for the radio, sensors, ignition
 }
 
 // ---------- startup ----------
@@ -124,6 +125,7 @@ void setup() {
     pinMode(PIN_CAN_SILENT, OUTPUT);
     outputsBegin();                // first the 12 V outputs to the off state
     Serial.setRxBufferSize(USB_RX_BUFFER);   // before begin(); the default 256 B lost long lines (console_cmds.h)
+    Serial.setTxBufferSize(USB_TX_BUFFER);   // also before begin(): room for a whole "#car2" line (console.h)
     Serial.begin(115200);
     Serial.setTxTimeoutMs(0);      // a missing computer must not block the program
     consoleBegin();                // from now on only this task (main loop) writes to USB
@@ -268,7 +270,8 @@ void loop() {
     // Writing flash memory (update over Wi-Fi) loses 0F6 frames: during that time a longer
     // freshness limit, so that a lost frame does not turn off the radio's ACC. Without network always false (as before).
     // tick(): buttons -> radio power (ACC, reverse) -> frames for the radio -> sensor sound.
-    const DecoderOutputs& d = decoder.tick(now, netFlashBusy(now));
+    // The "archive save" copy erases and writes one sector per pass: the same as an update for both.
+    const DecoderOutputs& d = decoder.tick(now, flashWriteBusy(netFlashBusy(now), archiveManualBusy()));
     const PowerOutputs& po = d.power;
     // Driver start results (setup()): any failure keeps the safe state (lib/core/loop_policy.h).
     DriverInit drv;
@@ -307,7 +310,9 @@ void loop() {
         const CanStats cs = canStats();
         archiveSnapshot(now, cs.received, cs.missed + cs.overrun);
     }
-    archiveLoop(now);              // "archive save" from the console: one flash sector per pass
+    // "archive save" from the console: one flash sector per pass (up to 24 ms, both cores stopped), so never while
+    // the CAN transmitter window is open.
+    if (!txWindowOpen()) archiveLoop(now);
 
     if (canHealthPoll(now)) {
         const CanHealthInfo& h = canHealth();

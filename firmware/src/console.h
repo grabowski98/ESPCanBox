@@ -81,9 +81,14 @@ void conPrintln(const char* text = "");
 // Who calls: ONLY the main loop. A call from another task is skipped entirely.
 void conUsbPrintf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void conUsbPrintln(const char* text = "");
-// n bytes exactly as given, ONLY to USB, no length limit (no CON_PRINTF_MAX buffer): for ready lines longer than
-// that buffer ("#car2", up to 263 bytes). Who calls: ONLY the main loop.
-void conUsbWrite(const char* p, size_t n);
+// A ready line (n bytes with its '\n') ONLY to USB, whole or not at all (lib/core/usb_line.h), no
+// CON_PRINTF_MAX limit ("#car2" has up to 263 bytes): false = it does not fit
+// into the transmit buffer now, or no USB host; nothing was written. When an earlier text was cut in the middle of a line,
+// '\n' goes first, so the line always starts at the beginning of a line. Never waits. Who calls: ONLY the main loop.
+bool conUsbLine(const char* p, size_t n);
+// USB transmit buffer (Serial.setTxBufferSize before begin()). The default 256 B is shorter than the longest "#car2"
+// line (263 B), which then could never be sent whole.
+const size_t USB_TX_BUFFER = 1024;
 
 // One line ONLY to the panel ring; it does not reach USB.
 // Who calls: any task (web server, update handling, also the main loop).

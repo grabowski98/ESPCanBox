@@ -153,7 +153,9 @@ public:
 
     // One CAN frame. fromBus = from the bus or pasted over USB; false = pasted from the web panel
     // (does not count as bus traffic).
-    void onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus);
+    // usbPaste = true (with fromBus = true): pasted over USB. Handled like a bus frame, except that it never
+    // satisfies a transmit condition and is not used for the overnight sensors record.
+    void onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus, bool usbPaste = false);
     // One valid frame from the radio (after the protocol's parser, RadioProtocol::rxParser).
     void onRadioFrame(const RadioFrame& f, uint32_t nowMs);
     // Once per loop pass: buttons, radio power, radio session (RadioSession), parking sensor sound.

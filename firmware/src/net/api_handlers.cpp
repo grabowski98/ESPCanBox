@@ -36,6 +36,7 @@
 #include "web_auth.h"
 #include "xp_keys_custom.h"
 #include "api_usb.h"
+#include "tablet_lines.h"      // CAR2_LINE_MAX (room left for the "car watch" lines)
 #include "usb_ota.h"           // usbota::isOtaLine (refused here: USB console only)
 #include "archive.h"          // GET /api/canarchive.log
 #include "api_line.h"         // parsing of the "api" line and the "#api" lines (lib/core, test_host/api_line)
@@ -1284,6 +1285,8 @@ bool apiRegisterRoutes(httpd_handle_t server) {
 // (cantx::allowed PANEL_AP, then the main loop with the source PANEL_AP), not the USB console permissions.
 static const bool API_USB_AS_AP = true;
 static const size_t API_USB_LINE_B64 = apiline::LINE_B64;  // 160 base64 characters per line (120 B of content)
+static const size_t API_USB_CAR_ROOM = tablet::CAR2_LINE_MAX + 200;   // 200 = "#car" buffer in console_cmds.cpp
+static_assert(API_USB_LINE_B64 + 32 + API_USB_CAR_ROOM <= USB_TX_BUFFER, "an api line would never fit");
 static const uint8_t API_USB_LINES_PER_POLL = 4;            // lines per loop pass (short, without waiting)
 static const uint32_t API_USB_STALL_MS = 10000;             // nobody reading: drop the response after 10 s
 static const uint32_t API_USB_TRACE_MAX = 350;              // trace.log over USB: the last 350 frames
@@ -1521,7 +1524,8 @@ void apiUsbPoll(uint32_t now) {
     if (!s_usbPending) return;
     for (uint8_t k = 0; k < API_USB_LINES_PER_POLL; k++) {
         // A whole line or nothing: the port has a 0 ms timeout, an incomplete line would be lost.
-        if (Serial.availableForWrite() < (int)(API_USB_LINE_B64 + 32)) break;
+        // Room for one "#car2" and one "#car" line is left free, so a long reply does not push them out.
+        if (Serial.availableForWrite() < (int)(API_USB_LINE_B64 + 32 + API_USB_CAR_ROOM)) break;
         char line[API_USB_LINE_B64 + 40];
         if (apiline::formatPart(s_usbId, s_usbCode, s_usbPart, s_usbParts, (const uint8_t*)s_usbOut, s_usbLen, line,
                                 sizeof(line)) == 0) { s_usbPending = false; return; }

@@ -101,6 +101,8 @@ public:
         return 0;
     }
 
+    uint32_t clockMs(uint32_t) override { return millis(); }
+
     CanHealth health() override {
         CanHealth h;
         twai_status_info_t info;

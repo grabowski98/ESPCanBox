@@ -210,7 +210,13 @@ static void testDriverInit() {
     check(sleepPowerAllows(false, 0.0f, VALID), "board without a divider: cannot tell, sleeps as before");
 }
 
+static void testFlashWriteBusy() {
+    check(!flashWriteBusy(false, false) && flashWriteBusy(true, false) && flashWriteBusy(false, true) && flashWriteBusy(true, true),
+          "flash write for the gate: an update or the archive copy of \"archive save\"");
+}
+
 int main() {
+    testFlashWriteBusy();
     testSaveDeferral();
     testDeadline();
     testDriverInit();

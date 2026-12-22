@@ -3,10 +3,13 @@
 // examples parsed by the app (android/centralka UsbCarLink.kt, tests CarLineTest / Car2LineTest).
 //
 // Run: bash tools/run_host_tests.sh (README.md, section on tests on recordings).
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "tablet_lines.h"
+#include "usb_line.h"
 #include "watch_stream.h"
 
 static int failures = 0;
@@ -162,6 +165,55 @@ int main() {
         uint32_t wrap = 0xFFFFFFFFu;
         r = tablet::watchRoute(false, true, 0, wrap);
         check(r.firstLines && wrap == 0, "client counter wrap: still a new client");
+    }
+
+    // Whole USB lines: a transmit buffer drained slowly, long texts between the lines (cut by the port), and the
+    // "#car" / "#key" lines through UsbLineTrack as in src/console.cpp conUsbLine.
+    {
+        const size_t CAP = 300;
+        std::string buf, host;
+        UsbLineTrack track;
+        auto write = [&](const std::string& s) {           // the port accepts what fits, the rest is lost
+            const size_t n = std::min(s.size(), CAP - buf.size());
+            buf += s.substr(0, n);
+            track.wrote(s.data(), n);
+        };
+        unsigned sent = 0, dropped = 0;
+        for (int i = 0; i < 2000; i++) {
+            if (i % 3 == 0) write("#api 7 200 1/4 " + std::string((size_t)(i % 170), 'A') + "\r\n");
+            const std::string line = i % 2 ? "#key 14 1\n" : "#car ign=1 acc=1 rev=1 ill=0 doors=0 vbat=14.1 temp=11.0 park=- s260=-\n";
+            if (track.fits((int)(CAP - buf.size()), line.size())) {
+                if (track.midLine()) write("\n");
+                write(line);
+                sent++;
+            } else {
+                dropped++;
+            }
+            const size_t out = std::min<size_t>(buf.size(), (size_t)(i * 7 % 90));
+            host += buf.substr(0, out);
+            buf.erase(0, out);
+        }
+        host += buf;
+        unsigned whole = 0, broken = 0;
+        size_t from = 0;
+        while (from < host.size()) {
+            size_t to = host.find('\n', from);
+            if (to == std::string::npos) to = host.size();
+            const std::string l = host.substr(from, to - from);
+            if (l == "#key 14 1" || l == "#car ign=1 acc=1 rev=1 ill=0 doors=0 vbat=14.1 temp=11.0 park=- s260=-") whole++;
+            else if (l.find("#car") != std::string::npos || l.find("#key") != std::string::npos) broken++;
+            from = to + 1;
+        }
+        check(sent > 100 && dropped > 100 && whole == sent && broken == 0,
+              "busy USB port: every #car / #key line arrives whole or not at all, none glued to a cut line");
+        UsbLineTrack t;
+        check(t.fits(10, 10) && !t.fits(9, 10) && !t.fits(0, 0) && !t.fits(-1, 1), "room: exactly the line length is enough");
+        t.wrote("abc", 3);
+        check(t.midLine() && !t.fits(10, 10) && t.fits(11, 10), "after a cut line: one more byte for the line end");
+        t.wrote("\r\n", 0);
+        check(t.midLine(), "a line end the port did not accept does not count");
+        t.wrote("\r\n", 2);
+        check(!t.midLine(), "an accepted line end does");
     }
 
     std::printf("failures: %d\n", failures);

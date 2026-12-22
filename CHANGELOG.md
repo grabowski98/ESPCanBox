@@ -8,6 +8,23 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+**Status: tried on a computer only.** Host tests pass and every environment compiles; not on a board, not in a car.
+
+### Security
+- Transmit gate: a frame pasted on the USB console no longer satisfies a transmit condition. Ignition, bus traffic and
+  the state frames (`260`, `361`, `126`, `227`) must come from the CAN controller, as `docs/en/safety/transmit.md` says;
+  before, only frames pasted in the panel were refused. Pasted frames still drive everything else as before.
+
+### Fixed
+- `archive save` never writes flash while the CAN transmitter window is open, and the gate refuses with
+  `flash write in progress` while that copy runs. Before, a setting change during the copy could end in a
+  `transmitter window exceeded` latch.
+- Transmit gate: the 20 ms window and the settle time before the frame are counted from the moment the transmitter
+  opens, not from the start of the loop pass. Before, slow work earlier in the same pass could cause a false latch or a
+  settle time that was too short.
+- USB: the lines `#car`, `#car2` and `#key` are sent whole or not at all and always start at the beginning of a line.
+  The USB transmit buffer is 1024 B (was 256 B, shorter than the longest `#car2` line). The line format is unchanged.
+
 ## [2.5.2] - 2026-12-22
 
 A small panel release: only the look of the web panel changed, everything else behaves as 2.5.1.

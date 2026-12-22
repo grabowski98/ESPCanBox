@@ -6,6 +6,16 @@ OK    without attachCanTx: like the four old environments (the same line, nobody
       [vset] radio: 80 01 01 parking assist = 1: REFUSED (transmit disarmed)
 OK    hardware present, but not armed: REFUSED (transmit disarmed), transmitter never enabled
 OK    counters: 2 command refusals, 2 gate refusals, no frame
+--- frames pasted over USB ---
+      [vset] radio: 80 01 01 parking assist = 1: REFUSED (no ignition)
+OK    ignition off, 0F6 8E pasted over USB, set 01 01: refused (no ignition), nothing sent
+      [vset] radio: 80 01 01 parking assist = 1: REFUSED (no frame 260)
+      [vset] radio: 80 01 01 parking assist = 1: REFUSED (no frame 260)
+OK    silent bus, 0F6 and 260 pasted over USB: set and 80 refused, nothing sent (sleep and LED still see traffic)
+      [vset] radio: 80 01 01 parking assist = 1: REFUSED (no frame 260)
+OK    260 of an old recording pasted between real ones: no 15B built from it
+OK    after the next real 260: 15B built from the real state
+OK    a pasted ignition-on does not use up the settle time of the next real one
 --- armed: 80 01 01, ack, accepted by BSI ---
 OK    after attachCanTx(port, true): gate ready
       [vset] 15B 00 34 97 BA D5 40 00 00 sent (acked after 5 ms)
@@ -75,5 +85,5 @@ OK    radio 8A 04 01 sends nothing, transmitter never enabled
 OK    vset on 05, 80 05 01: frame 1A9 refused by the gate (not on the list), nothing sent
       [vset] 15B 00 34 97 BA D5 40 00 00 sent (acked after 5 ms)
 OK    80 01 01 still sends 15B; invariants
-tx_path: 34 checks, 0 errors
+tx_path: 39 checks, 0 errors
 ### code=0

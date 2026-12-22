@@ -175,7 +175,7 @@ static int formatCar2Line(char* out, size_t cap, uint32_t now) {
 
 static void printCarLine(uint32_t now) {
     char line[200];
-    if (formatCarLine(line, sizeof(line), now) > 0) conUsbPrintf("%s", line);
+    if (formatCarLine(line, sizeof(line), now) > 0) conUsbLine(line, strlen(line));
 }
 
 // "car watch": the device itself sends a "#car" line after every change (checked every 50 ms; a reverse
@@ -189,13 +189,16 @@ static void printCarLine(uint32_t now) {
 static bool s_carWatch = false;
 static char s_carLast[200];
 static uint32_t s_carSentMs = 0;
+static bool s_carUsbMissed = false;             // the last "#car" did not fit on USB: repeated at the next check, USB only
 static tablet::CarWatchState s_carWatchState;   // last check / "#car2" times, reverse at the last check
 static uint32_t s_watchGenSeen = 0;             // last Wi-Fi watch client served with its first lines
 
-static void watchEmit(const char* line, int len, bool usb, bool wifi) {
-    if (len <= 0) return;
-    if (usb) conUsbWrite(line, strlen(line));   // no CON_PRINTF_MAX limit: "#car2" is up to 263 bytes
+// USB: a whole line or nothing (conUsbLine). false = the line did not go to USB although it should have.
+static bool watchEmit(const char* line, int len, bool usb, bool wifi) {
+    if (len <= 0) return true;
+    const bool usbOk = !usb || conUsbLine(line, strlen(line));
     if (wifi) watchPushLine(line, strlen(line));   // strlen: a truncated snprintf result is not the length
+    return usbOk;
 }
 
 void cmdPollCarWatch(uint32_t now) {
@@ -241,10 +244,13 @@ void cmdPollCarWatch(uint32_t now) {
     char line[200];
     const int n = formatCarLine(line, sizeof(line), now);
     if (n <= 0) return;
-    if (strcmp(line, s_carLast) == 0 && now - s_carSentMs < 2000) return;
+    if (strcmp(line, s_carLast) == 0 && now - s_carSentMs < 2000) {
+        if (s_carUsbMissed) s_carUsbMissed = !watchEmit(line, n, route.usb, false);
+        return;
+    }
     strcpy(s_carLast, line);
     s_carSentMs = now;
-    watchEmit(line, n, route.usb, route.wifiPeriodic);
+    s_carUsbMissed = !watchEmit(line, n, route.usb, route.wifiPeriodic);
 }
 
 static void printRadio() {
@@ -773,7 +779,7 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
     }
     CanFrame f;
     if (parseCandumpLine(line, f)) {          // frame pasted by hand
-        handleFrame(f, now, fromUsb);
+        handleFrame(f, now, fromUsb, fromUsb);   // pasted: never satisfies a transmit condition
         return;
     }
     // From the panel, when the car needs the device (reverse, sensors): no test beeping (it would drown out

@@ -200,10 +200,10 @@ odmowę:
 2. ramki nie ma na liście albo ma złą treść (`ID_NOT_ALLOWED`), zła długość (`BAD_LEN`);
 3. wysyłanie albo przerwa po nim jeszcze trwa (`BUSY`);
 4. brak zapłonu (`IGNITION`): musi być ramka nadwozia młodsza niż 1 s, odebrana z magistrali
-   (nie wklejona), z włączonym zapłonem albo pracującym silnikiem (PSA: `0F6` bajt 1 = `88` albo
-   `8E`);
-5. brak ruchu na magistrali w ostatniej sekundzie (`BUS_QUIET`);
-6. sesja aktualizacji przez Wi-Fi, zapis do pamięci flash albo oczekujący zapis ustawień
+   (nie wklejona w panelu ani przez USB), z włączonym zapłonem albo pracującym silnikiem (PSA: `0F6`
+   bajt 1 = `88` albo `8E`);
+5. brak ruchu na magistrali w ostatniej sekundzie (`BUS_QUIET`); wklejone ramki się nie liczą;
+6. sesja aktualizacji, zapis do pamięci flash (także kopia z `archive save`) albo oczekujący zapis ustawień
    (`FLASH_BUSY`);
 7. stan kontrolera: bus-off albo licznik błędów nadawania (TEC) równy 32 lub więcej blokuje
    bramę. Kontroler, który nie działa, licznik błędów odbioru (REC) powyżej 0 albo błąd magistrali
@@ -224,7 +224,7 @@ Konsola wypisuje odmowę jako tekst. Co zrobić:
 | `BUSY` | `previous send in progress` | chwilowe: zmiana ustawienia sama ponawia próbę |
 | `IGNITION` | `no ignition` | włącz zapłon albo uruchom silnik |
 | `BUS_QUIET` | `bus is quiet` | auto śpi: otwórz je i włącz zapłon |
-| `FLASH_BUSY` | `flash write in progress` | poczekaj, aż skończy się aktualizacja albo zapis ustawień, i wyślij jeszcze raz |
+| `FLASH_BUSY` | `flash write in progress` | poczekaj, aż skończy się aktualizacja, kopia `archive save` albo zapis ustawień, i wyślij jeszcze raz |
 | `CONTROLLER` | `CAN controller not ready` | chwilowe: zmiana ustawienia sama ponawia próbę. Jeśli się powtarza, zobacz [Zgubione ramki albo błędy magistrali](../troubleshooting/index.md#frames-lost-or-bus-errors) |
 | `RATE` | `frame count limit` | poczekaj: najwyżej 30 ramek w dowolnych 60 s |
 
@@ -238,12 +238,12 @@ Gdy żądanie przejdzie, brama otwiera nadajnik na **jedną ramkę**:
 | czekanie, zanim ramka trafi do kontrolera | **2 tyknięcia** licznika milisekund (co najmniej 1 ms), żeby transceiver zdążył wyjść z trybu wyciszenia. Rzeczywistego czasu przełączenia nie ma w karcie katalogowej: nie zmierzono |
 | wysłanie | tylko jedna próba („single shot”): kontroler sam nie ponawia |
 | przegrany arbitraż | to nie jest błąd: do **2** kolejnych prób w tym samym oknie |
-| limit okna w bramie | **20 ms**; dłużej = blokada |
+| limit okna w bramie | **20 ms** od chwili otwarcia nadajnika; dłużej = blokada |
 | SLNT znowu w stanie wysokim | gdy tylko wynik jest znany (potwierdzona, nieudana, przekroczony czas) |
 | przerwa przed następną ramką | **500 ms** |
 
 Gdy okno jest otwarte, pętla główna nie robi niczego, co mogłoby zapisać coś do pamięci flash: żadnych
-poleceń z USB, żadnych odłożonych zapisów ustawień, żadnych zapytań z panelu. Przed uśpieniem,
+poleceń z USB, żadnych odłożonych zapisów ustawień, żadnych zapytań z panelu, żadnego kroku kopii `archive save`. Przed uśpieniem,
 restartem albo aktualizacją brama zamyka nadajnik (`forceClose`).
 
 > [!NOTE]

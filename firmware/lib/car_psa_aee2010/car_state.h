@@ -16,15 +16,19 @@ struct RawFrame {
     uint8_t len = 0;      // length of the last frame (0..8): the reader checks it before using a byte
     bool seen = false;    // the frame arrived at least once
     uint32_t ms = 0;      // time of the last reception
-    // true = the last frame was pasted from the web panel, not received from the bus.
+    // true = the last frame was pasted (web panel or USB console), not received from the CAN controller.
     // Such a frame must not be used to build 15B or to evaluate transmit conditions (review 18.11.2026).
     bool pasted = false;
 };
 
 struct CarState {
     // Bus traffic: only frames from the bus or pasted over USB (fromBus = true).
+    // Used for sleep, the LED, Wi-Fi and ACC, not for the transmit conditions.
     bool haveAnyFrame = false;
     uint32_t msAnyFrame = 0;
+    // Bus traffic for the transmit gate: only frames received by the CAN controller, never pasted ones.
+    bool haveBusFrame = false;
+    uint32_t msBusFrame = 0;
     // 0F6: ignition and reverse in 'body'; outside temperature = f0F6.d[6] when f0F6.len >= 7.
     // Only a frame accepted by psa::decodeBodyState (8 bytes) is stored; a shorter one leaves the state untouched.
     RawFrame f0F6;
@@ -61,18 +65,19 @@ class CarModel {
 public:
     static const uint32_t IGNITION_GAP_MS = 2000;   // 0F6 every 500 ms: a longer gap = the bus was asleep
     // Copies min(len, 8) bytes of the frame into the proper field. fromBus = false (frame pasted
-    // from the web panel) does not count as bus traffic. Sends nothing.
-    void onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus);
+    // from the web panel) does not count as bus traffic. usbPaste = true (with fromBus = true): pasted over USB; it
+    // counts as bus traffic, but never for the transmit gate (RawFrame::pasted, msBusFrame). Sends nothing.
+    void onCanFrame(const CanFrame& f, uint32_t nowMs, bool fromBus, bool usbPaste = false);
     // Only the bus traffic part of onCanFrame (haveAnyFrame, msAnyFrame). Used by the Decoder for a car
     // profile other than PSA AEE2010: bus activity counts, the frame content is not stored.
-    void onBusTraffic(uint32_t nowMs, bool fromBus);
+    void onBusTraffic(uint32_t nowMs, bool fromBus, bool usbPaste = false);
     const CarState& state() const { return s_; }
 
 private:
     CarState s_;
     bool ignitionWasOff_ = true;   // ignition OFF or a silent bus seen since the last "ignition on" (start-up: true)
     bool doorLampOn_ = false;   // door-open lamp (128 byte 5 bit 6), as in psa::decodeDoors
-    static void store(RawFrame& r, const CanFrame& f, uint32_t nowMs, bool fromBus);
+    static void store(RawFrame& r, const CanFrame& f, uint32_t nowMs, bool pasted);
 };
 
 // The frame was received and is younger than limitMs. Unsigned subtraction: works also when the

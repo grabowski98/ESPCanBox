@@ -87,6 +87,9 @@ struct CanTxPort {
     // 0 in progress, 1 acknowledged (ACK), 2 failed, 3 arbitration lost, 4 controller event (latch)
     virtual uint8_t poll() = 0;
     virtual CanHealth health() = 0;
+    // The time right now. passMs = the time read once at the start of the loop pass; work done earlier in the same
+    // pass (an NVS write, a long "api" reply) makes it older than the real time. The hardware returns millis().
+    virtual uint32_t clockMs(uint32_t passMs) { return passMs; }
 };
 
 struct TxStats {
@@ -155,8 +158,8 @@ private:
     TxStats stats_;
     CanFrame frame_;
     bool open_ = false;            // transmitter enabled by the gate
-    uint32_t tOpen_ = 0;           // when the transmitter was enabled
-    uint32_t tClosed_ = 0;         // when it was disabled (start of the pause)
+    uint32_t tOpen_ = 0;           // when the transmitter was enabled (port clock, not the pass time)
+    uint32_t tClosed_ = 0;         // when it was disabled (start of the pause; port clock)
     uint8_t arbTries_ = 0;         // retries after arbitration in this window
     uint8_t failedInRow_ = 0;
     bool haveOutcome_ = false;

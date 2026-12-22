@@ -452,8 +452,60 @@ static void testExperimentalOff() {
 }
 #endif
 
+// Frames pasted over USB (fromBus = true, usbPaste = true) never satisfy a transmit condition (safety/transmit.md,
+// "When the gate refuses", points 4 and 5), also mixed with real frames.
+static void testUsbPaste() {
+    std::printf("--- frames pasted over USB ---\n");
+    const CanFrame ignOn = frame(0x0F6, {0x8E, 0x59, 0x1E, 0x23, 0x23, 0x5C, 0x5C, 0x24});
+    const CanFrame old260 = frame(0x260, {0xA4, 0x1C, 0x8F, 0xBB, 0xC5, 0x50, 0x00});
+    {
+        Sim s(true, true);
+        s.ign = 0x00;                                      // real ignition off, the bus still awake
+        s.step(1000);
+        s.d.onCanFrame(ignOn, s.now, true, true);
+        s.d.requestSetting(0x01, 0x01, s.now);
+        s.step(400);                                       // before the next real 0F6
+        printLines();
+        check(g_lines.size() == 1 && g_lines[0].find("REFUSED (no ignition)") != std::string::npos && s.port.sent.empty() &&
+                  s.port.onCount == 0,
+              "ignition off, 0F6 8E pasted over USB, set 01 01: refused (no ignition), nothing sent");
+    }
+    {
+        Sim s(true, true);
+        s.now += 5000;                                     // the bus is silent: no frame from the controller for 5 s
+        s.d.onCanFrame(ignOn, s.now, true, true);
+        s.d.onCanFrame(old260, s.now, true, true);
+        s.d.requestSetting(0x01, 0x01, s.now);
+        s.radio80(0x01, 0x01);
+        printLines();
+        check(s.d.busAlive(s.now) && s.port.sent.empty() && s.port.onCount == 0 && g_lines.size() == 2,
+              "silent bus, 0F6 and 260 pasted over USB: set and 80 refused, nothing sent (sleep and LED still see traffic)");
+    }
+    {
+        Sim s(true, true);
+        s.step(100);                                       // real 0F6 and 260 are fresh, ignition on
+        s.d.onCanFrame(old260, s.now, true, true);         // an old recording replayed over USB
+        s.radio80(0x01, 0x01);
+        printLines();
+        check(s.port.sent.empty() && s.port.onCount == 0, "260 of an old recording pasted between real ones: no 15B built from it");
+        s.step(500);                                       // the next real 0F6 and 260
+        s.radio80(0x01, 0x01);
+        s.step(1000);
+        check(s.port.sent.size() == 1 && s.port.sent[0].data[1] == 0x34 && s.clean(),
+              "after the next real 260: 15B built from the real state");
+    }
+    {
+        CarModel m;
+        m.onCanFrame(ignOn, 100, true, true);
+        m.onCanFrame(ignOn, 1000, true, false);
+        check(m.state().msIgnitionOn == 1000 && !m.state().f0F6.pasted,
+              "a pasted ignition-on does not use up the settle time of the next real one");
+    }
+}
+
 int main() {
     testNotAttachedAndDisarmed();
+    testUsbPaste();
     testAccepted();
     testNotAcceptedAndFailed();
     testSideEffect();

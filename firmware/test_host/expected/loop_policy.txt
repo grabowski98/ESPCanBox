@@ -1,4 +1,5 @@
 ### loop_policy
+OK    flash write for the gate: an update or the archive copy of "archive save"
 --- deferral of settings writes ---
 OK    after startup nothing is pending
 OK    car free: write at once, nothing pending
@@ -52,5 +53,5 @@ OK    CAN driver failed: awake while the bus runs, asleep 30000 ms after the las
 OK    divider, no 12 V (USB power: 0..1.5 V noise): no deep sleep
 OK    divider, 12 V present (parked car, 11..12.6 V): deep sleep allowed as before
 OK    board without a divider: cannot tell, sleeps as before
-loop_policy: 50 checks, 0 errors
+loop_policy: 51 checks, 0 errors
 ### code=0

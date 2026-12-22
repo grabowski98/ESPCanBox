@@ -84,7 +84,7 @@ TxRefuse CanTxGate::requestImpl(const CanFrame& f, const TxConditions& c, uint32
             latchFault(TxFault::TEC);
             r = TxRefuse::FAULT;
         } else if (h.state != 1 || h.rec != 0 ||
-                   (h.busErrors != 0 && (uint32_t)(nowMs - h.msLastBusError) < BUS_ERROR_QUIET_MS)) {
+                   (h.busErrors != 0 && (uint32_t)(port_->clockMs(nowMs) - h.msLastBusError) < BUS_ERROR_QUIET_MS)) {
             r = TxRefuse::CONTROLLER;       // temporary refusal, no latch
         }
     }
@@ -116,7 +116,7 @@ TxRefuse CanTxGate::requestImpl(const CanFrame& f, const TxConditions& c, uint32
     handedOver_ = false;
     port_->transmitter(true);               // SLNT low: from now on the unit is visible on the bus
     open_ = true;
-    tOpen_ = nowMs;
+    tOpen_ = port_->clockMs(nowMs);         // read after opening: the settle time and the window start here
     state_ = TxState::OPENING;
     return TxRefuse::OK;
 }
@@ -147,9 +147,10 @@ void CanTxGate::finish(TxOutcome o, bool countFail, uint32_t nowMs) {
     state_ = stats_.fault != TxFault::NONE ? TxState::FAULT : TxState::COOLDOWN;
 }
 
-void CanTxGate::tick(const TxConditions& c, uint32_t nowMs) {
+void CanTxGate::tick(const TxConditions& c, uint32_t passMs) {
     if (state_ == TxState::NOT_BUILT || !port_) return;
-    pruneRate(nowMs);
+    pruneRate(passMs);                       // the per-minute limit stays on the pass time, like request()
+    const uint32_t nowMs = port_->clockMs(passMs);   // window and pause: the same clock as tOpen_ and tClosed_
     const uint32_t openFor = (uint32_t)(nowMs - tOpen_);
     switch (state_) {
         case TxState::OPENING:

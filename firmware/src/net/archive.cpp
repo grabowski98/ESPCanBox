@@ -196,6 +196,8 @@ void archiveLoop(uint32_t nowMs) {
     if (s_saving && s_manual && saveStep(nowMs)) s_manual = false;
 }
 
+bool archiveManualBusy() { return s_saving && s_manual; }
+
 void archivePrintStatus() {
     if (!s_writer.on()) {
         conPrintln("[archive] off (no PSRAM)");

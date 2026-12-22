@@ -23,4 +23,5 @@ extern Decoder decoder;            // main.cpp
 
 // One CAN frame: preview in the panel, dump to USB ("dump"), then the logic. main.cpp.
 // fromBus = frame from the bus or pasted on USB (true); false = pasted from the web panel.
-void handleFrame(const CanFrame& f, uint32_t now, bool fromBus);
+// usbPaste = pasted on USB (then fromBus = true as well): never satisfies a CAN transmit condition.
+void handleFrame(const CanFrame& f, uint32_t now, bool fromBus, bool usbPaste = false);

@@ -113,22 +113,23 @@ uint8_t Decoder::ignitionRaw() const {
 }
 
 // ---------- CAN frame (main.cpp 0.6.0: handleFrame) ----------
-void Decoder::onCanFrame(const CanFrame& f, uint32_t now, bool fromBus) {
+void Decoder::onCanFrame(const CanFrame& f, uint32_t now, bool fromBus, bool usbPaste) {
     // Car state (bus traffic, 0F6, doors, raw settings frames): alongside the encoders below,
     // sends nothing. Reverse from before this frame is remembered for the "[car] reverse" line.
     const vehicle::CarProfile& car = *cfg_.car;
     // Other car profiles: only bus traffic counts; CarModel (car state for the settings change) is PSA AEE2010
     // frames and run only with that profile, exactly as before.
     bool reverseBefore = psaCar_ ? car_.state().body.reverseGear : body_.reverseGear;
-    if (!psaCar_) car_.onBusTraffic(now, fromBus);
+    if (!psaCar_) car_.onBusTraffic(now, fromBus, usbPaste);
     if (psaCar_) {
-        car_.onCanFrame(f, now, fromBus);
+        car_.onCanFrame(f, now, fromBus, usbPaste);
         // Personalization reference state: first complete frame 260 since startup (the "vset" command shows the difference).
         if (f.id == psa::ID_PERSONALIZATION && !start260_.seen && car_.state().f260.len == 7) start260_ = car_.state().f260;
         // Parking sensors state for the overnight record: the first stable 126 after a wake-up is compared with
         // the one stored before sleep (park_diag.h). Only frames from the bus.
         uint8_t was = 0, st = 0;
-        if (f.id == psa::ID_PARKING_COMMAND && fromBus && parkDiag_.on126(car_.state(), now, was, st))
+        if (f.id == psa::ID_PARKING_COMMAND && fromBus && !usbPaste &&
+            parkDiag_.on126(car_.state(), now, was, st))
             logf("[park] sensors state changed while asleep: was %s, now %s\n", was ? "OFF" : "ON", st ? "OFF" : "ON");
     }
     keys_.onCanFrame(f, now);              // buttons from the profile key map (PSA: frames 21F, 122, 0A2, 221, 036)
@@ -301,7 +302,7 @@ void Decoder::onRadioFrame(const RadioFrame& f, uint32_t now) {
 }
 
 // Conditions for the transmit gate: fresh 0F6 (younger than 1 s) with ignition (88) or running
-// engine (8E), bus traffic, no flash write and no program update session,
+// engine (8E), bus traffic (both from the CAN controller, never pasted), no flash write and no program update session,
 // no pending settings write (both from setTxBlock; without the call = false).
 // Frame 0F6 is read by CarModel, which runs only for the PSA AEE2010 frame set (psaCar_): with any other
 // profile ignitionOk stays false and the gate refuses every frame (such a profile needs its own condition first).
@@ -310,7 +311,8 @@ TxConditions Decoder::txConditions(uint32_t nowMs) const {
     const vehicle::Ignition ign = car_.state().body.ignition;     // PSA AEE2010: 8E = ENGINE, 88 = ON
     c.ignitionOk = frame0F6Fresh(nowMs) && !car_.state().f0F6.pasted &&
                    (ign == vehicle::Ignition::ENGINE || ign == vehicle::Ignition::ON);
-    c.busAlive = busAlive(nowMs);
+    const CarState& s = car_.state();
+    c.busAlive = s.haveBusFrame && (uint32_t)(nowMs - s.msBusFrame) < 1000;   // not busAlive(): that one counts USB pastes
     c.flashBusy = flashBusy_ || otaBusy_;
     c.nvsPending = nvsPending_;
     return c;

@@ -3,6 +3,13 @@
 OK    port = nullptr: NOT_BUILT forever, request refused, nothing called
 OK    disarmed: request refused, transmitter never enabled
 OK    arming -> IDLE, disarming -> DISARMED
+--- pass time older than the real time ---
+OK    opened 1 ms ago in a pass that began 26 ms ago: no WINDOW latch, no frame before the settle time
+OK    then the frame goes out and is acknowledged, transmitter on for 4 ms
+OK    opened 1 ms ago in a pass that began 26 ms ago: no WINDOW latch, no frame before the settle time
+OK    then the frame goes out and is acknowledged, transmitter on for 4 ms
+OK    pass 10 ms old at opening: the settle time is not skipped
+OK    a real stall of 20 ms with the transmitter on still latches WINDOW
 --- list of allowed frames ---
 OK    IDs not on the list (15A, 15C, 1A9, 364, 260, 1E5, 000, 7FF, 95B, 1000015B): refused, transmitter off
 OK    15B with length 0-7 and 9: refused
@@ -81,5 +88,5 @@ OK    transmitter invariant
 --- invariant in a long random run ---
 OK    start 1 s: 300000 steps of 1 ms, accepted requests 150, transmitter enables 150, longest 20 ms, invariant violations 0
 OK    with the counter wrapping through zero: 300000 steps of 1 ms, accepted requests 150, transmitter enables 150, longest 20 ms, invariant violations 0
-can_tx_gate: 71 checks, 0 errors
+can_tx_gate: 77 checks, 0 errors
 ### code=0

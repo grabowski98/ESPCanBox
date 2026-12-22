@@ -191,9 +191,9 @@ A request goes through these checks in this order. The first one that fails give
 2. frame not on the list or wrong content (`ID_NOT_ALLOWED`), wrong length (`BAD_LEN`);
 3. a send or the pause after it is still running (`BUSY`);
 4. no ignition (`IGNITION`): there must be a body frame younger than 1 s, received from the bus
-   (not pasted), with ignition on or engine running (PSA: `0F6` byte 1 = `88` or `8E`);
-5. no bus traffic in the last second (`BUS_QUIET`);
-6. a Wi-Fi update session, a flash write or a pending settings write (`FLASH_BUSY`);
+   (not pasted in the panel or on USB), with ignition on or engine running (PSA: `0F6` byte 1 = `88` or `8E`);
+5. no bus traffic in the last second (`BUS_QUIET`); pasted frames do not count;
+6. an update session, a flash write (also the copy started with `archive save`) or a pending settings write (`FLASH_BUSY`);
 7. controller state: bus-off or transmit error counter (TEC) at 32 or more latches the gate. A
    controller that is not running, a receive error counter (REC) above 0, or a bus error less than
    100 ms ago gives a temporary refusal (`CONTROLLER`);
@@ -213,7 +213,7 @@ The console prints the refusal as text. What to do:
 | `BUSY` | `previous send in progress` | temporary: a settings change retries by itself |
 | `IGNITION` | `no ignition` | switch the ignition on, or start the engine |
 | `BUS_QUIET` | `bus is quiet` | the car is asleep: open it and switch the ignition on |
-| `FLASH_BUSY` | `flash write in progress` | wait until the update or the settings write ends, then send again |
+| `FLASH_BUSY` | `flash write in progress` | wait until the update, the `archive save` copy or the settings write ends, then send again |
 | `CONTROLLER` | `CAN controller not ready` | temporary: a settings change retries by itself. If it repeats, see [Frames lost or bus errors](../troubleshooting/index.md#frames-lost-or-bus-errors) |
 | `RATE` | `frame count limit` | wait: at most 30 frames in any 60 s |
 
@@ -227,12 +227,12 @@ When a request passes, the gate opens the transmitter for **one frame**:
 | wait before the frame goes to the controller | **2 ticks** of the millisecond counter (at least 1 ms), so the transceiver can leave silent mode. The real switching time is not in the datasheet: not measured |
 | send | one attempt only ("single shot"): the controller does not retry by itself |
 | lost arbitration | not an error: up to **2** more attempts inside the same window |
-| window limit in the gate | **20 ms**; longer = latch |
+| window limit in the gate | **20 ms** from the moment the transmitter opens; longer = latch |
 | SLNT high again | as soon as the result is known (acknowledged, failed, timeout) |
 | pause before the next frame | **500 ms** |
 
 While the window is open the main loop does nothing that could write flash: no USB commands, no
-delayed settings writes, no panel requests. Before sleep, restart or an update the gate closes the
+delayed settings writes, no panel requests, no step of the `archive save` copy. Before sleep, restart or an update the gate closes the
 transmitter (`forceClose`).
 
 > [!NOTE]

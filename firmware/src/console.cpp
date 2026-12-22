@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "config.h"
+#include "usb_line.h"
 
 #if NET_ENABLED
 #include "esp_log.h"          // esp_log_set_vprintf
@@ -26,8 +27,9 @@ static bool isOwner() { return s_owner == nullptr || xTaskGetCurrentTaskHandle()
 
 // Sending to USB. The port works with a timeout of 0 ms (Serial.setTxTimeoutMs(0) in setup()):
 // without a computer the text is lost, the program does not wait.
+static UsbLineTrack s_usbLine;   // main loop only, like the port itself
 static void usbWrite(const char* p, size_t n) {
-    if (n > 0) Serial.write((const uint8_t*)p, n);
+    if (n > 0) s_usbLine.wrote(p, Serial.write((const uint8_t*)p, n));
 }
 
 // Formatting into a buffer on the caller's stack. Returns the number of characters in the buffer (after truncation),
@@ -214,9 +216,15 @@ void conUsbPrintf(const char* fmt, ...) {
     usbWrite(buf, n);
 }
 
-void conUsbWrite(const char* p, size_t n) {
-    if (!isOwner() || p == nullptr) return;
+bool conUsbLine(const char* p, size_t n) {
+    if (!isOwner() || p == nullptr || n == 0) return false;
+    // Without a host the driver pushes the oldest bytes out of its buffer, also from the middle of a line.
+    if (!Serial.isPlugged()) return false;
+    if (!s_usbLine.fits(Serial.availableForWrite(), n)) return false;
+    // Only this task writes and the driver only drains: the room cannot shrink between the two writes.
+    if (s_usbLine.midLine()) usbWrite("\n", 1);
     usbWrite(p, n);
+    return true;
 }
 
 void conUsbPrintln(const char* text) {

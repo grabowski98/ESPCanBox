@@ -56,6 +56,10 @@ struct Deadline {
     uint32_t leftMs(uint32_t nowMs) const { return running(nowMs) ? (uint32_t)(untilMs - nowMs) : 0; }
 };
 
+// Flash write in progress, for the CAN transmit gate (refusal FLASH_BUSY) and the longer 0F6 freshness limit: a
+// firmware update, or the CAN archive copy started with "archive save" (one sector per loop pass).
+inline bool flashWriteBusy(bool updateBusy, bool archiveCopy) { return updateBusy || archiveCopy; }
+
 // Driver start results from setup() and what they allow the main loop to switch on. CLAUDE.md: after a driver
 // error the device stays in the safe state (12 V outputs off, amplifier asleep, nothing sent to the radio).
 // Found in a code review: before, the outputs followed only the CAN result and the amplifier none, and the red
