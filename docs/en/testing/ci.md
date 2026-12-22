@@ -91,7 +91,8 @@ Variables: `PIO` (default `uvx platformio`), `PYTHON` (default `python`), `CXX` 
       any environment with transmit.
 5. Checks `dist/`: no file name with `tx`, `scan_private.py dist`, then writes `SHA256SUMS`.
 6. Uploads `dist/` as a workflow artifact (kept 30 days). Turning it into a GitHub release is a
-   manual step.
+   manual step. So is the signature `SHA256SUMS.sig`: its private key is never on GitHub
+   ([Signed releases](../safety/signed-releases.md)).
 
 No image that can transmit on CAN is ever packed. Whoever wants to transmit builds
 `decoder_tx_wifi` on purpose (see [Transmitting on the CAN bus](../safety/transmit.md)).

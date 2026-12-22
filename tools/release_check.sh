@@ -150,6 +150,7 @@ fi
 step check_excluded . "$PYTHON" -I tools/check_excluded.py .
 step strip_exif . "$PYTHON" -I tools/strip_exif.py --check .
 step check_provenance . "$PYTHON" -I tools/check_provenance.py --root .
+step release_sign_test . "$PYTHON" -I tools/test_release_sign.py
 step check_doc_links . "$PYTHON" -I tools/check_doc_links.py
 step check_translations . "$PYTHON" -I tools/check_translations.py
 step screenshots_list . "$PYTHON" -I -B tools/make_screenshots.py --list

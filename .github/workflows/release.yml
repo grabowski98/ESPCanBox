@@ -21,6 +21,8 @@
 #      the exact Arduino core for ESP32 tag (LGPL-2.1 section 6(d)) as dist/source-arduino-esp32-<version>.tar.gz
 #      and uploads dist/ as a workflow artifact with SHA256SUMS. Publishing a GitHub release from it is a
 #      manual step of the owner (attach every file of the artifact, including licenses/ and the source archive).
+#   4. NOT here: the signature SHA256SUMS.sig. Its private key is never on GitHub; the owner signs the downloaded
+#      artifact on their own computer (tools/release_sign.py, docs/en/safety/signed-releases.md).
 #
 # Runs by hand (Actions -> Release -> Run workflow) or on a version tag v<FW_VERSION> (v<x.y.z>, or a
 # pre-release such as v2.0.0-rc.1; both match the trigger "v*.*.*") that must match FW_VERSION in

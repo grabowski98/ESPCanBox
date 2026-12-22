@@ -70,9 +70,10 @@ zdekodowane sygnały są prawidłowe. Zobacz [Wgraj program](../quick-start/flas
 
 ## Czy obrazy programu są podpisane? {#are-firmware-images-signed}
 
-Nie. Każdy, kto zna hasło urządzenia, może wgrać przez Wi-Fi dowolny obraz. Aktualizacja chroni
+Urządzenie nie sprawdza podpisu: każdy, kto zna jego hasło, może wgrać przez Wi-Fi dowolny obraz. Aktualizacja chroni
 przed pomyłką (sprawdza znacznik produktu, tryb, znacznik nadawania), ale nie przed podróbką.
-Trzymaj hasło w tajemnicy. Zobacz [Model zabezpieczeń](../safety/security.md).
+Trzymaj hasło w tajemnicy. Zobacz [Model zabezpieczeń](../safety/security.md). Pobrane wydanie można
+sprawdzić na komputerze: [Podpisane wydania](../safety/signed-releases.md).
 
 ## Dlaczego niektóre słowa są po polsku? {#why-are-some-words-in-polish}
 

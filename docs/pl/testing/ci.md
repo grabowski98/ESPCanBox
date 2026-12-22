@@ -100,7 +100,8 @@ komputerze), `MKDOCS` i `ACTIONLINT` (inne polecenia dla tych dwóch narzędzi).
 5. Sprawdza `dist/`: żadna nazwa pliku nie zawiera `tx`, `scan_private.py dist`, potem zapisuje
    `SHA256SUMS`.
 6. Wysyła `dist/` jako artefakt procesu (przechowywany 30 dni). Utworzenie z niego wydania na
-   GitHubie to krok ręczny.
+   GitHubie to krok ręczny. Podpis `SHA256SUMS.sig` też: jego klucza prywatnego nigdy nie ma na
+   GitHubie ([Podpisane wydania](../safety/signed-releases.md)).
 
 Obraz, który może nadawać na CAN, nigdy nie trafia do paczki. Kto chce nadawać, świadomie buduje
 `decoder_tx_wifi` (patrz [Nadawanie na magistralę CAN](../safety/transmit.md)).

@@ -64,6 +64,8 @@ How to report a security problem: `SECURITY.md` in the root of the repository.
 >
 > Anyone who can log in to the panel can flash any program, including one that transmits. The
 > checks before an update (product name and marker in the image) prevent mistakes, not attacks.
+> The device does not check the release signature either: check a download yourself
+> ([Signed releases](signed-releases.md)).
 
 - An image with a different operating mode or a different CAN transmit capability than the
   running program needs a separate confirmation in the panel (the API answers `409 mode_change`

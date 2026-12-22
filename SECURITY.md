@@ -73,7 +73,8 @@ the bench with the device or the mock device; everything else is a property of t
 
 ### Firmware update over Wi-Fi
 
-- **Images are not signed.** Anyone who can log in to the panel can flash any program, including
+- **The device does not check signatures.** A release can be signed and checked on a computer before
+  flashing ([docs/en/safety/signed-releases.md](docs/en/safety/signed-releases.md)). Anyone who can log in to the panel can flash any program, including
   one that transmits. The checks before an update (product name and marker in the image, see
   `firmware/docs/PANEL_API.md`) prevent mistakes, not attacks.
 - An image whose operating mode or `canTx` marker differs from the running program (for

@@ -243,6 +243,7 @@ nav:
   - Safety:
       - safety/transmit.md
       - safety/security.md
+      - safety/signed-releases.md
   - Testing:
       - testing/host-tests.md
       - testing/golden-files.md

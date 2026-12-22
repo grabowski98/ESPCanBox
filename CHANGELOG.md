@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+### Added
+- Release signature, first step: `tools/release_sign.py` signs `SHA256SUMS` of a release (`SHA256SUMS.sig`, ECDSA P-256)
+  with a key that is neither in the repository nor on GitHub, and checks a downloaded release. The device does not
+  check it yet. How it works, your own keys and a lost key: `docs/en/safety/signed-releases.md`.
+
 **Status: tried on a computer only.** Host tests pass and every environment compiles; not on a board, not in a car.
 
 ### Security

@@ -68,7 +68,8 @@ Jak zgłosić problem z bezpieczeństwem: `SECURITY.md` w głównym katalogu rep
 >
 > Każdy, kto może się zalogować do panelu, może wgrać dowolny program, także taki, który nadaje.
 > Kontrole przed aktualizacją (nazwa produktu i znacznik w obrazie) chronią przed pomyłkami,
-> nie przed atakami.
+> nie przed atakami. Podpisu wydania urządzenie też nie sprawdza: pobrane pliki sprawdź samodzielnie
+> ([Podpisane wydania](signed-releases.md)).
 
 - Obraz z innym trybem pracy albo z inną możliwością nadawania na CAN niż działający program wymaga
   osobnego potwierdzenia w panelu (API najpierw odpowiada `409 mode_change`). To pytanie

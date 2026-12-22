@@ -5,6 +5,9 @@
 __pycache__/
 *.pyc
 
+# Private keys of the release signature (they belong outside the repository, keys/README.md)
+*.key.pem
+
 # Local configuration
 platformio_override.ini
 

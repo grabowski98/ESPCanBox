@@ -62,9 +62,10 @@ signals are right. See [Flash the firmware](../quick-start/flash.md).
 
 ## Are firmware images signed?
 
-No. Anybody who knows the device password can upload any image over Wi-Fi. The update checks the
+The device does not check a signature: anybody who knows the device password can upload any image over Wi-Fi. The update checks the
 file against mistakes (product marker, mode, transmit marker), not against forgery. Keep the
-password private. See [Security model](../safety/security.md).
+password private. See [Security model](../safety/security.md). A downloaded release can be checked on
+a computer: [Signed releases](../safety/signed-releases.md).
 
 ## Why are some words in Polish?
 
