@@ -41,10 +41,11 @@ for env in listen decoder listen_wifi decoder_wifi listen_generic_wifi listen_wi
         bad=1
         continue
     fi
-    hits=$(printf '%s\n' "$syms" | grep -c 'twai_transmit')
+    # Both TWAI drivers of the framework: twai_transmit (driver/twai.h) and twai_node_transmit (esp_twai.h).
+    hits=$(printf '%s\n' "$syms" | grep -c -e 'twai_transmit' -e 'twai_node_transmit')
     if [ "$hits" -ne 0 ]; then
         echo "HIT    $env: $hits"
-        printf '%s\n' "$syms" | grep 'twai_transmit'
+        printf '%s\n' "$syms" | grep -e 'twai_transmit' -e 'twai_node_transmit'
         bad=1
     else
         echo "OK     $env: twai_transmit 0 hits ($total symbols)"
@@ -75,6 +76,16 @@ done
 
 # Sources: outside src/can_tx/can_tx_port.cpp the word twai_transmit does not occur at all (not even in comments),
 # and in that file there is exactly one call (comment lines do not count).
+# The second TWAI driver (esp_twai.h, twai_node_transmit) and the HAL / LL transmit calls are not used anywhere:
+# a frame sent through them would not be seen by the word twai_transmit alone (audit 23.12.2026).
+other=$(grep -rn -e 'twai_node_' -e 'esp_twai' -e 'twai_hal_set_tx_buffer' -e 'twai_ll_set_tx_buffer' -e 'twai_hal_.*transmit' src lib web include 2> /dev/null | tr -d '\r')
+if [ -n "$other" ]; then
+    echo "FAIL   sources: another TWAI transmit interface is named (only twai_transmit in src/can_tx/can_tx_port.cpp is allowed):"
+    printf '%s\n' "$other"
+    bad=1
+else
+    echo "OK     sources: no other TWAI transmit interface (twai_node_*, esp_twai, HAL / LL transmit)"
+fi
 outside=$(grep -rn 'twai_transmit' src lib web 2> /dev/null | tr -d '\r' | grep -v '^src/can_tx/can_tx_port.cpp:')
 inside=$(grep -n 'twai_transmit[_v2]*[[:space:]]*(' src/can_tx/can_tx_port.cpp 2> /dev/null | tr -d '\r' |
     grep -v '^[0-9]*:[[:space:]]*//' | grep -c 'twai_transmit')

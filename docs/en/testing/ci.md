@@ -35,7 +35,7 @@ failed steps. The exit code is 1 when any step failed.
 
 | Step | Command | Why |
 |---|---|---|
-| `host_tests` | `bash tools/run_host_tests.sh` (in `firmware/`) | logic of `lib/` against the test patterns; compiler from `CXX`, default zig through `uvx`. Outside CI with `REQUIRE_CAPTURES=1` (the recordings of the reference car are only on the maintainer's computer); on CI the runs on recordings are skipped |
+| `host_tests` | `bash tools/run_host_tests.sh` (in `firmware/`) | logic of `lib/` against the test patterns; compiler from `CXX`, default zig through `uvx`. Outside CI with `REQUIRE_CAPTURES=1` (the recordings of the reference car are only on the maintainer's computer); on CI the runs on recordings are skipped. Needs Node (the panel logic test): without it the step fails |
 | `can_diff_selftest` | `python -I tools/can_diff.py test_data/synthetic/marker_demo.log --selftest` (in `firmware/`) | the bit finder of [Decode a new frame](../make-it-yours/decode.md) still finds the known bits |
 | `build_envs` | `uvx platformio run -e …` for all nine environments (in `firmware/`) | every environment compiles; nothing is uploaded |
 | `check_no_can_tx` | `bash tools/check_no_can_tx.sh` (in `firmware/`, after the build) | `twai_transmit` exists only in `decoder_tx_wifi` |
@@ -44,7 +44,9 @@ failed steps. The exit code is 1 when any step failed.
 | `check_i18n` | `python -I tools/check_i18n.py --langs en,pl,de,es,ru,uk` (in `firmware/`) | every panel language has every key, same placeholders |
 | `project_identity` | `python -I tools/set_project_name.py --check` | the name in `project.json` matches the firmware and panel |
 | `scan_private` | `python -I tools/scan_private.py .` | no VIN, e-mail, MAC address or network name; values from a local private list (`~/.espcanbox/private_values.txt`, never committed) if it exists |
-| `captures_untracked` | `git ls-files firmware/test_data/captures` | no recording of the reference car is tracked by git (names in `.gitignore`) |
+| `captures_untracked` | `git ls-files firmware/test_data/captures` | no file except `README.md` is tracked by git there (the whole directory is in `.gitignore`) |
+| `check_tools_test` | `python -I tools/test_check_tools.py` | the checking tools themselves, on files made for the test |
+| `docs_smoke` | `bash tools/docs_smoke.sh --skip-build` | the commands of the Quick start pages, in a clean copy of `firmware/` |
 | `check_excluded` | `python -I tools/check_excluded.py .` | no file from the exclusion list |
 | `strip_exif` | `python -I tools/strip_exif.py --check .` | no EXIF data (for example a GPS position) in images |
 | `check_provenance` | `python -I tools/check_provenance.py --root .` | every protocol constant in the code has a row and a source in `radios/xp-simple-soft/provenance.md` |

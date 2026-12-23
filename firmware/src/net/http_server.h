@@ -270,6 +270,8 @@ uint32_t httpLoginLockedS();
 // The JsonWriter buffer (usually httpBuf()) must exist until the function returns. Returns the send result:
 // the handler ends with "return httpSendJson(...)".
 esp_err_t httpSendJson(httpd_req_t* req, const JsonWriter& j, HttpStatus status = HttpStatus::OK);
+// The same for a finished JSON text of len bytes.
+esp_err_t httpSendJsonText(httpd_req_t* req, const char* text, size_t len, HttpStatus status);
 
 // Sends the error {"error":"<code>"} or {"error":"<code>","detail":"<detail>"} with the given status.
 // 'code' is a constant word from the table in docs/PANEL_API.md (e.g. "bad_request", "busy", "car_busy");

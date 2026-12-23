@@ -29,6 +29,7 @@
   "can.kv.tx": "Nadawanie na CAN",
   "can.live_title": "Podgląd na żywo",
   "can.mask_vin": "maskuj VIN",
+  "can.mask_vin_note": "Wybrane jest inne auto: nazwy ramek są ukryte, a maskowane są tylko ramki VIN 336, 3B6 i 2B6. Sprawdź nagranie, zanim je udostępnisz.",
   "can.overflow": "ID poza tabelą: {n}",
   "can.pause": "Pauza",
   "can.rec.ask_ok": "Skasuj i nagrywaj",

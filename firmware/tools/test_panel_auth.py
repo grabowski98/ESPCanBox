@@ -85,14 +85,14 @@ def main():
     pw = getpass.getpass("Device password (will not be shown): ")
     if not pw:
         print("No password.")
-        return
+        return 1
 
     # --- login ---
     s, d, h = req("GET", "/api/status", auth=pw)
     report(s == 200 and js(d) is not None, "status with the password", "HTTP %d" % s)
     if s != 200:
         print("Without a valid login the other tests make no sense.")
-        return
+        return 1
     st = js(d)
     report(h.get("Cache-Control") == "no-store" and "WWW-Authenticate" not in h, "API response headers")
     for k in ("sys", "can", "radio", "car", "park", "wifi", "log", "trace"):
@@ -141,6 +141,11 @@ def main():
     report(all(c in (200, 503) for c in codes), "12 commands in a row: only 200 or 503 busy", str(codes))
 
     # --- key table ---
+    # The user's own table is read first and written back at the end of this block.
+    s, d, _ = req("GET", "/api/keymap", auth=pw)
+    own = js(d) or {}
+    own_map, own_default = own.get("map"), own.get("map") == own.get("defaults")
+    report(s == 200 and isinstance(own_map, list), "keymap: the present table read before the test", "HTTP %d" % s)
     for bad, name in (("9F=9", "bad syntax"), ("9F=9B;9F=1F", "duplicate"),
                       (";".join("%02X=B5" % (0x40 + i) for i in range(17)), "17 pairs"), ("9F = 9B", "space")):
         s, d, _ = req("POST", "/api/keymap", form(map=bad), auth=pw)
@@ -156,6 +161,11 @@ def main():
     s, d, _ = req("GET", "/api/keymap", auth=pw)
     j = js(d) or {}
     report(j.get("map") == j.get("defaults") == [["9F", "9B"], ["21", "1F"]], "keymap: reset to the built-in ones", str(j.get("map")))
+    if isinstance(own_map, list) and not own_default:
+        s, d, _ = req("POST", "/api/keymap", form(map=";".join("%s=%s" % (a, b) for a, b in own_map)), auth=pw)
+        time.sleep(0.6)
+        s, d, _ = req("GET", "/api/keymap", auth=pw)
+        report((js(d) or {}).get("map") == own_map, "keymap: the table from before the test is back", str(own_map))
 
     # --- home network: only invalid data (nothing is saved) ---
     for body, name in (("pass=12345678", "no ssid"), ("ssid=Test", "no pass"),
@@ -222,7 +232,8 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(results + [summary]) + "\n")
     print("Saved: " + OUT)
+    return 1 if nbad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

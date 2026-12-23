@@ -150,6 +150,37 @@ class SignTest(unittest.TestCase):
         self.assertIn("not listed", text)
         self.assertFalse(os.path.exists(os.path.join(self.dir, rs.SIG)))
 
+    def test_openssl_never_from_the_current_or_release_directory(self):
+        # A program planted next to a downloaded release must not be used, even when that folder is the current
+        # directory or is on PATH (plain search on Windows looks into the current directory first).
+        real = rs.openssl()
+        for name in ("openssl.exe", "openssl", "openssl.cmd", "openssl.bat"):
+            self.write(name, b"planted")
+            os.chmod(os.path.join(self.dir, name), 0o755)
+        old_cwd, old_path = os.getcwd(), os.environ.get("PATH", "")
+        try:
+            os.chdir(self.dir)
+            os.environ["PATH"] = os.pathsep.join(["", ".", self.dir, old_path])
+            self.assertEqual(os.path.normcase(rs.openssl()), os.path.normcase(real))
+            os.chdir(old_cwd)
+            rs.AVOID_DIRS[:] = [self.dir]            # not the current directory, but the release directory
+            self.assertEqual(os.path.normcase(rs.openssl()), os.path.normcase(real))
+        finally:
+            os.chdir(old_cwd)
+            os.environ["PATH"] = old_path
+            rs.AVOID_DIRS[:] = []
+
+    def test_verify_names_files_outside_the_list(self):
+        self.assertEqual(self.sign()[0], 0)
+        code, text = call("verify", self.dir, *self.pub)
+        self.assertEqual(code, 0)
+        self.assertNotIn("NOT CHECKED", text)
+        self.write("flash-me.img", b"x")
+        code, text = call("verify", self.dir, *self.pub)
+        self.assertEqual(code, 0)
+        self.assertIn("NOT CHECKED  flash-me.img", text)
+        self.assertIn("1 file(s) NOT CHECKED", text)
+
     def test_sign_refuses(self):
         self.assertEqual(self.sign(passphrase="wrong passphrase")[0], 1)
         self.assertFalse(os.path.exists(os.path.join(self.dir, rs.SIG)))

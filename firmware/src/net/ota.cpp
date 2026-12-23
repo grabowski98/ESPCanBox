@@ -21,6 +21,7 @@
 #include "console.h"
 #include "diag_hub.h"
 #include "http_server.h"
+#include "net.h"              // netNoteProgramSwitch
 #include "ota.h"
 #include "ota_confirm.h"      // confirm / go back / wait (lib/core, test_host/ota_rollback)
 #include "ota_rollback.h"     // rollback::decide, SlotScan (lib/core, test_host/ota_rollback)
@@ -33,13 +34,20 @@ extern volatile bool g_canTxWindow;   // main.cpp: CAN transmitter window open
 // Before every switch to another firmware we clear the stored CAN transmit arming. Older firmware
 // (before 1.0.0) does not know this key and would not clear it: after returning to the same image
 // transmission would be armed without a new "cantx on" (review 18.11.2026).
-static void disarmBeforeSwitch() {
+// false = the stored arming is still there (settings write failed twice): the caller must not switch, because a
+// return to this program would start it armed without a new "cantx on" (audit 23.12.2026). The automatic rollbacks
+// of a program that does not work go on anyway (staying with it is worse); the line below then says so.
+static bool disarmBeforeSwitch() {
     char tag[SET_CANTX_TAG_MAX];
-    if (!settingsGetCanTxTag(tag, sizeof(tag))) return;
-    if (settingsClearCanTxTag() != SetResult::OK) return;
+    if (!settingsGetCanTxTag(tag, sizeof(tag))) return true;
+    if (settingsClearCanTxTag() != SetResult::OK && settingsClearCanTxTag() != SetResult::OK) {
+        conPrintln("[cantx] the stored arming could not be cleared (settings write failed)");
+        return false;
+    }
     // When the switch fails afterwards this program keeps running: its state must say that the next start is disarmed.
     app.txArmNext = false;
     conPrintln("[cantx] stored arming cleared before the program switch; the next start is disarmed");
+    return true;
 }
 
 // Without this definition the Arduino core confirms new firmware already before setup() and the automatic
@@ -266,7 +274,11 @@ void otaConfirmPoll(uint32_t nowMs, bool netHealthy, bool netHeld, bool accOn) {
 bool otaExecuteRollback(bool modeChange) {
     if (s_busy) return false;                // the claim then belongs to the upload: do not release
     esp_err_t e;
-    disarmBeforeSwitch();
+    if (!disarmBeforeSwitch()) {
+        conPrintf("[ota] rollback failed: stored CAN transmit arming not cleared\n");
+        otaRelease();
+        return false;
+    }
     if (s_state == OtaImgState::PENDING) {
         e = esp_ota_mark_app_invalid_rollback();   // rejecting the running firmware
     } else {
@@ -280,6 +292,7 @@ bool otaExecuteRollback(bool modeChange) {
         if (modeChange && haveDesc) setModeMark(desc.app_elf_sha256);
         // IDF itself checks the checksum and SHA-256 of that image before switching.
         e = other != nullptr ? esp_ota_set_boot_partition(other) : ESP_ERR_NOT_FOUND;
+        if (e == ESP_OK) netNoteProgramSwitch();
         if (e != ESP_OK && modeChange) clearModeMark();
     }
     if (e != ESP_OK) {
@@ -315,6 +328,7 @@ void otaNoteCarBusy(bool carBusy) {
 // ---------- any task ----------
 
 bool otaBusy() { return s_busy || s_usbBusy; }
+bool otaWifiUploadBusy() { return s_busy; }
 bool otaPendingVerify() { return s_state == OtaImgState::PENDING && !s_confirmDone; }
 OtaImgState otaRunningState() { return s_state; }
 const char* otaRunningElf() { return s_elf; }
@@ -377,8 +391,9 @@ void otaUsbResult(bool ok, const char* err, uint32_t bytes) {
 }
 
 esp_err_t otaUsbSwitch(const esp_partition_t* part) {
-    disarmBeforeSwitch();
+    if (!disarmBeforeSwitch()) return ESP_FAIL;
     esp_err_t e = esp_ota_set_boot_partition(part);
+    if (e == ESP_OK) netNoteProgramSwitch();
     if (e == ESP_OK) otaScheduleRestart(RestartReason::OTA, OTA_RESTART_DELAY_MS);   // the claim stays until the restart
     return e;
 }
@@ -401,6 +416,14 @@ static void slotBasics(const esp_partition_t* p, OtaSlotInfo& info) {
     } else {
         info.bootable = info.hasImage;       // no entry in otadata: the image itself decides about the start
     }
+}
+
+// Length of the image in the slot, from its headers (lib/core/ota_rollback.h). The scan stops there: behind a short
+// foreign image the rest of an older, longer program still lies in flash together with its marker, and the foreign
+// image would be offered as "the previous program" (audit 23.12.2026). 0 = no valid image: no marker is searched.
+static uint32_t slotImageLength(const esp_partition_t* p) {
+    return espImageLength([p](uint32_t off, uint8_t* b, size_t n) { return esp_partition_read(p, off, b, n) == ESP_OK; },
+                          p->size);
 }
 
 // Result of a finished scan: ELF hash from the app description and the marker fields. Any task.
@@ -453,7 +476,8 @@ static void scanOther() {
         return;
     }
     IdentScanner sc(fwIdent().magic);
-    for (uint32_t off = 0; off < p->size; off += OTA_CHUNK) {
+    const uint32_t scanEnd = slotImageLength(p);
+    for (uint32_t off = 0; off < scanEnd; off += OTA_CHUNK) {
         if (httpStopRequested()) {
             s_other = info;
             return;
@@ -465,7 +489,7 @@ static void scanOther() {
                 return;
             }
         }
-        size_t n = p->size - off < OTA_CHUNK ? p->size - off : OTA_CHUNK;
+        size_t n = scanEnd - off < OTA_CHUNK ? scanEnd - off : OTA_CHUNK;
         if (esp_partition_read(p, off, buf, n) != ESP_OK) {
             s_other = info;
             return;
@@ -509,7 +533,7 @@ void otaScanPoll(bool carBusy) {
             s_scanWanted = false;
             return;
         }
-        scan.start(part->size);
+        scan.start(slotImageLength(part));
     }
     const SlotScan::State st = scan.step(
         [](uint32_t off, uint8_t* b, size_t n) { return esp_partition_read(part, off, b, n) == ESP_OK; }, buf,
@@ -892,6 +916,14 @@ static esp_err_t handleUpload(httpd_req_t* req) {
     // and then for the window to close, should one be open right now (at most 20 ms): only then the flash write.
     vTaskDelay(pdMS_TO_TICKS(5));
     for (int i = 0; i < 40 && g_canTxWindow; i++) vTaskDelay(pdMS_TO_TICKS(1));
+    // Reverse or sensors since the check in step A (receiving the first portion can take seconds): refused before the
+    // first erase, so nothing is written and the previous program stays (audit 23.12.2026).
+    carBusy = snapCarBusy(have);
+    if (s_carLatch || carBusy || !have) {
+        s_busy = false;
+        otaRelease();
+        return otaReject(req, total - OTA_CHUNK, HttpStatus::CONFLICT, "car_busy", nullptr, OTA_CHUNK);
+    }
     s_otherScanned = false;                  // the other slot is about to be overwritten
     s_otherOverwritten = true;
     esp_ota_handle_t h = 0;
@@ -974,9 +1006,14 @@ static esp_err_t handleUpload(httpd_req_t* req) {
     }
 
     // F. Switching the bootloader to the new slot.
-    disarmBeforeSwitch();
+    if (!disarmBeforeSwitch()) {
+        s_busy = false;
+        otaRelease();
+        return otaReject(req, 0, HttpStatus::INTERNAL, "flash", "cantx", got);
+    }
     if (modeChange) setModeMark(newElf);
     e = esp_ota_set_boot_partition(part);
+    if (e == ESP_OK) netNoteProgramSwitch();
     if (e != ESP_OK) {
         if (modeChange) clearModeMark();
         s_busy = false;

@@ -6,6 +6,7 @@
 #include "profile_select.h"
 
 static uint32_t s_received = 0;
+static uint32_t s_dropped = 0;         // 29-bit / remote frames dropped in canReceive()
 static bool s_started = false;                         // canBegin() succeeded
 static bool s_listenOnly = true;                       // controller mode selected in canBegin()
 static CanHealthInfo s_health;                         // last reading of the controller state
@@ -117,7 +118,10 @@ const char* canHealthStateName() {
 bool canReceive(CanFrame& out) {
     twai_message_t m;
     while (twai_receive(&m, 0) == ESP_OK) {
-        if (m.extd || m.rtr) continue;   // the car uses only standard 11-bit frames
+        if (m.extd || m.rtr) {           // the car uses only standard 11-bit frames
+            s_dropped++;                 // counted: a sign of bus activity for the sleep decision (sleep_ctrl.cpp)
+            continue;
+        }
         out.id = m.identifier;
         out.len = m.data_length_code > 8 ? 8 : m.data_length_code;
         for (uint8_t i = 0; i < out.len; i++) out.data[i] = m.data[i];
@@ -130,6 +134,7 @@ bool canReceive(CanFrame& out) {
 CanStats canStats() {
     CanStats s;
     s.received = s_received;
+    s.dropped = s_dropped;
     twai_status_info_t info;
     if (twai_get_status_info(&info) == ESP_OK) {
         s.missed = info.rx_missed_count;

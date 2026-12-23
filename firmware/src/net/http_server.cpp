@@ -348,6 +348,10 @@ esp_err_t httpSendJson(httpd_req_t* req, const JsonWriter& j, HttpStatus status)
     return sendJsonText(req, status, j.c_str(), j.length());
 }
 
+esp_err_t httpSendJsonText(httpd_req_t* req, const char* text, size_t len, HttpStatus status) {
+    return sendJsonText(req, status, text, len);
+}
+
 // ---------- request body ----------
 
 bool httpDiscardBody(httpd_req_t* req, size_t remaining, uint32_t deadlineMs) {

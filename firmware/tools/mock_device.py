@@ -720,7 +720,7 @@ class Device:
             sv = self.args.supply_v
             self.log("[stat] rx=%d lost=0 errors=0 bus=%s volume=%d%% %s" %
                      (self.rx, "active" if alive else "quiet", self.volume,
-                      "supply=%.2fV (%s)" % (sv, "at the input" if self.args.board_v2 else "after the diode") if sv else "supply=no 12V (0.00V)"))
+                      "supply=%.2fV (%s)" % (sv, "at the input" if self.args.board_v2 else "after the diode") if sv else "supply=no 12V (0.00V)") + " overrun=0 dropped=0")
             self.log("[stat] ignition=%d (0x%02X) acc=%d reverse=%d lights=%d" %
                      (po["ignition"], self.body_raw, po["acc"], po["reverse"], po["lights"]))
             self.print_park()
@@ -1033,6 +1033,7 @@ class Device:
         s = {
             "sys": {"version": r["version"], "build": r["build"], "elf": r["elf"], "mode": r["mode"],
                     "canTx": r.get("canTx", 0) != 0,
+                    "carProfile": self.profile_json()["active"]["car"],
                     "env": variant_name(r["mode"], r["net"], r.get("canTx", 0), r.get("variant", 0)),
                     "board": {1: "proto_v1", 2: "v2", 3: "other"}.get(r.get("variant", 0) & 3, ""),
                     "boot": self.boot, "uptimeMs": now, "resetReason": "poweron",
@@ -1043,7 +1044,7 @@ class Device:
                     "hubDrops": 0,
                     # client in the device's own network (since 1.0.0): only such a client arms transmission from the panel
                     "clientAp": not self.args.lan},
-            "can": {"ok": True, "rx": self.rx, "missed": 0, "overrun": 0, "busErrors": 0,
+            "can": {"ok": True, "rx": self.rx, "missed": 0, "overrun": 0, "busErrors": 0, "dropped": 0,
                     "framesPerSec": self.fps, "busAlive": alive, "listenOnly": not self.tx_armed,
                     # CAN transmit gate (since 0.9.0). Without --can-tx: a program without transmit hardware, all zeros.
                     # The mock transmits nothing: counters are always 0, only the arming state changes.
@@ -1876,6 +1877,8 @@ class Handler(BaseHTTPRequestHandler):
         self.discard_body(n)
         if dev.ota_state == "pending":
             return self.send_err(409, "ota_pending")
+        if dev.args.lan and dev.tx_tag is not None and not dev.tx_armed:   # this restart would arm CAN transmit
+            return self.send_err(403, "ap_only")
         if dev.restart_at is not None:
             return self.send_err(409, "restart_pending")
         if dev.car_busy(dev.now()):

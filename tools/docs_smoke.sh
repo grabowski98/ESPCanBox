@@ -74,8 +74,8 @@ fi
 # ---------- 3. host tests ----------
 # run_host_tests.sh calls the compiler with "uvx --offline": fetch it once when it is not in the cache yet.
 if [ -z "${CXX:-}" ]; then
-    uvx --offline --from ziglang python -I -m ziglang version < /dev/null > /dev/null 2>&1 \
-        || uvx --from ziglang python -I -m ziglang version < /dev/null > /dev/null \
+    uvx --offline --from "${ZIG_PKG:-ziglang==0.17.1}" python -I -m ziglang version < /dev/null > /dev/null 2>&1 \
+        || uvx --from "${ZIG_PKG:-ziglang==0.17.1}" python -I -m ziglang version < /dev/null > /dev/null \
         || fail "compiler for the host tests (uvx --from ziglang)"
 fi
 bash tools/run_host_tests.sh < /dev/null > "$FW/docs_smoke_tests.txt" 2>&1
@@ -84,7 +84,8 @@ if [ $rc -ne 0 ]; then
     tail -30 "$FW/docs_smoke_tests.txt"
     fail "tools/run_host_tests.sh (code $rc)"
 fi
-grep -q "All tests match the references." "$FW/docs_smoke_tests.txt" || fail "tools/run_host_tests.sh: no final line"
+# The second line: a clone without the private car recordings (run_host_tests.sh skips those runs).
+grep -q -e "All tests match the references." -e "All tests without car recordings match the references" "$FW/docs_smoke_tests.txt" || fail "tools/run_host_tests.sh: no final line"
 rm -f "$FW/docs_smoke_tests.txt"
 if [ $IN_PLACE -eq 0 ]; then rm -rf .build_host; fi
 ok "tools/run_host_tests.sh"
@@ -100,7 +101,7 @@ s.bind(("127.0.0.1", 0))
 port = s.getsockname()[1]
 s.close()
 cmd = [sys.executable, "-I", os.path.join("tools", "mock_device.py"),
-       os.path.join("test_data", "captures", "can_20261111_191045.log"),
+       os.path.join("test_data", "synthetic", "psa_demo.log"),
        "--port", str(port), "--password", "smoke-test-only-1"]
 p = subprocess.Popen(cmd, cwd=fw, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 try:

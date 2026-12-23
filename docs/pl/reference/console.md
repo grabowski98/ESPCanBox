@@ -100,7 +100,7 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
 
 ```text
 [stat] mode=alongside the box can=ok audio=ok radio=ok
-[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode) min=10.12V
+[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode) min=10.12V overrun=0 dropped=0
 [stat] ignition=1 (0x8E) acc=1 reverse=0 lights=1
 [park] rear=5 front=4 sound=1 front interval=0x18 zones rear 777 front 537
 [stat] can-tx=none sent=0 acked=0 failed=0 refused=0
@@ -115,6 +115,9 @@ Nazwy poleceń są angielskie. Część starych nazw nadal działa jako aliasy, 
   linia mówi `supply=no 12V (x.xxV)`: zasilasz płytkę tylko z USB. `min` = najniższe zasilanie od
   startu (średnia z 200 ms, próbka co 50 ms), np. spadek przy rozruchu silnika; nie ma go, dopóki płytka
   nie zobaczy 12 V.
+- Na samym końcu linii: `overrun` = ramki zgubione w samym kontrolerze CAN (na przykład w czasie zapisu do
+  flash), `dropped` = odrzucone ramki 29-bitowe i zdalne. Urządzenie używa tylko 11-bitowych ramek danych:
+  magistrala, która niesie same ramki 29-bitowe, daje `rx=0` i rosnące `dropped`. Do 2.5.2 tych pól nie ma.
 - `ignition` pokazuje w nawiasie surowy bajt. W aucie wzorcowym `0x80` = wyłączony, `0x88` =
   włączony, `0x8E` = silnik pracuje (zmierzone: nagrania CAN
   w `firmware/test_data/captures/`).
@@ -426,7 +429,7 @@ więc ich format zmienia się tylko zgodnie wstecz (zobacz [Wersje](versioning.m
 | Polecenie | Co robi |
 |---|---|
 | `car` | Wypisuje jedną linię `#car` z bieżącym stanem. |
-| `car watch` | Wypisuje od razu jedną linię `#car`, potem sama: `#car` po każdej zmianie (sprawdzane co 50 ms, zmiana biegu wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#key` przy każdym zdarzeniu klawisza auta. Działa do restartu urządzenia. Te same linie, bajt w bajt, idą do strumienia Wi-Fi [`GET /api/watch`](panel-api.md#get-apiwatch). |
+| `car watch` | Wypisuje od razu jedną linię `#car`, potem sama: `#car` po każdej zmianie (sprawdzane co 50 ms, zmiana biegu wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#key` przy każdym zdarzeniu klawisza auta. Działa do restartu urządzenia. Te same linie, bajt w bajt, idą do strumienia Wi-Fi [`GET /api/watch`](panel-api.md#get-apiwatch). Gdy nikt nie czyta portu (aplikacja zamknięta, tablet nadal podłączony), linie nie czekają w kolejce: po wznowieniu przychodzi bieżąca `#car`, a zdarzenia `#key` z tego czasu nie. |
 | `api ID METODA ŚCIEŻKA [TREŚĆ]` | Zapytanie panelu przez kabel; odpowiedź w liniach `#api` (niżej). |
 
 ```text

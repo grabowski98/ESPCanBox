@@ -93,6 +93,7 @@ static PartFlash s_flash;
 static bool s_flashLooked = false;
 static canarch::Saver s_saver;
 static uint8_t s_saveBuf[canarch::BLOCK_SIZE];   // internal RAM: a flash write cannot read from PSRAM-cached memory safely
+static volatile uint32_t s_saveGen = 0;          // grows with every copy started; a download notices a new copy
 static volatile bool s_saving = false;           // the web task does not read the copy while it is rewritten
 static bool s_manual = false;                    // started by "archive save"
 static bool s_sleepDone = false;                 // decided for this sleep attempt (copy done, failed or not needed)
@@ -120,6 +121,7 @@ static bool saveStart(uint32_t nowMs) {
     memcpy(info.version, id.version, sizeof(info.version) < sizeof(id.version) ? sizeof(info.version) : sizeof(id.version));
     s_saver.reset();
     if (!s_saver.start(s_writer, s_flash, info)) return false;
+    s_saveGen = s_saveGen + 1;
     s_saving = true;
     s_saveStartMs = nowMs;
     s_maxStepUs = 0;
@@ -253,6 +255,7 @@ esp_err_t archiveHandle(httpd_req_t* req) {
         if (httpQueryValue(req, "saved", v, sizeof(v)) && strcmp(v, "1") == 0) saved = true;
     }
     static canarch::SavedSource s_savedSrc;   // web task only
+    const uint32_t saveGen = s_saveGen;       // before open(): a copy started later changes it
     const canarch::BlockSource* src = &s_writer;
     if (saved) {
         if (s_saving) return httpSendError(req, HttpStatus::UNAVAILABLE, "saving");
@@ -324,6 +327,9 @@ esp_err_t archiveHandle(httpd_req_t* req) {
     uint32_t lostBlocks = lostBefore;
     for (; seq != 0 && seq <= last; seq++) {
         if (httpStopRequested()) return ESP_FAIL;
+        // A new copy started (or started and finished) while this page was being sent: the sectors are being
+        // rewritten, old and new blocks would mix in one file. Drop the connection; the client asks again.
+        if (saved && (s_saving || s_saveGen != saveGen)) return ESP_FAIL;
         const uint32_t n = src->copyBlock(seq, s_block);
         canarch::BlockReader rd;
         if (n == 0 || !rd.begin(s_block, n)) {

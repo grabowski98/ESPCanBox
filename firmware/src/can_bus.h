@@ -12,6 +12,7 @@ struct CanStats {
     uint32_t overrun = 0;     // frames lost in the controller (overflowed hardware queue: the interrupt
                               // did not run, e.g. during a write to flash memory); rx_overrun_count
     uint32_t busErrors = 0;   // bus errors seen by the controller
+    uint32_t dropped = 0;     // 29-bit and remote frames dropped in canReceive() (not shown anywhere, not in "rx")
 };
 
 // CAN controller state from the last canHealthPoll() reading.

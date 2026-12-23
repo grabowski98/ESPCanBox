@@ -29,6 +29,7 @@
   "can.kv.tx": "CAN transmission",
   "can.live_title": "Live preview",
   "can.mask_vin": "mask VIN",
+  "can.mask_vin_note": "Another car is selected: frame names are hidden and only the VIN frames 336, 3B6 and 2B6 are masked. Check a recording before you share it.",
   "can.overflow": "IDs outside the table: {n}",
   "can.pause": "Pause",
   "can.rec.ask_ok": "Discard and record",

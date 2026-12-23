@@ -14,6 +14,7 @@ bool ParkingBeeper::frameFresh(uint32_t nowMs) const {
 BeeperOutput ParkingBeeper::update(uint32_t nowMs) {
     BeeperOutput out;
     if (!frameFresh(nowMs)) {
+        haveFrame_ = false;   // forgotten: the old stamp must not look fresh again after the time counter wraps
         wasActive_ = false;
         return out;   // no fresh frames = silence
     }

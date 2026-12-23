@@ -21,12 +21,15 @@
 # (CI, a fresh clone) every run on a car recording is skipped and the rest is compared with the part of
 # the reference that needs no recording; the summary says how many runs were skipped.
 # REQUIRE_CAPTURES=1 turns a missing recording into a failure (the full run before a release).
+# REQUIRE_NODE=1 turns a missing Node (panel logic test) into a failure; tools/release_check.sh sets it.
 #
 # Reference = the whole program output (stdout and stderr together, without CR characters) for every run
 # from the list below, with the header "### test arguments" and the footer "### code=N" (program exit code).
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
+# Compiler package, pinned: the release job runs this before it builds the images (audit 23.12.2026).
+ZIG_PKG=${ZIG_PKG:-ziglang==0.17.1}
 LOGS=${LOGS:-test_data/captures}
 FIXTURES=test_data/fixtures
 OUT=.build_host
@@ -67,14 +70,14 @@ compile() {
         # shellcheck disable=SC2086
         $CXX "$@"
     else
-        uvx --offline --from ziglang python -I -m ziglang c++ "$@"
+        uvx --offline --from "$ZIG_PKG" python -I -m ziglang c++ "$@"
     fi
 }
 # The compiler is called with --offline (fast, no network per file). On a fresh computer the
 # ziglang package is not in the uv cache yet: fetch it once here (needs internet the first time).
-if [ -z "$CXX" ] && ! uvx --offline --from ziglang python -I -m ziglang version < /dev/null > /dev/null 2>&1; then
+if [ -z "$CXX" ] && ! uvx --offline --from "$ZIG_PKG" python -I -m ziglang version < /dev/null > /dev/null 2>&1; then
     echo "ziglang not in the uv cache yet: downloading it once"
-    uvx --from ziglang python -I -m ziglang version < /dev/null > /dev/null || {
+    uvx --from "$ZIG_PKG" python -I -m ziglang version < /dev/null > /dev/null || {
         echo "FAIL   could not get the compiler (uvx --from ziglang); check the internet connection or set CXX" >&2
         exit 2
     }
@@ -596,6 +599,9 @@ fi
 # --- web panel: page-independent logic of web/app.js (needs Node; skipped with a note when it is missing) ---
 if command -v node >/dev/null 2>&1; then
     node tools/test_panel_logic.js || exit 1
+elif [ "${REQUIRE_NODE:-0}" = "1" ]; then
+    echo "FAIL   panel_logic: node is not installed (REQUIRE_NODE=1, set by tools/release_check.sh)" >&2
+    exit 1
 else
     echo "SKIP   panel_logic (node is not installed)"
 fi

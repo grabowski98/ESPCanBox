@@ -30,6 +30,7 @@
   "can.kv.tx": "Transmisión CAN",
   "can.live_title": "Vista en vivo",
   "can.mask_vin": "ocultar VIN",
+  "can.mask_vin_note": "Hay otro coche seleccionado: los nombres de las tramas están ocultos y solo se ocultan las tramas VIN 336, 3B6 y 2B6. Revisa la grabación antes de compartirla.",
   "can.overflow": "ID fuera de la tabla: {n}",
   "can.pause": "Pausa",
   "can.rec.ask_ok": "Descartar y grabar",

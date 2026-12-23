@@ -31,3 +31,11 @@ firmware/test_data/captures/can_20261111_191045.log
 firmware/test_data/captures/centralka_can_20261117_184411.log
 firmware/test_data/captures/centralka_can_20261119_150048.log
 firmware/test_data/captures/centralka_konsola_20261119_150048.txt
+
+# Every car recording stays local, whatever its name or date (only the README of the directory is public).
+firmware/test_data/captures/*
+!firmware/test_data/captures/README.md
+
+# Output of firmware/tools/test_panel_auth.py (the second one can hold a live device password)
+firmware/tools/test_panel_auth_result.txt
+firmware/tools/TEMPORARY_PASSWORD_delete_me.txt

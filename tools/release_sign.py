@@ -37,10 +37,22 @@ class Refused(Exception):
     """A reason to stop, printed without a traceback."""
 
 
+AVOID_DIRS = []   # directories openssl is never taken from: the release directory being checked (set in main)
+
+
 def openssl():
-    found = shutil.which("openssl")
-    if found:
-        return found
+    """Path of the openssl program. Never from the current directory or from the release directory: on Windows a
+    plain search looks there first, and a file planted next to a downloaded release could fake the result of
+    'verify' or see the passphrase of 'sign'. Only absolute PATH entries, only openssl.exe on Windows."""
+    avoid = {os.path.normcase(os.path.realpath(d)) for d in [os.getcwd()] + AVOID_DIRS}
+    name = "openssl.exe" if os.name == "nt" else "openssl"
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        entry = entry.strip('"')
+        if not entry or not os.path.isabs(entry) or os.path.normcase(os.path.realpath(entry)) in avoid:
+            continue
+        path = os.path.join(entry, name)
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
     for base in (os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
         for sub in (("Git",), ("Programs", "Git")):
             path = os.path.join(base or "", *sub, "mingw64", "bin", "openssl.exe")
@@ -123,6 +135,12 @@ def read_dir(directory):
         raise Refused("cannot read %s: %s" % (SUMS, e.strerror))
 
 
+def all_files(directory):
+    """Every file of the directory, subdirectories included, as relative paths with '/'."""
+    return sorted(os.path.relpath(os.path.join(base, n), directory).replace(os.sep, "/")
+                  for base, _, names in os.walk(directory) for n in names)
+
+
 def check_files(directory, files, need_all):
     """Files of the directory against the list. An image that is not listed is always an error."""
     bad, good = [], []
@@ -135,7 +153,7 @@ def check_files(directory, files, need_all):
             bad.append("CHANGED: %s does not match %s" % (name, SUMS))
         else:
             good.append(name)
-    for name in sorted(os.listdir(directory)):
+    for name in all_files(directory):
         if name.lower().endswith(".bin") and name not in files:
             bad.append("not listed in %s: %s" % (SUMS, name))
     if bad:
@@ -162,7 +180,14 @@ def cmd_verify(a):
         raise Refused("the signature is valid, but no file of the list is in this directory")
     for name in good:
         print("ok  %s" % name)
-    print("signature valid (%s), %d file(s) unchanged" % (os.path.basename(key), len(good)))
+    # Files the signed list does not name are not covered by the signature: say so, a valid result must not be
+    # read as "everything in this folder is genuine" (images, *.bin, not in the list are refused above).
+    listed = parse_sums(data)
+    loose = [n for n in all_files(a.dir) if n not in listed and n not in (SUMS, SIG)]
+    for name in loose:
+        print("NOT CHECKED  %s (not in %s: the signature says nothing about it)" % (name, SUMS))
+    print("signature valid (%s), %d file(s) unchanged%s" % (os.path.basename(key), len(good),
+          ", %d file(s) NOT CHECKED" % len(loose) if loose else ""))
 
 
 def ask_new_passphrase(what):
@@ -257,6 +282,7 @@ def main(argv=None):
             s.add_argument("--key", required=True)
         s.add_argument("--pub", action="append", help="public key file instead of keys/*.pub.pem (may be repeated)")
     a = p.parse_args(argv)
+    AVOID_DIRS[:] = [a.dir] if getattr(a, "dir", None) else []
     try:
         a.func(a)
     except (Refused, OSError, ValueError) as e:

@@ -76,17 +76,41 @@ public:
     size_t bodyLen = 0;
 };
 
+// Smallest stack headroom of the web task: sampled by that task itself (HttpIo exists only there). A stored task
+// handle would dangle when the server stops.
+static volatile uint32_t s_httpStackFree = 0;
+
 class HttpIo : public ApiIo {
 public:
-    explicit HttpIo(httpd_req_t* r) : req(r) {}
+    explicit HttpIo(httpd_req_t* r) : req(r) { s_httpStackFree = (uint32_t)uxTaskGetStackHighWaterMark(nullptr); }
     bool queryValue(const char* k, char* o, size_t c) override { return httpQueryValue(req, k, o, c); }
     bool queryU32(const char* k, uint32_t& o, bool& p) override { return httpQueryU32(req, k, o, p); }
     bool peerIsAp() override { return httpPeerIsAp(req); }
     char* buf() override { return httpBuf(); }
     size_t cap() override { return HTTP_BUF_SIZE; }
-    esp_err_t json(const JsonWriter& j, HttpStatus st) override { return httpSendJson(req, j, st); }
+    // Under s_apiLock (defer = true) the finished text is only noted and sent by flush() after the lock is released:
+    // a slow Wi-Fi client must not hold the lock and turn away the tablet on USB (audit 23.12.2026). The text stays in
+    // httpBuf(), which only the web task uses. A text built elsewhere (a local buffer) goes out at once.
+    esp_err_t json(const JsonWriter& j, HttpStatus st) override {
+        if (!defer || !j.ok() || j.c_str() != httpBuf()) return httpSendJson(req, j, st);
+        pending = true;
+        pendStatus = st;
+        pendLen = j.length();
+        return ESP_OK;
+    }
+    esp_err_t flush(esp_err_t result) {
+        if (!pending) return result;
+        pending = false;
+        return httpSendJsonText(req, httpBuf(), pendLen, pendStatus);
+    }
     esp_err_t error(HttpStatus st, const char* c, const char* d) override { return httpSendError(req, st, c, d); }
     httpd_req_t* req;
+    bool defer = false;
+
+private:
+    bool pending = false;
+    HttpStatus pendStatus = HttpStatus::OK;
+    size_t pendLen = 0;
 };
 
 static SemaphoreHandle_t s_apiLock = nullptr;
@@ -103,6 +127,13 @@ static esp_err_t runLocked(ApiIo& io, TickType_t wait, esp_err_t (*fn)(ApiIo&)) 
     esp_err_t e = fn(io);
     xSemaphoreGive(s_apiLock);
     return e;
+}
+// Over Wi-Fi: built under the lock, sent after it.
+static esp_err_t runLocked(HttpIo& io, TickType_t wait, esp_err_t (*fn)(ApiIo&)) {
+    io.defer = true;
+    const esp_err_t e = runLocked(static_cast<ApiIo&>(io), wait, fn);
+    io.defer = false;
+    return io.flush(e);
 }
 static const TickType_t HTTP_API_LOCK_WAIT = pdMS_TO_TICKS(2000);
 
@@ -217,6 +248,7 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("elf"); j.str(otaRunningElf());
     j.key("mode"); j.str(fwModeName(id.mode));
     j.key("canTx"); j.boolean(id.canTx != 0);
+    j.key("carProfile"); j.str(activeCar().id);     // the panel shows frame names and hides VIN frames of ONE profile
     // Variant (lib/core/fw_variant.h): env = the PlatformIO environment / release file name, board = board name.
     {
         char env[40];
@@ -236,7 +268,7 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("loopsPerSec"); j.unum(s.loopsPerSec);
     // On this port the result of uxTaskGetStackHighWaterMark is in BYTES.
     j.key("stackLoopFree"); j.unum(loopTaskHandle != nullptr ? (uint32_t)uxTaskGetStackHighWaterMark(loopTaskHandle) : 0u);
-    j.key("stackHttpFree"); j.unum((uint32_t)uxTaskGetStackHighWaterMark(nullptr));
+    j.key("stackHttpFree"); j.unum(s_httpStackFree);   // sampled in the web task, the same over USB (0 = no request over Wi-Fi yet)
     j.key("stackWifiFree"); j.unum(s.wifi.stackFree);
     j.key("stackWatchFree"); j.unum(watchStackFree());   // sender task of GET /api/watch
     j.key("tempC"); j.fixed(temperatureRead(), 1);   // NAN (sensor error) -> null
@@ -256,6 +288,7 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("missed"); j.unum(s.can.missed);
     j.key("overrun"); j.unum(s.can.overrun);
     j.key("busErrors"); j.unum(s.can.busErrors);
+    j.key("dropped"); j.unum(s.can.dropped);        // 29-bit and remote frames, not counted in "rx"
     j.key("framesPerSec"); j.unum(s.framesPerSec);
     j.key("busAlive"); j.boolean(s.busAlive);
     // Controller mode chosen at start (a firmware setting, not a measurement): false only in the
@@ -1227,6 +1260,10 @@ static esp_err_t handleRestart(httpd_req_t* req) {
     bool locked = s_apiLock != nullptr && xSemaphoreTake(s_apiLock, HTTP_API_LOCK_WAIT) == pdTRUE;
     bool haveSnap = locked && loadSnapshot(io, ret);
     bool busy = haveSnap && carNeedsDevice(s_snap);
+    // Transmit arming saved but not active yet: this restart would activate it. Like "cantx on" only from the
+    // device's own network, because from the home network it could not be undone ("cantx off" is refused there too).
+    const TxState txs = haveSnap ? (TxState)s_snap.canTxState : TxState::NOT_BUILT;
+    const bool activatesTx = haveSnap && s_snap.canTxArmNext && (txs == TxState::NOT_BUILT || txs == TxState::DISARMED);
     if (locked) xSemaphoreGive(s_apiLock);
     if (!locked) {
         e = httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
@@ -1235,6 +1272,9 @@ static esp_err_t handleRestart(httpd_req_t* req) {
     } else if (otaRunningState() == OtaImgState::PENDING) {
         // A restart before confirmation would roll back the new firmware; /api/ota/rollback is for that.
         e = httpSendError(req, HttpStatus::CONFLICT, "ota_pending");
+    } else if (activatesTx && !io.peerIsAp()) {
+        conLogf("[www] refused: a restart that arms CAN transmit, from outside the device's own network");
+        e = httpSendError(req, HttpStatus::FORBIDDEN, "ap_only");
     } else if (busy) {
         e = httpSendError(req, HttpStatus::CONFLICT, "car_busy");
     } else if (!otaTryClaim()) {

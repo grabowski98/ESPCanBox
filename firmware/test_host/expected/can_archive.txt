@@ -34,6 +34,9 @@ OK    a record cut by the length is not read
 (12.345) can0 0F6#A0A1A2A3A4A5A6A7
 OK    frame line
 OK    the line reads back as a capture line
+OK    dump line: format as before, one buffer
+OK    dump line: the longest line fits CANDUMP_LINE_MAX and reads back
+OK    dump line: a buffer too small = nothing written
 OK    masked = true: "# masked"
 OK    masked = false: the frame is written
 OK    zero length

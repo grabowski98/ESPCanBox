@@ -168,6 +168,28 @@ int main() {
     }
 
     // Whole USB lines: a transmit buffer drained slowly, long texts between the lines (cut by the port), and the
+    // Host reading or not (UsbDrainWatch): 1024 B buffer, app closed while the tablet stays the USB host.
+    {
+        UsbDrainWatch w;
+        bool ok = true;
+        for (uint32_t t = 0; t < 5000; t++) ok = ok && w.poll(1024, t);
+        check(ok, "drain watch: empty buffer = the host reads (also when nothing is sent)");
+        ok = true;
+        for (uint32_t t = 5000; t < 8000; t++) ok = ok && w.poll(t % 100 < 50 ? 900 : 760 + (int)(t % 50), t);
+        check(ok, "drain watch: lines leave the buffer = the host reads");
+        for (uint32_t t = 8000; t < 8290; t++) w.poll(700, t);
+        check(w.reading() == true, "drain watch: a pause below 300 ms is not a stop");
+        for (uint32_t t = 8290; t < 9000; t++) w.poll(700, t);
+        check(!w.reading(), "drain watch: nothing leaves for 300 ms = nobody reads, no line is queued");
+        w.poll(0, 9000);
+        check(!w.poll(700, 9000), "drain watch: a single 0 (buffer lock busy) is not taken for progress");
+        check(w.poll(764, 9001), "drain watch: the host takes a packet = reads again at once");
+        UsbDrainWatch z;
+        z.poll(1024, 0xFFFFFF00u);
+        z.poll(500, 0xFFFFFF10u);
+        check(z.poll(500, 0x00000010u) && !z.poll(500, 0x00000100u), "drain watch: through the wrap of the counter");
+    }
+
     // "#car" / "#key" lines through UsbLineTrack as in src/console.cpp conUsbLine.
     {
         const size_t CAP = 300;

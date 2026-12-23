@@ -168,6 +168,8 @@ static void testDriverInit() {
     check(appLinkRecent(true, 2000, 1990), "app link: time newer than now (other task) = age 0 = yes");
     check(appLinkRecent(true, 0xFFFFF000u, 0x00000200u) && !appLinkRecent(true, 0xFFFFF000u, 0x00002000u),
           "app link: counter wrapping through zero counted correctly");
+    check(!appLinkRecent(true, 1000, 1000u + 0x80000000u) && !appLinkRecent(true, 1000, 1000u + 0xC0000000u),
+          "app link: a stamp older than 24.9 days does not come back as recent");
     DriverInit noCan = ok;
     noCan.can = false;
     DriverInit noAudio = ok;
@@ -176,6 +178,31 @@ static void testDriverInit() {
           "CAN driver up: bus activity = frames received; the RX pin sample is ignored");
     check(sleepBusActivity(noCan, false, true) && !sleepBusActivity(noCan, false, false),
           "CAN driver failed: a LOW sample of the CAN RX pin (dominant bit) counts as bus activity");
+
+    check(sleepBusActivity(ok, false, false, true) && !sleepBusActivity(ok, false, false, false),
+          "CAN driver up, no frames: signs of an active bus (bus errors, dropped 29-bit frames) count as activity");
+    BusSignWatch watch;
+    check(!watch.poll(500) && !watch.poll(500) && watch.poll(501) && !watch.poll(501) && watch.poll(0),
+          "bus signs: first reading only stores, a standing counter = no, any change (also a wrap) = yes");
+
+    {
+        UsbHoldSupply u;                                    // thresholds of board v2: 12 V present from 6.0 V, low below 11.8 V
+        bool ok1 = true;
+        for (uint32_t t = 0; t < 60000; t += 1000) ok1 = ok1 && u.poll(true, 12.4f, 6.0f, 11.8f, t);
+        check(ok1, "USB hold: good battery = USB keeps the device awake");
+        bool dip = true;
+        for (uint32_t t = 60000; t < 85000; t += 1000) dip = dip && u.poll(true, 9.5f, 6.0f, 11.8f, t);
+        dip = dip && u.poll(true, 12.4f, 6.0f, 11.8f, 85000) && u.poll(true, 11.0f, 6.0f, 11.8f, 86000);
+        check(dip, "USB hold: a dip shorter than 30 s (cranking) changes nothing");
+        check(u.poll(true, 11.0f, 6.0f, 11.8f, 115999) && !u.poll(true, 11.0f, 6.0f, 11.8f, 116000),
+              "USB hold: 30 s below the threshold = USB no longer counts");
+        check(!u.poll(true, 11.0f, 6.0f, 11.8f, 86500u) && u.poll(true, 12.0f, 6.0f, 11.8f, 90000u),
+              "USB hold: stays off through a counter wrap, back with the voltage");
+        UsbHoldSupply b;
+        bool bench = true;
+        for (uint32_t t = 0; t < 90000; t += 1000) bench = bench && b.poll(true, 0.7f, 6.0f, 11.8f, t) && b.poll(false, 0.0f, 6.0f, 11.8f, t);
+        check(bench, "USB hold: no 12 V (bench) or no divider = USB always counts");
+    }
 
     // CAN driver failed, simulated main loop: one pass per ms, one RX pin sample per pass, sleep after 30 s
     // without activity (SLEEP_AFTER_MS in src/config.h, the same logic as sleepPoll). 120 s of car bus: about one

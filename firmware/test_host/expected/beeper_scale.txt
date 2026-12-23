@@ -22,6 +22,9 @@ OK    zone 0 without a request from the car: beeping, not a continuous tone
 OK    interval 0x00 from the car: continuous tone
 tone after the last frame: 301 ms
 OK    no frames: the tone stops after 400 ms at most
+OK    wrap: fresh frames beep
+OK    wrap: frames gone = silence
+OK    wrap: 49.7 days later the old frame does not beep again
 OK    factory mode: silence without a request from the car
 
 RESULT: MATCH

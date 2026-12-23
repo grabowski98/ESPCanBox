@@ -30,6 +30,7 @@
   "can.kv.tx": "CAN-Senden",
   "can.live_title": "Live-Ansicht",
   "can.mask_vin": "VIN maskieren",
+  "can.mask_vin_note": "Ein anderes Auto ist gewählt: Die Namen der Frames sind ausgeblendet, maskiert werden nur die VIN-Frames 336, 3B6 und 2B6. Prüfe eine Aufzeichnung, bevor du sie weitergibst.",
   "can.overflow": "IDs außerhalb der Tabelle: {n}",
   "can.pause": "Pause",
   "can.rec.ask_ok": "Verwerfen und aufnehmen",

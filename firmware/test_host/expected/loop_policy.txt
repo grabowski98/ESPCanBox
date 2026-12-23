@@ -48,11 +48,19 @@ OK    app link: never seen = no
 OK    app link: under 5000 ms since the last line = yes, from 5000 ms = no
 OK    app link: time newer than now (other task) = age 0 = yes
 OK    app link: counter wrapping through zero counted correctly
+OK    app link: a stamp older than 24.9 days does not come back as recent
 OK    CAN driver up: bus activity = frames received; the RX pin sample is ignored
 OK    CAN driver failed: a LOW sample of the CAN RX pin (dominant bit) counts as bus activity
+OK    CAN driver up, no frames: signs of an active bus (bus errors, dropped 29-bit frames) count as activity
+OK    bus signs: first reading only stores, a standing counter = no, any change (also a wrap) = yes
+OK    USB hold: good battery = USB keeps the device awake
+OK    USB hold: a dip shorter than 30 s (cranking) changes nothing
+OK    USB hold: 30 s below the threshold = USB no longer counts
+OK    USB hold: stays off through a counter wrap, back with the voltage
+OK    USB hold: no 12 V (bench) or no divider = USB always counts
 OK    CAN driver failed: awake while the bus runs, asleep 30000 ms after the last LOW sample
 OK    divider, no 12 V (USB power: 0..1.5 V noise): no deep sleep
 OK    divider, 12 V present (parked car, 11..12.6 V): deep sleep allowed as before
 OK    board without a divider: cannot tell, sleeps as before
-loop_policy: 52 checks, 0 errors
+loop_policy: 60 checks, 0 errors
 ### code=0

@@ -2,7 +2,8 @@
 #
 # BEFORE A VERSION TAG: run the bench test protocol (docs/en/testing/bench-test-protocol.md) on a bench
 # board with an image from this workflow (manual run, bench_tested = false), and push a version tag only
-# after it passed and CHANGELOG.md does not say "not yet bench-tested". Images of a manual run without
+# after it passed and the section of the version in CHANGELOG.md has a status line that names the bench
+# (tools/check_release_status.py refuses the tag otherwise). Images of a manual run without
 # bench_tested are named ...-NOT-BENCH-TESTED. Release 2.0.0 was bench-tested on an ESP32-S3-WROOM-1-N16R8
 # board and tried in one car (CHANGELOG.md, section 2.0.0).
 #
@@ -82,10 +83,10 @@ jobs:
             echo "tag ${GITHUB_REF_NAME} does not match FW_VERSION ${version}"
             exit 1
           fi
-          # A version tag is a claim that the bench test protocol passed: refuse while the changelog says otherwise.
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && grep -qi "not yet bench-tested" CHANGELOG.md; then
-            echo "CHANGELOG.md still says 'not yet bench-tested': run the bench test protocol before tagging"
-            exit 1
+          # A version tag is a claim that the bench test protocol passed: refuse unless the section of this version
+          # in CHANGELOG.md has a status line that names the bench or a car (tools/check_release_status.py).
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            python -I tools/check_release_status.py "${version}"
           fi
           suffix=""
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${BENCH_TESTED}" != "true" ]; then

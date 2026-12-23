@@ -94,7 +94,7 @@ The command names are English. Some old command names still work as aliases, see
 
 ```text
 [stat] mode=alongside the box can=ok audio=ok radio=ok
-[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode) min=10.12V
+[stat] rx=160131 lost=0 errors=0 bus=active volume=40% supply=12.43V (after the diode) min=10.12V overrun=0 dropped=0
 [stat] ignition=1 (0x8E) acc=1 reverse=0 lights=1
 [park] rear=5 front=4 sound=1 front interval=0x18 zones rear 777 front 537
 [stat] can-tx=none sent=0 acked=0 failed=0 refused=0
@@ -108,6 +108,9 @@ The command names are English. Some old command names still work as aliases, see
   Below 6 V the line says `supply=no 12V (x.xxV)`: you are powering the board from USB only.
   `min` = the lowest supply since the start (mean of 200 ms, sampled every 50 ms), e.g. the dip while
   cranking the engine; missing until the board has seen 12 V.
+- At the very end of the line: `overrun` = frames lost in the CAN controller itself (for example during a
+  flash write), `dropped` = 29-bit and remote frames thrown away. The device uses only 11-bit data frames: a
+  bus that carries only 29-bit frames shows `rx=0` and a growing `dropped`. Missing up to 2.5.2.
 - `ignition` shows the raw byte in brackets. On the reference car `0x80` = off, `0x88` = on,
   `0x8E` = engine running (measured: CAN recordings in `firmware/test_data/captures/`).
 - In a program without transmission the `can-tx` line is always `can-tx=none` with zeros.
@@ -419,7 +422,7 @@ reference: `firmware/lib/core/tablet_lines.h` and `firmware/lib/core/api_line.h`
 | Command | What it does |
 |---|---|
 | `car` | Prints one `#car` line with the current state. |
-| `car watch` | Prints one `#car` line at once, then by itself: `#car` after every change (checked every 50 ms, a reverse gear change at once) and at least every 2 s, `#car2` every 1 s, `#key` for every car key event. Stays on until the device restarts. The same lines, byte for byte, go to the Wi-Fi stream [`GET /api/watch`](panel-api.md#get-apiwatch). |
+| `car watch` | Prints one `#car` line at once, then by itself: `#car` after every change (checked every 50 ms, a reverse gear change at once) and at least every 2 s, `#car2` every 1 s, `#key` for every car key event. Stays on until the device restarts. The same lines, byte for byte, go to the Wi-Fi stream [`GET /api/watch`](panel-api.md#get-apiwatch). While nobody reads the port (app closed, tablet still connected) no lines are queued: when reading resumes the current `#car` comes, `#key` events of that time do not. |
 | `api ID METHOD PATH [BODY]` | A panel request over the cable, answered with `#api` lines (below). |
 
 ```text

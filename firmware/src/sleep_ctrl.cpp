@@ -8,6 +8,7 @@
 
 #include "app_state.h"
 #include "audio_out.h"
+#include "can_bus.h"
 #include "config.h"
 #include "console.h"
 #include "net/archive.h"
@@ -48,7 +49,7 @@ static bool canRxPinLow() {
 }
 #endif
 
-void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs) {
+void sleepPoll(bool busAlive, bool accOn, bool holdAwake, bool usbMayHold, uint32_t nowMs) {
 #if SLEEP_ENABLED
     // We do not fall asleep when: the bus is alive, the radio still has ACC, the network asks to stay awake, or a computer
     // is connected to USB (then bench work or logging is in progress and the console must work).
@@ -60,7 +61,24 @@ void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs) {
     drv.audio = app.audioOk;
     drv.radio = app.radioOk;
     const bool rxLow = drv.can ? false : canRxPinLow();
-    if (sleepBusActivity(drv, busAlive, rxLow) || accOn || holdAwake || HWCDC::isPlugged()) {
+    // Working driver without usable frames (wrong bus speed, only 29-bit frames): the controller counters are read
+    // once per second; a change counts as bus activity until the next reading (lib/core/loop_policy.h BusSignWatch).
+    static BusSignWatch signWatch;
+    static uint32_t signReadMs = 0;
+    static bool busSigns = false;
+    static uint8_t signsNoFrames = 0;
+    if (drv.can && (uint32_t)(nowMs - signReadMs) >= 1000) {
+        signReadMs = nowMs;
+        const CanStats cs = canStats();
+        busSigns = signWatch.poll(cs.busErrors + cs.dropped);
+        if (busSigns && !busAlive) {
+            if (signsNoFrames < 255) signsNoFrames++;
+            if (signsNoFrames == 10) conPrintln("[can] the bus is active but no usable frame arrives (wrong bus speed, or only 29-bit frames?)");
+        } else {
+            signsNoFrames = 0;
+        }
+    }
+    if (sleepBusActivity(drv, busAlive, rxLow, busSigns) || accOn || holdAwake || (usbMayHold && HWCDC::isPlugged())) {
         lastActiveMs = nowMs;
         netStopAsked = false;      // falling asleep interrupted: next time we count the time from scratch
         archiveSaveAbort();        // a copy of the CAN archive to flash in progress stops (net/archive.h)

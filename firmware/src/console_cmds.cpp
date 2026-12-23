@@ -90,6 +90,9 @@ static void printStat(uint32_t now) {
     // keep working.
     if (s_supplyMin.have()) conPrintf(" min=%.2fV", vbatcal::apply(s_supplyMin.min(), cal, NET_VBAT_VALID_MIN_V));
 #endif
+    // overrun = frames lost in the CAN controller itself (during a flash write), dropped = 29-bit and remote frames
+    // (only 11-bit data frames are used). At the very end of the line: older tools keep working.
+    conPrintf(" overrun=%lu dropped=%lu", (unsigned long)s.overrun, (unsigned long)s.dropped);
     conPrintln();
     const PowerOutputs& po = decoder.power();
     conPrintf("[stat] ignition=%u (0x%02X) acc=%u reverse=%u lights=%u\n", po.ignition, decoder.ignitionRaw(),
@@ -194,14 +197,18 @@ static tablet::CarWatchState s_carWatchState;   // last check / "#car2" times, r
 static uint32_t s_watchGenSeen = 0;             // last Wi-Fi watch client served with its first lines
 
 // USB: a whole line or nothing (conUsbLine). false = the line did not go to USB although it should have.
+// Nothing is queued while the host does not read (app closed, tablet still connected): the lines would come out old.
+// The current "#car" follows as soon as it reads again (s_carUsbMissed), "#key" events of that time are dropped.
+static bool s_usbReads = true;
 static bool watchEmit(const char* line, int len, bool usb, bool wifi) {
     if (len <= 0) return true;
-    const bool usbOk = !usb || conUsbLine(line, strlen(line));
+    const bool usbOk = !usb || (s_usbReads && conUsbLine(line, strlen(line)));
     if (wifi) watchPushLine(line, strlen(line));   // strlen: a truncated snprintf result is not the length
     return usbOk;
 }
 
 void cmdPollCarWatch(uint32_t now) {
+    if (s_carWatch) s_usbReads = conUsbHostReads(now);
     // Where the lines of this pass go (decision: tablet::watchRoute, host test test_host/tablet_lines.cpp).
     const tablet::WatchRoute route = tablet::watchRoute(s_carWatch, watchActive(), watchGen(), s_watchGenSeen);
     // Car keys: every event as its own line "#key code state" (XP key code before the swap for the radio,
@@ -706,13 +713,15 @@ static void handleTxCommand(const cantx::Parsed& c, uint32_t now, cantx::Source 
         case cantx::Cmd::ARM_OFF:
             decoder.setCanTxArmed(false);          // immediately: the gate refuses, the transmitter is closed
             app.txArmed = false;
-            app.txArmNext = false;
             {
                 // Disarming is ALWAYS saved immediately, also while reversing / sensors active: a short write
                 // is a lesser evil than arming coming back after a reset (review 18.11.2026).
                 txClearPending = false;
-                conPrintf("[cantx] DISARMED immediately%s\n",
-                          settingsClearCanTxTag() == SetResult::OK ? "" : "; flash write FAILED (it may come back after a restart)");
+                // A failed write leaves the arming stored: armNext keeps saying so, and the panel restart from the
+                // home network stays refused (api_handlers.cpp handleRestart).
+                const bool cleared = settingsClearCanTxTag() == SetResult::OK;
+                if (cleared) app.txArmNext = false;
+                conPrintf("[cantx] DISARMED immediately%s\n", cleared ? "" : "; flash write FAILED (it may come back after a restart)");
             }
             if (!canListenOnly()) conPrintln("[cantx] until a restart the controller stays in NORMAL mode with the transmitter closed");
             break;
@@ -927,11 +936,12 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
             audioSetAmp(false);
             statusLed(0, 0, 0);
             conPrintln("[sys] restart now (12 V outputs off, the radio loses ACC)");
-            Serial.flush();
-            // flush() empties the driver buffer, but the last USB packet (the line end) may still wait in the
-            // controller FIFO for the host to poll it; without this pause the ROM boot text followed on the same
-            // line (bench 05.12.2026). The device restarts right after, so the pause blocks nothing.
-            delay(20);
+            // No Serial.flush(): with the transmit timeout 0 (console.cpp) the core's flush() does not wait, it
+            // discards the transmit buffer, so the line or its end could be lost (audit 23.12.2026). The USB
+            // interrupt drains the buffer by itself; the pause gives it and the host time to take the last packet
+            // (without a pause the ROM boot text followed on the same line, bench 05.12.2026). The device restarts
+            // right after, so the pause blocks nothing.
+            delay(50);
             ESP.restart();
         }
     } else if (strcmp(line, "tone") == 0 || strncmp(line, "tone ", 5) == 0) {

@@ -10,6 +10,7 @@
 
 #include "net.h"
 
+#include <esp_ota_ops.h>
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
@@ -19,6 +20,7 @@
 #include "console.h"
 #include "diag_hub.h"
 #include "esp_random.h"
+#include "fault_latch.h"
 #include "net_policy.h"
 #include "ota.h"
 #include "ota_confirm.h"
@@ -69,24 +71,23 @@ static NetPolicyConfig policyConfig() {
 static NetPolicy s_policy(policyConfig());
 
 // ---------- fault-restart counter (RTC memory, survives a software restart and deep sleep) ----------
-// No constructor and no initial values: the .rtc_noinit section is not zeroed at start.
-struct FaultLatch {
-    uint32_t magic;
-    uint8_t count;      // PANIC / INT_WDT / TASK_WDT / WDT restarts since power-on
-    uint8_t blocked;    // 1 = network held back (count >= NET_FAULT_RESETS_MAX)
-};
-static const uint32_t FAULT_MAGIC = 0x46415531;   // "FAU1"
+// No constructor and no initial values: the .rtc_noinit section is not zeroed at start. Rules: lib/core/fault_latch.h.
 static RTC_NOINIT_ATTR FaultLatch s_fault;
 static bool s_blocked = false;
 static bool s_runningSeen = false;      // phase RUNNING has lasted without interruption since s_runningSinceMs
 static uint32_t s_runningSinceMs = 0;
 
 static void clearFaults() {
-    s_fault.magic = FAULT_MAGIC;
-    s_fault.count = 0;
-    s_fault.blocked = 0;
+    s_fault.clear();
     s_blocked = false;
 }
+
+static uint32_t runningSlot() {
+    const esp_partition_t* p = esp_ota_get_running_partition();
+    return p != nullptr ? p->address : 0;
+}
+
+void netNoteProgramSwitch() { s_fault.noteSwitch(runningSlot()); }
 
 // ---------- load (one-second windows, time in microseconds) ----------
 static bool s_loadStarted = false;
@@ -158,11 +159,8 @@ bool netBegin() {
     // 2. Fault-restart counter. BROWNOUT does not count (engine cranking is not a program error).
     esp_reset_reason_t r = esp_reset_reason();
     s_resetReason = (uint8_t)r;
-    if (s_fault.magic != FAULT_MAGIC || r == ESP_RST_POWERON) clearFaults();
-    if (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) {
-        if (s_fault.count < 255) s_fault.count++;
-    }
-    if (s_fault.count >= NET_FAULT_RESETS_MAX) s_fault.blocked = 1;
+    const bool crash = r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT;
+    s_fault.atBoot(r == ESP_RST_POWERON, crash, runningSlot(), NET_FAULT_RESETS_MAX);
     s_blocked = s_fault.blocked != 0;
 
     // Boot number for the panel: it only has to be different after every restart.
@@ -335,9 +333,11 @@ bool netLoop(const NetLoopInputs& in, uint32_t nowMs) {
         s_usbSeenMs = nowMs;
         s_usbEver = true;
     }
-    ni.usbPlugged = s_usbEver && (uint32_t)(nowMs - s_usbSeenMs) < 3000;
+    ni.usbPlugged = in.usbMayHold && s_usbEver && (uint32_t)(nowMs - s_usbSeenMs) < 3000;
     ni.otaActive = otaPendingVerify() || otaRestartPending() || uploading;
-    ni.uploadBusy = uploading;
+    // Only the Wi-Fi upload forces the radio on. A USB upload keeps the device awake (otaActive above) but leaves
+    // the radio as the switch and the hold after crash restarts say (audit 23.12.2026).
+    ni.uploadBusy = otaWifiUploadBusy();
     ni.engineRunning = in.engineRunning;
     ni.clientSeen = diagClientActivity(ni.lastClientMs);
     ni.batteryMeasured = s_lastBatteryV >= NET_VBAT_VALID_MIN_V;
@@ -566,7 +566,7 @@ bool netConsoleCommand(const char* line, bool fromUsb, uint32_t nowMs) {
         SetResult res = settingsSetNetEnabled(false);
         if (res == SetResult::OK) s_netEnabled = false;
         printSetResult(res, "[wifi] disabled (kept after a restart); wifi on enables");
-        if (res == SetResult::OK) noteDuringUpload();
+        if (res == SetResult::OK && otaWifiUploadBusy()) noteDuringUpload();   // during a USB upload Wi-Fi goes off at once
     } else if (strcmp(arg, "newpass") == 0 || strcmp(arg, "nowehaslo") == 0) {   // "nowehaslo": old name, alias
         cmdNewPassword(nowMs);
     } else {

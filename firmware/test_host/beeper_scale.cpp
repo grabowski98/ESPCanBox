@@ -100,6 +100,16 @@ int main() {
         std::printf("tone after the last frame: %ld ms\n", r.toneMs);
         check(r.toneMs <= 400, "no frames: the tone stops after 400 ms at most");
     }
+    // 7. The millisecond counter wraps 49.7 days after the last frame: the old frame must not beep again.
+    {
+        ParkingBeeper b;
+        uint32_t t = 5000;
+        check(run(b, frontAt(2), 1000, true, t).toneMs > 0, "wrap: fresh frames beep");
+        t = 20000;
+        check(run(b, frontAt(2), 1000, false, t).toneMs == 0, "wrap: frames gone = silence");
+        t = 4000;                                           // the same counter values one wrap later
+        check(run(b, frontAt(2), 8000, false, t).toneMs == 0, "wrap: 49.7 days later the old frame does not beep again");
+    }
     // 6. Factory mode (beepWithoutCarRequest = false): without a request from the car, silence.
     {
         BeeperConfig cfg;

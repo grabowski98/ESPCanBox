@@ -14,7 +14,8 @@
 // In the program without network holdAwake is always false and the behaviour is as before.
 // Before sleep, when all conditions are met, it asks netPrepareSleep() (does not wait): as long as the Wi-Fi radio
 // is running, sleep is postponed, at most NET_STOP_WAIT_MS from the first request.
-void sleepPoll(bool busAlive, bool accOn, bool holdAwake, uint32_t nowMs);
+// usbMayHold: false = the battery is low, a USB host does not keep the device awake (lib/core/loop_policy.h UsbHoldSupply).
+void sleepPoll(bool busAlive, bool accOn, bool holdAwake, bool usbMayHold, uint32_t nowMs);
 
 // true if this program startup is a wake-up caused by traffic on the bus.
 bool sleepWokeFromBus();

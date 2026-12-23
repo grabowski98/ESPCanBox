@@ -42,7 +42,7 @@ pominięte i nieudane. Kod wyjścia wynosi 1, jeśli którykolwiek krok się nie
 
 | Krok | Polecenie | Po co |
 |---|---|---|
-| `host_tests` | `bash tools/run_host_tests.sh` (w `firmware/`) | logika `lib/` porównana z wzorcami testowymi; kompilator z `CXX`, domyślnie zig przez `uvx`. Poza CI z `REQUIRE_CAPTURES=1` (nagrania auta wzorcowego są tylko na komputerze opiekuna); na CI uruchomienia na nagraniach są pomijane |
+| `host_tests` | `bash tools/run_host_tests.sh` (w `firmware/`) | logika `lib/` porównana z wzorcami testowymi; kompilator z `CXX`, domyślnie zig przez `uvx`. Poza CI z `REQUIRE_CAPTURES=1` (nagrania auta wzorcowego są tylko na komputerze opiekuna); na CI uruchomienia na nagraniach są pomijane. Potrzebuje Node (test logiki panelu): bez niego krok kończy się błędem |
 | `can_diff_selftest` | `python -I tools/can_diff.py test_data/synthetic/marker_demo.log --selftest` (w `firmware/`) | wyszukiwarka bitów ze strony [Dekodowanie ramek](../make-it-yours/decode.md) nadal znajduje znane bity |
 | `build_envs` | `uvx platformio run -e …` dla wszystkich dziewięciu środowisk (w `firmware/`) | każde środowisko się kompiluje; nic nie jest wgrywane |
 | `check_no_can_tx` | `bash tools/check_no_can_tx.sh` (w `firmware/`, po budowaniu) | `twai_transmit` istnieje tylko w `decoder_tx_wifi` |
@@ -51,7 +51,9 @@ pominięte i nieudane. Kod wyjścia wynosi 1, jeśli którykolwiek krok się nie
 | `check_i18n` | `python -I tools/check_i18n.py --langs en,pl,de,es,ru,uk` (w `firmware/`) | każdy język panelu ma każdy klucz i te same symbole zastępcze |
 | `project_identity` | `python -I tools/set_project_name.py --check` | nazwa w `project.json` zgadza się z programem i panelem |
 | `scan_private` | `python -I tools/scan_private.py .` | brak VIN, e-maila, adresu MAC i nazwy sieci; wartości z lokalnej listy prywatnej (`~/.espcanbox/private_values.txt`, nigdy w repozytorium), jeśli istnieje |
-| `captures_untracked` | `git ls-files firmware/test_data/captures` | git nie śledzi żadnego nagrania auta wzorcowego (nazwy w `.gitignore`) |
+| `captures_untracked` | `git ls-files firmware/test_data/captures` | git nie śledzi tam żadnego pliku poza `README.md` (cały katalog jest w `.gitignore`) |
+| `check_tools_test` | `python -I tools/test_check_tools.py` | same narzędzia sprawdzające, na plikach zrobionych na potrzeby testu |
+| `docs_smoke` | `bash tools/docs_smoke.sh --skip-build` | polecenia ze stron Szybki start, w czystej kopii `firmware/` |
 | `check_excluded` | `python -I tools/check_excluded.py .` | brak plików z listy wykluczeń |
 | `strip_exif` | `python -I tools/strip_exif.py --check .` | brak danych EXIF (na przykład pozycji GPS) w obrazach |
 | `check_provenance` | `python -I tools/check_provenance.py --root .` | każda stała protokołu w kodzie ma wiersz i źródło w `radios/xp-simple-soft/provenance.md` |

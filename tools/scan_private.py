@@ -43,6 +43,7 @@ import hashlib
 import os
 import re
 import sys
+import zipfile
 
 SKIP_DIRS = {".git", ".pio", ".build_host", "__pycache__", ".venv", "node_modules", "site"}
 
@@ -84,6 +85,25 @@ CLASSES = {
 HASHED = []   # private values live in a local list, not in the repository (see private_list_path)
 
 STRINGS_RE = re.compile(rb"[\x20-\x7e]{4,}")
+WIDE_RE = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")   # the same text as UTF-16LE inside a binary file
+ZIP_MEMBER_MAX = 64 * 1024 * 1024                   # a larger archive member is reported, not read
+
+
+def utf16_text(data):
+    """Text of a UTF-16 file (PowerShell 5 writes logs this way), or None. With a byte order mark, or without one
+    when nearly every second byte is zero."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", "replace")
+    head = data[:4096]
+    if len(head) < 8:
+        return None
+    odd = head[1::2].count(0) / max(1, len(head[1::2]))
+    even = head[0::2].count(0) / max(1, len(head[0::2]))
+    if odd > 0.6 and even < 0.1:
+        return data.decode("utf-16-le", "replace")
+    if even > 0.6 and odd < 0.1:
+        return data.decode("utf-16-be", "replace")
+    return None
 
 
 def h(text):
@@ -207,18 +227,46 @@ class Scanner:
             print("ERROR %s: cannot read (%s)" % (path, e))
             self.errors += 1
             return
+        self.scan_bytes(path, data)
+        # ZIP containers (3MF, docx ...): the members are compressed, so their text is invisible above.
+        try:
+            is_zip = zipfile.is_zipfile(path)
+        except OSError:
+            is_zip = False
+        if is_zip:
+            try:
+                with zipfile.ZipFile(path) as z:
+                    for info in z.infolist():
+                        inner = "%s!%s" % (path, info.filename)
+                        self.check_text(inner, "name", os.path.basename(info.filename.rstrip("/")))
+                        if info.is_dir():
+                            continue
+                        if info.file_size > ZIP_MEMBER_MAX:
+                            print("ERROR %s: archive member too large to scan (%d bytes)" % (inner, info.file_size))
+                            self.errors += 1
+                            continue
+                        self.scan_bytes(inner, z.read(info))
+            except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError) as e:
+                print("ERROR %s: cannot read the archive (%s)" % (path, e))
+                self.errors += 1
+
+    def scan_bytes(self, path, data):
         text = None
         if b"\x00" not in data:
             try:
                 text = data.decode("utf-8")
             except UnicodeDecodeError:
                 text = None
+        else:
+            text = utf16_text(data)
         if text is not None:
             for no, line in enumerate(text.splitlines(), 1):
                 self.check_text(path, str(no), line)
         else:
             for m in STRINGS_RE.finditer(data):
                 self.check_text(path, "@%d" % m.start(), m.group(0).decode("ascii"))
+            for m in WIDE_RE.finditer(data):
+                self.check_text(path, "@%dw" % m.start(), m.group(0).decode("utf-16-le"))
 
     def scan(self):
         if os.path.isfile(self.root):

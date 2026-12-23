@@ -212,6 +212,9 @@ void otaNoteCarBusy(bool carBusy);
 // ---------- any task (volatile variables, no locks, no waiting) ----------
 
 bool otaBusy();                     // a file upload is in progress (over Wi-Fi or over the USB console)
+// Only the upload over Wi-Fi. For the Wi-Fi policy (net.cpp): an upload over USB must not switch the radio on when
+// the network is off ("wifi off") or held after crash restarts, because USB is then the repair path.
+bool otaWifiUploadBusy();
 bool otaPendingVerify();            // the running firmware awaits confirmation (and it has not been given up)
 OtaImgState otaRunningState();      // state remembered at start, changed on confirmation
 

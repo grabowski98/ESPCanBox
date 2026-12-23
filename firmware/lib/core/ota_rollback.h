@@ -45,6 +45,27 @@ Decision decide(const Inputs& in, const FwIdent& running);
 
 }  // namespace rollback
 
+// Length in bytes of an ESP32 application image, from its headers: a 24-byte header (magic 0xE9, number of segments
+// in byte 1, byte 23 = a SHA-256 is appended), then per segment an 8-byte header (address, length) and the data,
+// then a checksum in the last byte of a 16-byte block, then 32 bytes of SHA-256 when appended.
+// 'read(offset, buf, n)' as below. 0 = not an image, a read error, or longer than 'limit' (the slot size).
+template <class Read>
+uint32_t espImageLength(Read read, uint32_t limit) {
+    uint8_t h[24];
+    if (limit < sizeof(h) || !read(0u, h, sizeof(h)) || h[0] != 0xE9 || h[1] == 0 || h[1] > 16) return 0;
+    uint32_t off = sizeof(h);
+    for (uint8_t i = 0; i < h[1]; i++) {
+        uint8_t s[8];
+        if (limit - off < sizeof(s) || !read(off, s, sizeof(s))) return 0;
+        off += sizeof(s);
+        const uint32_t len = (uint32_t)s[4] | (uint32_t)s[5] << 8 | (uint32_t)s[6] << 16 | (uint32_t)s[7] << 24;
+        if (len > limit - off) return 0;
+        off += len;
+    }
+    const uint32_t tail = 16u - (off & 15u) + (h[23] == 1 ? 32u : 0u);
+    return tail > limit - off ? 0 : off + tail;
+}
+
 // Scan of a program slot for the FwIdent marker, one chunk per step(). 'read(offset, buf, n)' reads n bytes of the
 // slot; false = read error (the scan ends as FAILED). DONE: the whole slot was read or the marker was found.
 class SlotScan {

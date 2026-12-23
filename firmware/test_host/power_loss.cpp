@@ -274,6 +274,24 @@ int main(int argc, char** argv) {
         check(!o.ignition && o.acc, "after the mode is turned off: the old gap > 1 s switches off the ignition, ACC waits 2.5 s");
     }
 
+    // --- the millisecond counter wraps 49.7 days after the last frame: the old frame must not come back ---
+    {
+        PowerPolicy p;
+        p.onBodyState(body(0x88, true), 5000);
+        p.onLights(true, 5000);
+        PowerOutputs o = p.update(5000);
+        check(o.ignition && o.reverse && o.illumination, "wrap: fresh frames give ignition, reverse and lights");
+        p.update(20000);                                    // starts the 2.5 s ACC switch-off delay
+        o = p.update(23000);
+        check(!o.ignition && !o.acc && !o.reverse, "wrap: frames gone for 15 s = everything off");
+        bool back = false;
+        for (uint32_t t = 4000; t <= 12000; t += 10) {      // the same counter values one wrap later
+            o = p.update(t);
+            if (o.ignition || o.acc || o.reverse || o.illumination) back = true;
+        }
+        check(!back, "wrap: 49.7 days later the old frame does not look fresh again (no ACC, no reverse)");
+    }
+
     // --- capture from the car ---
     if (argc > 1) {
         long frames = 0, accChanges = 0;

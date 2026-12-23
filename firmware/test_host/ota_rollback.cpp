@@ -180,6 +180,58 @@ static void testScan() {
     }
 }
 
+// A small foreign image written over a longer program of this project: the marker behind it must not be found.
+static void testImageLength() {
+    std::printf("--- length of the image in a slot ---\n");
+    auto image = [](std::vector<uint32_t> segs, bool sha) {
+        std::vector<uint8_t> v(24, 0);
+        v[0] = 0xE9; v[1] = (uint8_t)segs.size(); v[23] = sha ? 1 : 0;
+        for (uint32_t n : segs) {
+            v.insert(v.end(), {0, 0, 0, 0x3C, (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16), (uint8_t)(n >> 24)});
+            v.insert(v.end(), n, 0x11);
+        }
+        v.push_back(0);
+        while (v.size() % 16) v.push_back(0);
+        if (sha) v.insert(v.end(), 32, 0x22);
+        return v;
+    };
+    auto length = [](const std::vector<uint8_t>& s) {
+        return espImageLength([&](uint32_t o, uint8_t* b, size_t n) {
+            if (o + n > s.size()) return false;
+            std::memcpy(b, s.data() + o, n);
+            return true;
+        }, (uint32_t)s.size());
+    };
+    bool all = true;
+    for (uint32_t n = 100; n < 140; n++)
+        for (int sha = 0; sha < 2; sha++) {
+            std::vector<uint8_t> v = image({n, 4000}, sha == 1);
+            const uint32_t want = (uint32_t)v.size();
+            v.resize(16384, 0xFF);
+            all = all && length(v) == want;
+        }
+    check(all, "length = headers, segments, checksum block and SHA-256, every alignment");
+
+    const FwIdent id = makeIdent("2.0.0", 1, 1, 1);
+    std::vector<uint8_t> slot = makeSlot(64 * 1024, 40000, id);        // the older, longer program with its marker
+    std::vector<uint8_t> small = image({3000, 8000}, true);
+    std::memcpy(slot.data(), small.data(), small.size());
+    Reader r{&slot};
+    uint8_t buf[4096];
+    SlotScan sc(FW_IDENT_MAGIC);
+    sc.start((uint32_t)slot.size());
+    runScan(sc, r, buf, sizeof(buf));
+    check(sc.found(), "whole slot: the old marker behind the foreign image is found (the defect)");
+    sc.start(length(slot));
+    runScan(sc, r, buf, sizeof(buf));
+    check(sc.state() == SlotScan::State::DONE && !sc.found(), "up to the end of the image: no marker, no way back to a foreign program");
+
+    std::vector<uint8_t> bad = image({3000}, false);
+    bad[28] = 0xFF; bad[31] = 0x7F;                                    // segment longer than the slot
+    check(length(bad) == 0 && length(std::vector<uint8_t>(5000, 0xFF)) == 0 && length(std::vector<uint8_t>(10, 0xE9)) == 0,
+          "broken headers, an erased slot, a slot too small: 0");
+}
+
 // Confirmation of a freshly uploaded program (lib/core/ota_confirm.h), with the limits of src/net/ota.h.
 static void testConfirm() {
     using namespace otaconfirm;
@@ -234,6 +286,7 @@ int main() {
     testConfirm();
     testDecide();
     testScan();
+    testImageLength();
     std::printf("ota_rollback: %d checks, %d errors\n", checks, failures);
     return failures ? 1 : 0;
 }

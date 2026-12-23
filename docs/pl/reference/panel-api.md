@@ -277,7 +277,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
          "loopBusyPct":7,"cpu0Pct":12,"loopMaxUs":1840,"loopsPerSec":992,
          "stackLoopFree":5120,"stackHttpFree":4368,"stackWifiFree":2210,"stackWatchFree":2600,"tempC":41.5,
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
- "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
+ "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"dropped":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
  "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
          "batteryPoint":"after_diode","batteryV":13.21,"batteryRailV":13.21,"vbatCal":0,"outsideTempC":6.5,
@@ -321,6 +321,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
 | `cpu0Pct` | liczba 0..100 | obciążenie rdzenia 0 (Wi-Fi, dźwięk, serwer WWW) |
 | `loopMaxUs` | liczba, µs | najdłuższy przebieg pętli głównej w ostatniej pełnej sekundzie, razem z przerwą 1 ms; w spoczynku ok. 1000..2000 |
 | `loopsPerSec` | liczba | przebiegi pętli głównej w ostatniej pełnej sekundzie (w spoczynku ok. 1000) |
+| `carProfile` | tekst | identyfikator używanego profilu auta (jak `active.car` w `/api/profile`; do 2.5.2 brak pola). Strona zna nazwy ramek i ramki VIN tylko jednego profilu |
 | `stackLoopFree`, `stackHttpFree`, `stackWifiFree` | liczba, bajty | najmniejszy zapas stosu pętli głównej, zadania WWW i zadania Wi-Fi od startu |
 | `stackWatchFree` | liczba, bajty | najmniejszy zapas stosu zadania wysyłającego `/api/watch` od startu (0 = brak zadania) |
 | `tempC` | liczba z 1 miejscem po przecinku albo `null` | temperatura układu ESP32; `null`, gdy odczyt się nie udał (czujnik obejmuje 10..50 °C) |
@@ -338,6 +339,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
 | `rx` | liczba | ramki odebrane od startu |
 | `missed` | liczba | ramki zgubione, bo kolejka sterownika była pełna (pętla główna nie nadążyła) |
 | `overrun` | liczba | ramki zgubione w samym kontrolerze CAN (przerwanie nie mogło się wykonać, na przykład w czasie zapisu do flash przy aktualizacji) |
+| `dropped` | liczba | odrzucone ramki 29-bitowe i zdalne (urządzenie używa tylko 11-bitowych ramek danych); nie liczą się do `rx`; do 2.5.2 brak pola |
 | `busErrors` | liczba | błędy magistrali widziane przez kontroler |
 | `framesPerSec` | liczba | ramki przyjęte w ostatniej pełnej sekundzie (auto wzorcowe: ok. 218, zmierzone) |
 | `busAlive` | wartość logiczna | ramka w ostatniej sekundzie |
@@ -883,7 +885,9 @@ Odpowiedź: `{"queued":true,"restartInMs":1500}`. `restartInMs` to NAJKRÓTSZY c
 auto zacznie potrzebować urządzenia albo radio ma ACC (zapłon), restart czeka do końca tego stanu
 (do wyłączenia zapłonu). Błędy: `409 car_busy`, `409 ota_pending` (restart przed potwierdzeniem
 cofnąłby nowy program: do tego służy `/api/ota/rollback`), `409 restart_pending`, `401`,
-`403 ap_only`, `429`, `503 not_ready`, `503 busy`.
+`403 ap_only`, `429`, `503 not_ready`, `503 busy`. `403 ap_only` przychodzi też przy `wifi lan on`,
+gdy uzbrojenie nadawania CAN jest zapisane, ale jeszcze nie działa: taki restart by je włączył,
+więc urządzenie przyjmuje go tylko z własnej sieci.
 
 Przed restartem urządzenie wyłącza wyjścia 12 V. W trybie `decoder` radio traci ACC na czas startu
 (ok. 1..2 s, nie zmierzono). Po restarcie zmienia się `boot`. Sieć urządzenia startuje od nowa:
@@ -1145,7 +1149,7 @@ pętli głównej. Migawkę wypełnia `firmware/src/app_status.cpp`.
 | `sys.uptimeMs` | `millis()` w chwili odpowiedzi |
 | `sys.resetReason` | `s.resetReason` (`esp_reset_reason_t` 0..15) jako nazwa: 0 `unknown`, 1 `poweron`, 2 `ext`, 3 `sw`, 4 `panic`, 5 `int_wdt`, 6 `task_wdt`, 7 `wdt`, 8 `deepsleep`, 9 `brownout`, 10 `sdio`, 11 `usb`, 12 `jtag`, 13 `efuse`, 14 `pwr_glitch`, 15 `cpu_lockup` |
 | `sys.heapFree`, `heapMin`, `heapLargest` | `ESP.getFreeHeap()`, `ESP.getMinFreeHeap()`, `ESP.getMaxAllocHeap()` |
-| `sys.stackLoopFree`, `stackHttpFree` | `uxTaskGetStackHighWaterMark(loopTaskHandle)` i `(NULL)`; na tym porcie wynik jest w bajtach |
+| `sys.stackLoopFree`, `stackHttpFree` | `uxTaskGetStackHighWaterMark(loopTaskHandle)` i `(NULL)` odczytane w zadaniu WWW (przez USB: jego ostatnia wartość, 0 przed pierwszym żądaniem po Wi-Fi); na tym porcie wynik jest w bajtach |
 | `sys.tempC` | `temperatureRead()`; NaN daje `null` |
 | `sys.otaState`, `otaBusy`, `restartPending`, `hubDrops` | `otaRunningState()`, `otaBusy()`, `otaRestartPending()`, `diagDrops()` |
 | `sys.clientAp` | `httpPeerIsAp(req)` w chwili zapytania (nie z migawki) |

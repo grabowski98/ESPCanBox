@@ -88,9 +88,30 @@ inline bool outputsAllowed(bool decoderMode, const DriverInit& d, bool profileAl
 // keeps the pin HIGH (recessive, plus the pull-up). Result: awake in the safe state while the bus is active,
 // asleep while it is silent, one wake-up per period of bus activity (as with a working driver).
 // rxPinLow is ignored with a working driver (its frames are the better source).
-inline bool sleepBusActivity(const DriverInit& d, bool busAlive, bool rxPinLow) {
-    return busAlive || (!d.can && rxPinLow);
+// busSigns: a working driver that receives no usable frame although the bus is electrically active (wrong bus
+// speed: the controller counts bus errors; or only 29-bit / remote frames, which canReceive() drops). Without it
+// the same sleep / wake loop came back for the whole drive (audit 23.12.2026). See BusSignWatch below.
+inline bool sleepBusActivity(const DriverInit& d, bool busAlive, bool rxPinLow, bool busSigns = false) {
+    return busAlive || busSigns || (!d.can && rxPinLow);
 }
+
+// Signs of an electrically active bus without usable frames: the sum of two controller counters (bus errors and
+// dropped 29-bit / remote frames), read by the caller about once per second. poll() = the sum changed since the
+// previous reading. The first reading only stores the value. A counter that stands still (silent bus, or a
+// controller that counts nothing) gives false, so the device sleeps exactly as before.
+class BusSignWatch {
+public:
+    bool poll(uint32_t count) {
+        const bool changed = have_ && count != last_;
+        have_ = true;
+        last_ = count;
+        return changed;
+    }
+
+private:
+    uint32_t last_ = 0;
+    bool have_ = false;
+};
 
 // Deep sleep only with 12 V present. Powered from USB alone (bench, or a tablet as the USB host) sleeping makes no
 // sense: the board vanishes from USB, and with no car bus nothing (ext0 on CAN RX) would wake it again. A PC keeps
@@ -103,6 +124,33 @@ inline bool sleepBusActivity(const DriverInit& d, bool busAlive, bool rxPinLow) 
 inline bool sleepPowerAllows(bool haveDivider, float supplyV, float validMinV) {
     return !haveDivider || supplyV >= validMinV;
 }
+
+// A USB host keeps the device awake, but a parked car must not lose its battery to a tablet that stays connected:
+// when 12 V is present and stays below 'minV' for HOLD_MS, USB no longer counts (the same threshold as for a panel
+// client, NET_MIN_RAIL_V). Without 12 V (bench, below validMinV) or without a divider USB always counts.
+// A short dip (cranking) changes nothing. poll() = USB may keep the device awake.
+class UsbHoldSupply {
+public:
+    static const uint32_t HOLD_MS = 30000;
+
+    bool poll(bool haveDivider, float supplyV, float validMinV, float minV, uint32_t nowMs) {
+        const bool low = haveDivider && supplyV >= validMinV && supplyV < minV;
+        if (!low) {
+            low_ = false;
+        } else if (!low_) {
+            low_ = true;
+            sinceMs_ = nowMs;
+            held_ = false;
+        } else if ((uint32_t)(nowMs - sinceMs_) >= HOLD_MS) {
+            held_ = true;      // latched until the voltage is back: no wrap of the counter can clear it
+        }
+        return !(low_ && held_);
+    }
+
+private:
+    bool low_ = false, held_ = false;
+    uint32_t sinceMs_ = 0;
+};
 
 // Amplifier (pin SD): may be woken only when every driver is up.
 inline bool ampAllowed(const DriverInit& d) { return d.allOk(); }
@@ -128,10 +176,14 @@ inline LedRgb ledWireColour(uint8_t r, uint8_t g, uint8_t b, bool swapRG) {
 
 // App link for the LED: a line from the app over USB (it sends "car watch" every 2 s, also "api ...") or a panel
 // request with the password over Wi-Fi within the last 'windowMs'. 'lastMs' may be newer than 'nowMs' (written by
-// another task or later in the same pass): a negative age counts as 0.
+// another task or later in the same pass): a negative age down to -APP_LINK_AHEAD_MS counts as 0. A larger negative age
+// is a stamp older than 2^31 ms (24.9 days without any line): not recent (before, the link looked alive again for the
+// next 24.9 days; audit 23.12.2026).
 const uint32_t APP_LINK_MS = 5000;
+const int32_t APP_LINK_AHEAD_MS = 60000;
 inline bool appLinkRecent(bool seen, uint32_t lastMs, uint32_t nowMs, uint32_t windowMs = APP_LINK_MS) {
     if (!seen) return false;
     const int32_t age = (int32_t)(nowMs - lastMs);
-    return age < 0 || (uint32_t)age < windowMs;
+    if (age < 0) return age >= -APP_LINK_AHEAD_MS;
+    return (uint32_t)age < windowMs;
 }

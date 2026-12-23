@@ -1,4 +1,11 @@
 ### net_policy
+OK    crash counter: power-on clears random content
+OK    crash counter: own crash counts
+OK    crash counter: second own crash holds the network
+OK    crash counter: three rejected updates do not count against the old program
+OK    crash counter: the same when the new program got further before the crash
+OK    crash counter: only the first start after the switch is excused
+OK    crash counter: a confirmed new program that keeps crashing is held
 OK    car awake: Wi-Fi on, no hold
 OK    the user switch turns Wi-Fi off
 OK    ACC alone = car awake

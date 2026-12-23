@@ -18,6 +18,11 @@ PowerOutputs PowerPolicy::update(uint32_t nowMs) {
     // a flash write the CAN controller loses some frames; switching the ignition off with a frame with byte 1 = 80
     // works the same in both modes (it is the frame content, not its absence).
     uint32_t timeoutMs = lossTolerant_ ? cfg_.lossTolerantTimeoutMs : cfg_.frameTimeoutMs;
+    // A frame older than both limits is forgotten: otherwise its stamp looked fresh again for the length of the
+    // limit after every wrap of the millisecond counter (49.7 days awake; audit 23.12.2026).
+    const uint32_t forgetMs = cfg_.lossTolerantTimeoutMs > cfg_.frameTimeoutMs ? cfg_.lossTolerantTimeoutMs : cfg_.frameTimeoutMs;
+    if (haveFrame_ && (uint32_t)(nowMs - lastFrameMs_) > forgetMs) haveFrame_ = false;
+    if (haveLights_ && (uint32_t)(nowMs - lastLightsMs_) > forgetMs) haveLights_ = false;
     bool fresh = haveFrame_ && (uint32_t)(nowMs - lastFrameMs_) <= timeoutMs;
     out.ignition = fresh && vehicle::ignitionOn(last_);
 

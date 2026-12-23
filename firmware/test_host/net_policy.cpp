@@ -5,7 +5,9 @@
 //       lib/core/net_policy.cpp -o .build_host/net_policy.exe
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
+#include "fault_latch.h"
 #include "net_policy.h"
 
 static int failures = 0;
@@ -321,7 +323,40 @@ static void testSta(uint32_t t0, const char* label) {
     check(pulses == 0, name);
 }
 
+// Crash counter that holds the network (lib/core/fault_latch.h): two program slots, MAX = NET_FAULT_RESETS_MAX.
+static void testFaultLatch() {
+    const uint32_t A = 0x10000, B = 0x340000;
+    const uint8_t MAX = 2;
+    FaultLatch f;
+    std::memset(&f, 0xA5, sizeof(f));                      // RTC memory after power-on: random
+    f.atBoot(true, false, A, MAX);
+    check(f.count == 0 && !f.blocked && f.switched == 0, "crash counter: power-on clears random content");
+    f.atBoot(false, true, A, MAX);
+    check(f.count == 1 && !f.blocked, "crash counter: own crash counts");
+    f.atBoot(false, true, A, MAX);
+    check(f.count == 2 && f.blocked == 1, "crash counter: second own crash holds the network");
+    f.atBoot(true, false, A, MAX);
+    for (int i = 0; i < 3; i++) {                          // A uploads B, B crashes at its first start, back to A
+        f.noteSwitch(A);
+        f.atBoot(false, true, A, MAX);                     // B died before it could count anything
+    }
+    check(f.count == 0 && !f.blocked, "crash counter: three rejected updates do not count against the old program");
+    f.noteSwitch(A);
+    f.atBoot(false, false, B, MAX);                        // B starts, runs its setup(), then crashes
+    f.atBoot(false, true, A, MAX);
+    check(f.count == 0 && f.switched == 0, "crash counter: the same when the new program got further before the crash");
+    f.atBoot(false, true, A, MAX);
+    check(f.count == 1, "crash counter: only the first start after the switch is excused");
+    f.clear();
+    f.noteSwitch(A);
+    f.atBoot(false, false, B, MAX);
+    f.atBoot(false, true, B, MAX);
+    f.atBoot(false, true, B, MAX);
+    check(f.blocked == 1, "crash counter: a confirmed new program that keeps crashing is held");
+}
+
 int main() {
+    testFaultLatch();
     testBasic();
     testLinger(1000, "standby");
     testLinger(0xFFFFFFFFu - 30000, "standby with millis wrapping");

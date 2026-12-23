@@ -29,6 +29,7 @@
 #include "beep_tone.h"
 #include "can_bus.h"
 #include "can_tx_arm.h"
+#include "candump.h"
 #include "config.h"
 #include "console.h"
 #include "console_cmds.h"
@@ -93,10 +94,11 @@ void handleFrame(const CanFrame& f, uint32_t now, bool fromBus, bool usbPaste) {
     if (fromBus) archiveOnFrame(f, now);   // CAN archive in PSRAM: only bus traffic (empty without network)
     if (app.dumpCan) {                         // line format as in sniffer logs: can0 ID#DATA
         // USB only: approx. 218 lines per second would push all other lines out of the panel.
-        conUsbPrintf("(%lu.%03lu) can0 %03lX#", (unsigned long)(now / 1000), (unsigned long)(now % 1000),
-                     (unsigned long)f.id);
-        for (uint8_t i = 0; i < f.len; i++) conUsbPrintf("%02X", f.data[i]);
-        conUsbPrintln();
+        // One buffer, one write: whole or not at all. Written in pieces, a full USB buffer dropped single pieces
+        // and a valid looking line with wrong data came out (audit 23.12.2026). A line that does not fit is lost.
+        char line[CANDUMP_LINE_MAX];
+        const unsigned n = formatCandumpLine(line, sizeof(line), f, now);
+        if (n) conUsbLine(line, n);
     }
     decoder.onCanFrame(f, now, fromBus, usbPaste);   // all the logic: buttons, data for the radio, sensors, ignition
 }
@@ -348,7 +350,18 @@ void loop() {
 
     // --- network: everything below is empty in the program without network and disappears at compile time ---
     if (netStatusDue(now)) appPublishStatus(now, busAlive, out);
+    // A USB host (tablet) keeps the device awake only while the battery is not low (loop_policy.h). Once per second.
+    static UsbHoldSupply usbSupply;
+    static uint32_t usbSupplyMs = 0;
+    static bool usbMayHold = true;
+    if ((uint32_t)(now - usbSupplyMs) >= 1000) {
+        usbSupplyMs = now;
+        const bool may = usbSupply.poll(HAS_VBAT_DIVIDER, cmdSupplyVolts(now), NET_VBAT_VALID_MIN_V, NET_MIN_RAIL_V, now);
+        if (usbMayHold && !may) conPrintln("[sleep] low battery: a USB connection no longer keeps the device awake");
+        usbMayHold = may;
+    }
     NetLoopInputs ni;
+    ni.usbMayHold = usbMayHold;
     ni.busAlive = busAlive;
     // ACC counts for the network only with real bus traffic in the last 5 s
     // (frames pasted from the panel do not extend the awake time or Wi-Fi).
@@ -368,7 +381,7 @@ void loop() {
         ESP.restart();
     }
 
-    sleepPoll(busAlive, po.acc, hold, now);
+    sleepPoll(busAlive, po.acc, hold, usbMayHold, now);
     // Last call before yielding the processor. It may write the otadata sector (confirmation or rollback of an
     // update), which stops both cores: not while the CAN transmitter window is open, like netLoop above.
     if (!txWindowOpen()) netConfirmHealthy(now);

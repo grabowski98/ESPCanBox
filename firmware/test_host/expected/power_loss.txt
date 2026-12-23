@@ -17,6 +17,9 @@ OK    tolerant mode: a 4.9 s gap of 036 does not switch off ILL
 OK    tolerant mode: a gap of 036 > 5 s switches off ILL, the ignition stays
 OK    tolerant mode: a 2 s gap keeps the ignition
 OK    after the mode is turned off: the old gap > 1 s switches off the ignition, ACC waits 2.5 s
+OK    wrap: fresh frames give ignition, reverse and lights
+OK    wrap: frames gone for 15 s = everything off
+OK    wrap: 49.7 days later the old frame does not look fresh again (no ACC, no reverse)
      0F6 frames: 941, ACC changes: 2
 OK    mode off: the car capture matches the old logic every 1 ms
 

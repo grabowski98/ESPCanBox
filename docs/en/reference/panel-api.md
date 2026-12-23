@@ -273,7 +273,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
          "loopBusyPct":7,"cpu0Pct":12,"loopMaxUs":1840,"loopsPerSec":992,
          "stackLoopFree":5120,"stackHttpFree":4368,"stackWifiFree":2210,"stackWatchFree":2600,"tempC":41.5,
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
- "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
+ "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"dropped":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
  "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
          "batteryPoint":"after_diode","batteryV":13.21,"batteryRailV":13.21,"vbatCal":0,"outsideTempC":6.5,
@@ -317,6 +317,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
 | `cpu0Pct` | number 0..100 | load of core 0 (Wi-Fi, sound, web server) |
 | `loopMaxUs` | number, µs | longest main loop pass in the last full second, including the 1 ms pause; at rest about 1000..2000 |
 | `loopsPerSec` | number | main loop passes in the last full second (at rest about 1000) |
+| `carProfile` | string | id of the car profile in use (as `active.car` in `/api/profile`; missing up to 2.5.2). The page knows the frame names and VIN frames of one profile only |
 | `stackLoopFree`, `stackHttpFree`, `stackWifiFree` | number, bytes | smallest stack headroom of the main loop, the web task and the Wi-Fi task since start |
 | `stackWatchFree` | number, bytes | smallest stack headroom of the `/api/watch` sender task since start (0 = no task) |
 | `tempC` | number with 1 decimal or `null` | ESP32 chip temperature; `null` when the reading failed (the sensor covers 10..50 °C) |
@@ -334,6 +335,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
 | `rx` | number | frames received since start |
 | `missed` | number | frames lost because the driver queue was full (the main loop did not keep up) |
 | `overrun` | number | frames lost in the CAN controller itself (the interrupt could not run, for example during a flash write in an update) |
+| `dropped` | number | 29-bit and remote frames thrown away (the device uses only 11-bit data frames); not counted in `rx`; missing up to 2.5.2 |
 | `busErrors` | number | bus errors seen by the controller |
 | `framesPerSec` | number | frames accepted in the last full second (reference car: about 218, measured) |
 | `busAlive` | boolean | a frame within the last second |
@@ -878,7 +880,9 @@ Answer: `{"queued":true,"restartInMs":1500}`. `restartInMs` is the SHORTEST time
 starts to need the device meanwhile, or the radio has ACC (ignition), the restart waits until that
 state ends (until the ignition is off). Errors: `409 car_busy`, `409 ota_pending` (a restart before
 confirmation would roll the new program back: use `/api/ota/rollback` for that),
-`409 restart_pending`, `401`, `403 ap_only`, `429`, `503 not_ready`, `503 busy`.
+`409 restart_pending`, `401`, `403 ap_only`, `429`, `503 not_ready`, `503 busy`. `403 ap_only` comes
+also with `wifi lan on` when CAN transmit arming is saved but not active yet: such a restart would
+activate it, so it is accepted only from the device's own network.
 
 Before the restart the device switches off the 12 V outputs. In `decoder` mode the radio loses
 ACC for the time of the start (about 1..2 s, not measured). After the restart `boot` changes.
@@ -1144,7 +1148,7 @@ the main loop. The snapshot is filled by `firmware/src/app_status.cpp`.
 | `sys.uptimeMs` | `millis()` at the moment of the answer |
 | `sys.resetReason` | `s.resetReason` (`esp_reset_reason_t` 0..15) as a name: 0 `unknown`, 1 `poweron`, 2 `ext`, 3 `sw`, 4 `panic`, 5 `int_wdt`, 6 `task_wdt`, 7 `wdt`, 8 `deepsleep`, 9 `brownout`, 10 `sdio`, 11 `usb`, 12 `jtag`, 13 `efuse`, 14 `pwr_glitch`, 15 `cpu_lockup` |
 | `sys.heapFree`, `heapMin`, `heapLargest` | `ESP.getFreeHeap()`, `ESP.getMinFreeHeap()`, `ESP.getMaxAllocHeap()` |
-| `sys.stackLoopFree`, `stackHttpFree` | `uxTaskGetStackHighWaterMark(loopTaskHandle)` and `(NULL)`; on this port the result is in bytes |
+| `sys.stackLoopFree`, `stackHttpFree` | `uxTaskGetStackHighWaterMark(loopTaskHandle)` and `(NULL)` read in the web task (over USB: its last value, 0 before the first Wi-Fi request); on this port the result is in bytes |
 | `sys.tempC` | `temperatureRead()`; NaN gives `null` |
 | `sys.otaState`, `otaBusy`, `restartPending`, `hubDrops` | `otaRunningState()`, `otaBusy()`, `otaRestartPending()`, `diagDrops()` |
 | `sys.clientAp` | `httpPeerIsAp(req)` at the moment of the request (not from the snapshot) |

@@ -8,17 +8,33 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-23
+
+Fixes from three reviews of the code: transmit gate, updates, USB, sleep and the web panel. Two new fields in the
+status, nothing removed or renamed.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass. On a v2 board without a car:
+start, panel over USB, live lines with nobody reading the port, copy of the CAN archive to flash, restart, and an update
+over USB with Wi-Fi off. Not tried on a board: the panel over Wi-Fi, a power cut during an update, the changes of the
+transmit gate. Nothing was checked in a car.
+
 ### Added
 - Release signature, first step: `tools/release_sign.py` signs `SHA256SUMS` of a release (`SHA256SUMS.sig`, ECDSA P-256)
   with a key that is neither in the repository nor on GitHub, and checks a downloaded release. The device does not
   check it yet. How it works, your own keys and a lost key: `docs/en/safety/signed-releases.md`.
-
-**Status: tried on a computer only.** Host tests pass and every environment compiles; not on a board, not in a car.
+- `/api/status`: `sys.carProfile` (id of the car profile in use) and `can.dropped` (29-bit and remote frames thrown
+  away). The `stat` line that starts with `rx=` ends with `overrun=` and `dropped=`. Everything before them is unchanged.
 
 ### Security
 - Transmit gate: a frame pasted on the USB console no longer satisfies a transmit condition. Ignition, bus traffic and
   the state frames (`260`, `361`, `126`, `227`) must come from the CAN controller, as `docs/en/safety/transmit.md` says;
   before, only frames pasted in the panel were refused. Pasted frames still drive everything else as before.
+- With transmit arming saved but not active yet, `POST /api/restart` from the home network is refused (`403 ap_only`):
+  that restart would activate it. From the device's own network it works as before; the panel disables both buttons.
+- `merge_image.py` refuses a transmit image also by its content (the identity marker), whatever the environment is
+  called, and every name that contains `tx`.
+- When the stored transmit arming cannot be cleared, a program switch asked for by the user is refused (step `flash`,
+  detail `cantx`), so the other program never starts armed. The automatic return after a failed start still happens.
 - A mistyped command on USB (for example `wfi pass ...`) no longer lands with its text, and so with the password, in the
   log of the web panel. The text is printed on USB only.
 
@@ -44,6 +60,46 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 - `cantx reset` after `transmit error counter` says that only a restart clears the counter of the controller.
 - Panel, CAN tab on a wide window: the live view ends inside the window again (the status tiles had pushed its last
   rows, the newest frames, below the edge). Checked in a browser with `mock_device.py`; test in `panel_logic`.
+- Sleep: with a working CAN driver that gets no usable frame from an active bus (wrong bus speed, or only 29-bit
+  frames) the device no longer sleeps and wakes again every 30 to 60 s for the whole drive. Bus errors and dropped
+  29-bit frames now count as bus activity, and one `[can] the bus is active but no usable frame arrives` line is
+  printed. A silent bus sleeps as before.
+- `dump` on USB: a `can0 ID#DATA` line is sent whole or not at all. Before, it went out in up to ten pieces, and with
+  a full USB buffer a valid looking line with wrong data could come out. The line format is unchanged.
+- A firmware upload over USB no longer switches Wi-Fi on when the network is off or held after crash restarts.
+- ACC, reverse, lights and the parking beep can no longer come back for a moment 49.7 days after the last frame
+  (wrap of the millisecond counter); the same for the app link colour of the LED after 24.9 days.
+- `restart` on USB: the last line is no longer discarded together with the transmit buffer.
+- A parked car: a tablet that stays connected on USB no longer keeps the device awake and Wi-Fi on with a low battery.
+  When 12 V is present and stays below the limit for a panel client for 30 s, USB does not count. On the bench
+  (no 12 V) USB keeps it awake as before.
+- `car watch` on USB: while nobody reads the port, no lines are queued. Before, up to 1024 B of old lines, old `#key`
+  presses included, came out when the app opened the port again.
+- A slow Wi-Fi client of the panel no longer blocks the panel over USB: JSON answers are built under the shared lock and
+  sent after it.
+- Update over Wi-Fi: the state of the car is checked again after the wait before the first erase (reverse or parking
+  sensors in that moment now give `409 car_busy`).
+- Crash counter that holds Wi-Fi: a crash of a newly uploaded program is no longer counted against the program that
+  comes back.
+- A short foreign image written over a longer program of this project is no longer offered as the program to go back
+  to: the identity marker is searched only up to the end of the image.
+- `stackHttpFree` in `/api/status` is that of the web task also when it is read over USB (before, the main loop's).
+- Panel, CAN tab: with a car profile other than the one the names belong to, frame names are hidden and a note says
+  that only the known VIN frames are masked.
+- Download of the saved CAN archive copy stops when a new copy starts meanwhile (before, old and new blocks could mix).
+- Panel: a second question while one is open answers the first with "no"; before, one click confirmed both.
+- `tools/release_sign.py`: openssl is never taken from the current directory or from the release directory (on
+  Windows a file planted next to a downloaded release could fake the result); `verify` names every file the signed
+  list does not cover as `NOT CHECKED`.
+- Release workflow: a version tag is refused unless the section of that version in this file has a status line that
+  names the bench (`tools/check_release_status.py`); the earlier check looked for a phrase no longer used.
+- Checks: `scan_private.py` reads UTF-16 text and the members of ZIP containers (3MF); `check_excluded.py` ignores
+  letter case; every file in `firmware/test_data/captures` except its README is ignored by git and refused by
+  `release_check.sh`; a missing Node fails the release check; the compiler package of the host tests is pinned;
+  `check_no_can_tx.sh` also refuses the second TWAI driver interface; `test_panel_auth.py` ends with code 1 on a
+  failed check
+  and puts the user's key table back; `docs_smoke.sh` works without the private recordings and runs in
+  `release_check.sh`.
 - Docs: `ROADMAP.md`, the hardware overview and "Future boards" say what is already done (board v2, CI, licences);
   the economy mode bit of `036` in the car description is no longer called "ignition on, engine off".
 

@@ -90,6 +90,7 @@ struct NetLoopInputs {
     // a scheduled restart wait, an upload in progress is aborted.
     bool carBusy = false;
     bool engineRunning = false;   // engine running: no attempts to connect to the home network
+    bool usbMayHold = true;       // false = low battery: a USB host is no reason for Wi-Fi (loop_policy.h UsbHoldSupply)
 };
 
 #if NET_ENABLED
@@ -175,7 +176,7 @@ bool netTakeRequest(NetRequest& out, uint32_t nowMs);
 //      next chunk, also when the next 0F6 / 0E1 frame is lost during the flash write);
 //   3. assembles the NetPolicy inputs: the user switch from the settings (and the hold after fault
 //      restarts), in.busAlive, in.accOn, PC on USB (HWCDC::isPlugged()), otaActive = firmware
-//      awaiting confirmation || scheduled restart || upload in progress, uploadBusy = otaBusy(),
+//      awaiting confirmation || scheduled restart || upload in progress, uploadBusy = otaWifiUploadBusy() (an upload over USB does not force the radio on),
 //      in.engineRunning, client activity from diag_hub (a stamp newer than nowMs = age 0),
 //      voltage from the last published snapshot (valid from NET_VBAT_VALID_MIN_V, threshold
 //      NET_MIN_RAIL_V), Wi-Fi state;
@@ -293,6 +294,9 @@ const char* netUiLangs();
 const uint32_t NET_APPLY_DELAY_MS = 1000;
 // Fault-restart count from which the network is held back, and the run time that clears it.
 const uint8_t NET_FAULT_RESETS_MAX = 2;
+// Called by ota.cpp after every successful change of the boot slot: when this same program starts again after a
+// crash, the crash was the other program's and is not counted here (lib/core/fault_latch.h).
+void netNoteProgramSwitch();
 const uint32_t NET_FAULT_CLEAR_MS = 300000;
 
 #else   // ---------- build without networking: empty functions ----------

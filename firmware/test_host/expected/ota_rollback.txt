@@ -40,5 +40,10 @@ OK    read error: FAILED, no marker
 OK    start again after a failure: found
 OK    cancelled: step reads nothing
 OK    empty slot (size 0): DONE at once
-ota_rollback: 38 checks, 0 errors
+--- length of the image in a slot ---
+OK    length = headers, segments, checksum block and SHA-256, every alignment
+OK    whole slot: the old marker behind the foreign image is found (the defect)
+OK    up to the end of the image: no marker, no way back to a foreign program
+OK    broken headers, an erased slot, a slot too small: 0
+ota_rollback: 42 checks, 0 errors
 ### code=0

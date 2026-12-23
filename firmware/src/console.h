@@ -86,6 +86,9 @@ void conUsbPrintln(const char* text = "");
 // into the transmit buffer now, or no USB host; nothing was written. When an earlier text was cut in the middle of a line,
 // '\n' goes first, so the line always starts at the beginning of a line. Never waits. Who calls: ONLY the main loop.
 bool conUsbLine(const char* p, size_t n);
+// Whether the USB host takes the data (lib/core/usb_line.h UsbDrainWatch). Call on every main loop pass while its
+// result matters ("car watch"). Never waits. Who calls: ONLY the main loop.
+bool conUsbHostReads(uint32_t nowMs);
 // USB transmit buffer (Serial.setTxBufferSize before begin()). The default 256 B is shorter than the longest "#car2"
 // line (263 B), which then could never be sent whole.
 const size_t USB_TX_BUFFER = 1024;

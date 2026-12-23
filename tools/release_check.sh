@@ -16,7 +16,8 @@
 #              check_provenance.py, check_doc_links.py, check_translations.py, make_screenshots.py --list,
 #              screenshot files against docs/assets/screenshots/manifest.json (size, sha256),
 #              make_logo_animation.py --check, mkdocs build --strict (into a temporary directory),
-#              actionlint on .github/workflows/
+#              actionlint on .github/workflows/,
+#              test_release_sign.py, test_check_tools.py, docs_smoke.sh --skip-build (Quick start commands)
 #   optional   SCREENSHOTS=1: every panel picture made again into a temporary directory (needs uv and
 #              Edge or Chrome); a failure is reported but does not fail the check. The new pictures are
 #              not compared with the committed ones: counters and times in them differ from run to run.
@@ -91,8 +92,10 @@ actionlint_run() { $ACTIONLINT .github/workflows/*.yml; }
 # shellcheck disable=SC2329  # called through step()
 captures_untracked() {
     local t
-    t=$(git ls-files firmware/test_data/captures | grep -E '/(centralka_)?(can|konsola)_2026111[0-9]_[0-9]{6}[.](log|txt)$')
-    if [ -n "$t" ]; then echo "tracked recordings of the reference car: $t"; return 1; fi
+    # Any tracked file there except the README, whatever its name or date; a failing git is a failure too.
+    t=$(git ls-files firmware/test_data/captures) || { echo "git ls-files failed"; return 1; }
+    t=$(printf '%s\n' "$t" | tr -d '\r' | grep -v -x -e 'firmware/test_data/captures/README.md' -e '')
+    if [ -n "$t" ]; then echo "tracked files in firmware/test_data/captures (only README.md may be there): $t"; return 1; fi
     echo "no recording of the reference car tracked by git"
 }
 # Every file of the screenshot manifest exists with the recorded size and sha256, and no PNG is left out.
@@ -123,9 +126,9 @@ sys.exit(1 if bad else 0)'
 # The car recordings are only on the maintainer's computer (not in the repository): there the full run is
 # required (REQUIRE_CAPTURES=1); on CI (variable CI set) the runs on recordings are skipped.
 if [ -n "${CI:-}" ]; then
-    step host_tests firmware bash tools/run_host_tests.sh
+    step host_tests firmware env REQUIRE_NODE=1 bash tools/run_host_tests.sh
 else
-    step host_tests firmware env REQUIRE_CAPTURES="${REQUIRE_CAPTURES:-1}" bash tools/run_host_tests.sh
+    step host_tests firmware env REQUIRE_CAPTURES="${REQUIRE_CAPTURES:-1}" REQUIRE_NODE=1 bash tools/run_host_tests.sh
 fi
 step can_diff_selftest firmware "$PYTHON" -I tools/can_diff.py test_data/synthetic/marker_demo.log --selftest
 if [ $SKIP_BUILD -eq 0 ]; then
@@ -151,6 +154,9 @@ step check_excluded . "$PYTHON" -I tools/check_excluded.py .
 step strip_exif . "$PYTHON" -I tools/strip_exif.py --check .
 step check_provenance . "$PYTHON" -I tools/check_provenance.py --root .
 step release_sign_test . "$PYTHON" -I tools/test_release_sign.py
+step check_tools_test . "$PYTHON" -I tools/test_check_tools.py
+# The commands of the Quick start pages in a clean copy of firmware/ (without the build, done above).
+step docs_smoke . bash tools/docs_smoke.sh --skip-build
 step check_doc_links . "$PYTHON" -I tools/check_doc_links.py
 step check_translations . "$PYTHON" -I tools/check_translations.py
 step screenshots_list . "$PYTHON" -I -B tools/make_screenshots.py --list

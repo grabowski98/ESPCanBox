@@ -285,6 +285,23 @@ static int runSynthetic() {
         CanFrame f;
         double ts = 0;
         check(parseCandumpLine(out, f, &ts) && f.id == 0x0F6 && f.len == 8 && ts > 12.3, "the line reads back as a capture line");
+        // USB "dump" line (src/main.cpp): the same text with "\r\n", built in one buffer.
+        CanFrame d;
+        d.id = 0x0E1;
+        d.len = 3;
+        d.data[0] = 0x0B; d.data[1] = 0xF0; d.data[2] = 0x1C;
+        char dl[CANDUMP_LINE_MAX + 1];
+        unsigned dn = formatCandumpLine(dl, CANDUMP_LINE_MAX, d, 917299);
+        dl[dn] = 0;
+        check(dn == 27 && std::strcmp(dl, "(917.299) can0 0E1#0BF01C\r\n") == 0, "dump line: format as before, one buffer");
+        d.id = 0x7FF;
+        d.len = 8;
+        for (int i = 0; i < 8; i++) d.data[i] = 0xFF;
+        dn = formatCandumpLine(dl, CANDUMP_LINE_MAX, d, 0xFFFFFFFFu);
+        dl[dn] = 0;
+        check(dn == 41 && dn <= CANDUMP_LINE_MAX && parseCandumpLine(dl, f, &ts) && f.id == 0x7FF && f.len == 8,
+              "dump line: the longest line fits CANDUMP_LINE_MAX and reads back");
+        check(formatCandumpLine(dl, 30, d, 0xFFFFFFFFu) == 0, "dump line: a buffer too small = nothing written");
         r.id = 0x336;
         formatRecord(r, true, out, sizeof(out));
         check(std::strcmp(out, "# masked\n") == 0, "masked = true: \"# masked\"");

@@ -69,6 +69,8 @@ EXCLUDED_FILES = {
     "KODY_INTERNET.md": "working notes with quotes from GPL sources",
     "CO_SKOPIOWAC_PRZY_PUBLIKACJI.md": "working notes",
     "test_panel_auth_wynik.txt": "test output with a password run",
+    "test_panel_auth_result.txt": "test output with a password run",
+    "TEMPORARY_PASSWORD_delete_me.txt": "a device password left by the panel password test",
     "adb_*.bat": "scripts with the radio serial number",
     "sniffer_zapisz.*": "old Windows-only scripts with private paths",
     "rejestrator_zapisz.*": "old Windows-only scripts",
@@ -112,15 +114,15 @@ def check(root):
             if d in SKIP_DIRS:
                 continue
             rel = rel_base + d
-            reason = EXCLUDED_DIRS.get(d)
+            reason = EXCLUDED_DIRS.get(d.lower())
             if reason is None:
                 for pat, why in EXCLUDED_DIR_PATTERNS.items():
-                    if fnmatch.fnmatchcase(d, pat):
+                    if fnmatch.fnmatchcase(d.lower(), pat.lower()):
                         reason = why
                         break
             if reason is None:
                 for frag, why in EXCLUDED_PATHS.items():
-                    if rel == frag or rel.endswith("/" + frag):
+                    if rel.lower() == frag or rel.lower().endswith("/" + frag):
                         reason = why
                         break
             if reason:
@@ -132,7 +134,7 @@ def check(root):
             rel = rel_base + name
             reason = None
             for pat, why in EXCLUDED_FILES.items():
-                if fnmatch.fnmatchcase(name, pat):
+                if fnmatch.fnmatchcase(name.lower(), pat.lower()):
                     reason = why
                     break
             if reason is None and name.lower().endswith(".bin") and not rel.startswith(BIN_ALLOWED):

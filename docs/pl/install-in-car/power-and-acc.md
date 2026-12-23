@@ -44,8 +44,10 @@ Pełna mapa wiązki: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
   odtwarza).
 - **Uśpienie:** po 30 s bez ramek CAN urządzenie przechodzi w głęboki sen. Budzi się, gdy tylko
   auto znowu zacznie nadawać na magistrali. Nie zasypia, dopóki radio ma jeszcze ACC, dopóki jest
-  podłączony komputer przez USB albo dopóki prosi o to panel WWW. Panel może trzymać je w stanie
-  czuwania tylko wtedy, gdy zasilanie jest powyżej 11,0 V (proto_v1, za diodą wejściową; 11,8 V na wejściu w płytce v2). Te wartości są ustawione
+  podłączony komputer albo tablet przez USB albo dopóki prosi o to panel WWW. USB i panel mogą trzymać je
+  w stanie czuwania tylko wtedy, gdy zasilanie jest powyżej 11,0 V (proto_v1, za diodą wejściową; 11,8 V na wejściu w płytce v2);
+  USB przestaje się liczyć po 30 s poniżej tej granicy. Bez 12 V (biurko, zasilanie tylko z USB) połączenie
+  USB zawsze trzyma urządzenie w stanie czuwania. Te wartości są ustawione
   w `src/config.h` ([Konfiguracja i piny](../reference/config-and-pins.md)).
 
 > [!WARNING]

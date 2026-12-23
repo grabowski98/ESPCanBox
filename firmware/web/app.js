@@ -369,7 +369,12 @@
   }
 
   // ---------- question dialog (instead of confirm(): works the same in the radio's browser) ----------
+  // One question at a time: a second ask() while one is open first answers the open one with "no". Before, both
+  // kept their listeners on the same OK button and one click confirmed both (the page behind the dialog can still
+  // be reached with the keyboard).
+  let askCancel = null;
   function ask(title, text, okLabel, danger) {
+    if (askCancel) askCancel();
     return new Promise(function (resolve) {
       const m = $('modal');
       $('modal-title').textContent = title;
@@ -380,6 +385,7 @@
       ok.textContent = okLabel || t('modal.ok');
       ok.className = 'btn ' + (danger ? 'danger' : 'primary');
       function done(v) {
+        askCancel = null;
         m.hidden = true;
         ok.removeEventListener('click', yes);
         cancel.removeEventListener('click', no);
@@ -387,6 +393,7 @@
       }
       function yes() { done(true); }
       function no() { done(false); }
+      askCancel = no;
       ok.addEventListener('click', yes);
       cancel.addEventListener('click', no);
       m.hidden = false;
@@ -694,7 +701,10 @@
     $('card-can').classList.toggle('solo', !built);
     K.can.tx.hidden = built;
     K.can.tx.previousSibling.hidden = built;
-    if (!built) return;
+    if (!built) {                                    // no transmitter (any more, after an update): nothing to hold back
+      ['btn-restart', 'btn-prof-restart'].forEach(function (id) { $(id).disabled = false; });
+      return;
+    }
     const viaAp = !!(s.sys && s.sys.clientAp);
     const next = typeof tx.armNext === 'boolean' ? tx.armNext : tx.armed;
     $('btn-cantx-on').disabled = !viaAp || next;
@@ -706,7 +716,7 @@
     $('btn-tx-undo').disabled = !viaAp;
     // The same for the restart button of the System tab while arming is waiting: from the home network the
     // arming could be activated there but not undone.
-    $('btn-restart').disabled = !viaAp && next && !tx.armed;
+    ['btn-restart', 'btn-prof-restart'].forEach(function (id) { $(id).disabled = !viaAp && next && !tx.armed; });
     setText(K.tx.now, t(tx.armed ? 'cantx.box.armed_long' : 'cantx.box.disarmed_long'));
     setText(K.tx.next, t(next ? 'cantx.armed' : 'cantx.disarmed'));
     setText(K.tx.gate, tx.fault ? t('tx.gate_fault', { state: tw(TX_STATE_WORDS, tx.state), fault: tw(TX_FAULT_WORDS, tx.fault) })
@@ -883,6 +893,7 @@
     setText(K.can.alive, can.busAlive ? t('common.yes') : t('can.silent'));
     setText(K.can.tx, canTxText(can.tx));
     renderTxCard(s);
+    renderCanProfile(s);
     K.can.missed.classList.toggle('bad', can.missed > 0);
     K.can.overrun.classList.toggle('bad', can.overrun > 0);
     $('can-state').className = 'dot ' + (can.ok && can.busAlive ? 'ok' : can.ok ? 'idle' : 'bad');
@@ -1133,6 +1144,22 @@
   const shown = [];
   const rec = { on: false, lines: [], frames: 0, started: 0, header: '', saved: false };
   let canPaused = false;
+  // Frame names and VIN frames in the page belong to ONE car profile (PROFILE.id). With another car chosen on the
+  // device its frames get no foreign names, and the VIN switch says that it knows only those IDs.
+  let namesOk = true;
+  function carNames(id) { return namesOk ? CAN_NAMES[id] : undefined; }
+  function renderCanProfile(s) {
+    const id = s.sys && s.sys.carProfile;             // missing = a device before this field: as before
+    const ok = !id || !PROFILE.id || id === PROFILE.id;
+    show($('mask-vin-note'), !ok);
+    if (ok === namesOk) return;
+    namesOk = ok;
+    Object.keys(tableRows).forEach(function (k) {
+      const nm = carNames(k), c = tableRows[k].cells[1];
+      c.textContent = nm ? nm[0] : '';
+      c.title = nm ? t(nm[1]) : '';
+    });
+  }
   function masked(id) { return $('mask-vin').checked && VIN_IDS[id] === 1; }
   function canFilter() { return $('can-filter').value.trim().toUpperCase(); }
   function traceRow(f) {
@@ -1195,7 +1222,7 @@
       let tr = tableRows[id];
       if (!tr) {
         const row = el('tr');
-        const name = CAN_NAMES[id];
+        const name = carNames(id);
         const cells = [el('td', 'id', id), el('td', 'name', name ? name[0] : ''), el('td', 'num'), el('td', 'num'), el('td', 'num'), el('td', 'data')];
         if (name) cells[1].title = t(name[1]);
         cells.forEach(function (c) { row.appendChild(c); });
@@ -2040,7 +2067,7 @@
     $('btn-can-pause').textContent = t(canPaused ? 'can.resume' : 'can.pause');
     updateRec();
     editorRows.forEach(function (r) { r.a.relabel(); r.b.relabel(); });
-    Object.keys(tableRows).forEach(function (id) { const nm = CAN_NAMES[id]; if (nm) tableRows[id].cells[1].title = t(nm[1]); });
+    Object.keys(tableRows).forEach(function (id) { const nm = carNames(id); if (nm) tableRows[id].cells[1].title = t(nm[1]); });
     if (S.status) renderStatus(S.status);
     if (S.ota) renderOta(S.ota);
     if (!S.otaBusy && (image || $('ota-file').files.length)) onFilePicked();

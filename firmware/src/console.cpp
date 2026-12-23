@@ -227,6 +227,12 @@ bool conUsbLine(const char* p, size_t n) {
     return true;
 }
 
+bool conUsbHostReads(uint32_t nowMs) {
+    static UsbDrainWatch watch;
+    if (!isOwner()) return false;
+    return watch.poll(Serial.availableForWrite(), nowMs);
+}
+
 void conUsbPrintln(const char* text) {
     if (!isOwner()) return;
     if (text == nullptr) text = "";

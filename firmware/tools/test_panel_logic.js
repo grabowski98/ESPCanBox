@@ -205,5 +205,51 @@ eq(L.archiveNext(0, 'x', '100'), null, 'archive: a header that is not a number e
   ok(!!m && Number(m[1]) >= 390, 'app.css: the CAN preview ends inside the window');
 }
 
+// --- question dialog: a second question while one is open answers the first with "no"; one OK click = one "yes"
+{
+  const js = fs.readFileSync(path.join(web, 'app.js'), 'utf8');
+  const a = js.indexOf('  let askCancel = null;'), b = js.indexOf('  // ---------- requests ----------');
+  ok(a > 0 && b > a, 'app.js: the question dialog code was found');
+  function button() {
+    const l = [];
+    return { l: l, addEventListener: function (e, f) { l.push(f); },
+      removeEventListener: function (e, f) { const i = l.indexOf(f); if (i >= 0) l.splice(i, 1); },
+      click: function () { l.slice().forEach(function (f) { f(); }); }, focus: function () {} };
+  }
+  const nodes = { 'modal': { hidden: true }, 'modal-title': {}, 'modal-text': { appendChild: function () {} },
+    'modal-ok': button(), 'modal-cancel': button() };
+  const ask = new Function('$', 'clear', 'el', 't', js.slice(a, b) + '\nreturn ask;')(
+    function (id) { return nodes[id]; }, function () {}, function () { return {}; }, function (k) { return k; });
+  const got = [];
+  ask('first', 'x').then(function (v) { got.push('first=' + v); });
+  ask('second', 'y').then(function (v) { got.push('second=' + v); });
+  ok(nodes['modal-ok'].l.length === 1 && nodes['modal-cancel'].l.length === 1, 'dialog: one question holds the buttons');
+  nodes['modal-ok'].click();
+  setImmediate(function () {
+    ok(got.join(',') === 'first=false,second=true', 'dialog: the first question got "no", one click confirmed only the second');
+    ok(nodes.modal.hidden === true && nodes['modal-ok'].l.length === 0, 'dialog: closed, no listener left');
+    finish();
+  });
+}
+
+// --- frame names and VIN frames belong to one car profile: with another car no foreign names and a note
+{
+  const js = fs.readFileSync(path.join(web, 'app.js'), 'utf8');
+  const a = js.indexOf('  let namesOk = true;'), b = js.indexOf('  function masked(id)');
+  ok(a > 0 && b > a, 'app.js: the frame name code was found');
+  const note = { hidden: true }, cell = { textContent: 'LIGHTING', title: 'x' };
+  const api = new Function('$', 'show', 't', 'CAN_NAMES', 'PROFILE', 'tableRows', js.slice(a, b) + '\nreturn { r: renderCanProfile, n: carNames };')(
+    function () { return note; }, function (n, on) { n.hidden = !on; }, function (k) { return 'T:' + k; },
+    { '036': ['LIGHTING', 'psa.frame.036'] }, { id: 'psa_aee2010' }, { '036': { cells: [null, cell] } });
+  api.r({ sys: {} });
+  ok(note.hidden && !!api.n('036'), 'a device without sys.carProfile: names as before');
+  api.r({ sys: { carProfile: 'other_car' } });
+  ok(!note.hidden && api.n('036') === undefined && cell.textContent === '', 'another car: note shown, names gone, also from the open table');
+  api.r({ sys: { carProfile: 'psa_aee2010' } });
+  ok(note.hidden && cell.textContent === 'LIGHTING' && cell.title === 'T:psa.frame.036', 'back to the own profile: names are back');
+}
+
+function finish() {
 if (failed) { console.log('FAIL   panel_logic: ' + failed + ' of ' + checks + ' checks'); process.exit(1); }
 console.log('OK     panel_logic (' + checks + ' checks)');
+}

@@ -1,5 +1,6 @@
 #include "candump.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -40,4 +41,19 @@ bool parseCandumpLine(const char* line, CanFrame& out, double* timeSec) {
     out.id = id;
     out.len = len;
     return true;
+}
+
+unsigned formatCandumpLine(char* out, unsigned cap, const CanFrame& f, uint32_t nowMs) {
+    static const char HEX_DIGITS[] = "0123456789ABCDEF";
+    const uint8_t len = f.len > 8 ? 8 : f.len;
+    int n = snprintf(out, cap, "(%lu.%03lu) can0 %03lX#", (unsigned long)(nowMs / 1000), (unsigned long)(nowMs % 1000),
+                     (unsigned long)f.id);
+    if (n < 0 || (unsigned)n + 2u * len + 2u > cap) return 0;
+    for (uint8_t i = 0; i < len; i++) {
+        out[n++] = HEX_DIGITS[f.data[i] >> 4];
+        out[n++] = HEX_DIGITS[f.data[i] & 0x0F];
+    }
+    out[n++] = '\r';
+    out[n++] = '\n';
+    return (unsigned)n;
 }
