@@ -210,7 +210,7 @@ CM_ SG_ 609 value_a "measured as copied; meaning unverified.";
 CM_ SG_ 609 value_b "measured as copied; meaning unverified.";
 CM_ SG_ 609 value_c "measured as copied; meaning unverified.";
 CM_ BO_ 54 "Lighting, economy mode, network sleep. The last frame on the bus before it goes silent.";
-CM_ SG_ 54 economy_mode "measured: 1 with ignition on and engine off; the box sends XP frame 44 01 then.";
+CM_ SG_ 54 economy_mode "measured: economy mode of the BSI; the box copies it into XP frame 44 (01 / 00). Not simply ignition on with engine off: seen 1 in that state, but also 0 for 104 s (2026-11-20).";
 CM_ SG_ 54 brightness "measured: 0 with lights off, 100 with lights on, decreases with the dimmer.";
 CM_ SG_ 54 lights_on "measured: off and on with the lights.";
 CM_ SG_ 54 dimmer "measured: dimmer level.";

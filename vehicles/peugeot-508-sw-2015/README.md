@@ -52,7 +52,7 @@ All measured on this car unless the row says otherwise. Details and bit position
 | indicators | `0F6` byte 8 bits 1-0 | step in a recording |
 | outside temperature | `0F6` byte 7: value / 2 - 40 °C | matches the box frame to the radio in 21 of 21 frames |
 | lights on | `036` byte 4 bit 5 | lights on/off steps |
-| economy mode (ignition on, engine off) | `036` byte 3 bit 7 | 10 of 10 frames |
+| economy mode of the BSI (not simply "ignition on, engine off": the bit stayed 0 for 104 s of ignition on with the engine off after a stop, author's capture, 2026-11-20) | `036` byte 3 bit 7 | 10 of 10 frames |
 | panel power knob pressed | `036` byte 7: `01` idle, `02` pressed | CAN + UART recording |
 | parking sensors | `0E1` (state, sound request, beep interval, 6 zones 0-7) | many approaches front and rear; the box frame to the radio matches in 394 of 396 frames |
 | sensors inhibited | `126` byte 1 = `18` | 4 presses of the screen button |

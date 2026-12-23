@@ -7,10 +7,10 @@
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
 Urządzenie to płytka z ESP32-S3, która pracuje między autem a radiem na Androidzie, w miejscu
-skrzynki CAN z zestawu radia. Ta część opisuje jedyny sprzęt, jaki na razie istnieje:
-**prototyp v1**, wytrawioną w domu płytkę bazową na gotowe moduły. Fabryczna **płytka v2** jest
-zaprojektowana i w produkcji, ale jeszcze jej nie zmontowano ani nie przetestowano: zobacz `hardware/board-v2/`
-(README, obudowa) i [Przyszłe płytki](future-boards.md).
+skrzynki CAN z zestawu radia. Ta część opisuje **prototyp v1**, wytrawioną w domu płytkę
+bazową na gotowe moduły. Fabryczna **płytka v2** jest zmontowana, sprawdzona na biurku i wypróbowana w aucie
+(grudzień 2026): zobacz `hardware/board-v2/` (README, obudowa). Pomysły na kolejne płytki:
+[Przyszłe płytki](future-boards.md).
 
 > [!WARNING]
 > **Dowód koncepcji, nie produkt**

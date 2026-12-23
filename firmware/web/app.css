@@ -308,7 +308,7 @@ table.can .data { font-family: var(--mono); }
 /* beside the frame table the live view takes the height of its card, but never more than the window
    under the header and the toolbar card: with 70 IDs in the table the newest rows would otherwise sit
    far below the screen */
-.g2 .mono-view { flex: 1 1 360px; height: auto; min-height: 360px; max-height: calc(100vh - 320px); }
+.g2 .mono-view { flex: 1 1 360px; height: auto; min-height: 360px; max-height: calc(100vh - 400px); }
 .trow, .logline { white-space: pre-wrap; overflow-wrap: anywhere; }
 .trow span, .logline span { margin-right: 10px; }
 .trow .id { font-weight: 600; }

@@ -197,5 +197,13 @@ eq(L.archiveNext(0, 'x', '100'), null, 'archive: a header that is not a number e
   ok(/@media \(max-height: 420px\) and \(max-width: 899px\) \{[\s\S]*?\.tabs-in \{ overflow-x: auto;/.test(css), 'compact layout: the tab row scrolls instead of overflowing');
 }
 
+// --- CAN tab beside the frame table: the live view starts about 380 px from the top of the page (header, status
+// tiles, toolbar card) and must end inside the window, or the newest rows are out of sight
+{
+  const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8');
+  const m = /\.g2 \.mono-view \{[^}]*max-height: calc\(100vh - (\d+)px\)/.exec(css);
+  ok(!!m && Number(m[1]) >= 390, 'app.css: the CAN preview ends inside the window');
+}
+
 if (failed) { console.log('FAIL   panel_logic: ' + failed + ' of ' + checks + ' checks'); process.exit(1); }
 console.log('OK     panel_logic (' + checks + ' checks)');

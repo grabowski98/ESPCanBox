@@ -42,6 +42,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 - The panel over USB: the main loop waits at most 2 ms for the shared data (was 100 ms per read), then answers
   `503 busy`; radio, beeps and CAN go first.
 - `cantx reset` after `transmit error counter` says that only a restart clears the counter of the controller.
+- Panel, CAN tab on a wide window: the live view ends inside the window again (the status tiles had pushed its last
+  rows, the newest frames, below the edge). Checked in a browser with `mock_device.py`; test in `panel_logic`.
+- Docs: `ROADMAP.md`, the hardware overview and "Future boards" say what is already done (board v2, CI, licences);
+  the economy mode bit of `036` in the car description is no longer called "ignition on, engine off".
 
 ## [2.5.2] - 2026-12-22
 

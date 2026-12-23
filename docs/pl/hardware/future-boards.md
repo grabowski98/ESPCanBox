@@ -7,10 +7,9 @@
 > [Tłumaczenia](../contributing/translations.md#send-your-work).
 
 Prototyp v1 potwierdził pomysł, ale to wytrawiona w domu płytka bazowa z przewodami zamiast złączy.
-Nowa płytka jest planowana. **Nie jest jeszcze zaprojektowana.** Nic na tej stronie nie jest
-obietnicą ani terminem: to lista wniosków i pomysłów, od których zacznie się następna płytka.
-
-Pierwsze publiczne wydanie projektu jest planowane dopiero po zakończeniu prac nad nową płytką.
+Następna płytka już istnieje: płytka v2 (`hardware/board-v2/`), zmontowana i wypróbowana
+w aucie w grudniu 2026. Ta strona to lista wniosków i pomysłów, od których się zaczęła; co płytka v2
+naprawdę ma, opisuje jej README. Nic na tej stronie nie jest obietnicą ani terminem.
 
 ## Co ma poprawić następna płytka {#what-the-next-board-should-fix}
 

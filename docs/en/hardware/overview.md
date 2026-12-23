@@ -1,9 +1,9 @@
 # Hardware overview
 
 The device is an ESP32-S3 board that sits between the car and an Android radio, in the place of
-the aftermarket CAN box. This section describes the only hardware that exists so far: **prototype
-v1**, a home-etched carrier board for ready-made modules. A factory-made **board v2** is designed
-and in production but not yet assembled or tested: see `hardware/board-v2/` (README, enclosure) and
+the aftermarket CAN box. This section describes **prototype v1**, a home-etched carrier board for
+ready-made modules. The factory-made **board v2** is assembled, checked on the bench and tried in the car
+(December 2026): see `hardware/board-v2/` (README, enclosure). Ideas for later boards:
 [Future boards](future-boards.md).
 
 > [!WARNING]

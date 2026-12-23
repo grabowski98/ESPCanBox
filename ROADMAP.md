@@ -13,23 +13,31 @@ issue first so the work is not done twice.
   for the start pages, quick start, safety and "make it yours" (all machine translated, marked
   "needs review").
 
+## Done since 2.0.0
+
+- What the in-car trial of 2.0.0 showed was fixed in 2.1.0 and later releases (see [CHANGELOG.md](CHANGELOG.md)).
+- **Board v2**: assembled, checked on the bench and tried in the car on 2026-12-08
+  ([hardware/board-v2](hardware/board-v2/)).
+- **Continuous integration** runs on every push, and release images are built by the release
+  workflow ([Continuous integration](docs/en/testing/ci.md)).
+- **Licences of the binary images**: every release carries the `licenses-X.Y.Z.zip` and the source
+  archive of the Arduino core ([NOTICE](NOTICE), section 1).
+- **Car and radio choice without compiling**, experimental listen-only car profiles and an experimental
+  Raise (VW) radio line (2.4.0).
+- **Signed releases**, first step: the list of checksums is signed, from 2.5.2
+  ([Signed releases](docs/en/safety/signed-releases.md)).
+
 ## Next
 
-- **Bug-fix release** (2.0.x) with what the in-car trial of 2.0.0 showed.
+- **Signed releases, last step**: the device checks the signature before it accepts an update.
 - **Constants not yet measured by the author**: the rows and bits listed as unverified or not
   exercised in [radios/xp-simple-soft/provenance.md](radios/xp-simple-soft/provenance.md) stay in
   the code, clearly labelled, until the author's own recordings confirm or drop them.
-- **New board** (see [Future boards](docs/en/hardware/future-boards.md)). It is planned for later;
-  2.0.0 does not depend on it.
-- **Continuous integration**: check the first run of the workflows on GitHub
-  (`.github/workflows/ci.yml`, `release.yml`, see [Continuous integration](docs/en/testing/ci.md)),
-  including the host tests with `g++`.
+- **Reports from other cars and radios**: the experimental car profiles and the Raise line have not
+  been checked in a car or with a radio yet.
 - **Native review** of the five documentation translations.
 - Content check for frame `15B` (the check covers only ID and length), with a test of the
   transmit path.
-- **Licences of the binary images**: the LGPL-2.1 parts of the Arduino core and the ESP-IDF
-  components in the build are listed in [NOTICE](NOTICE), section 1; what a distributor of a binary
-  image owes is checked before any image is published.
 
 ## Car and radio support
 
@@ -61,7 +69,7 @@ issue first so the work is not done twice.
   and `now[3]` in `firmware/lib/core/vehicle_signals.h`) keep the reference car's raw encoding;
   named fields with units (speed, distance, consumption) wait until their meaning and scale are
   measured.
-- **Other radio protocols** (for example Raise / RZC, HiWorld), written only from your own UART
+- **Other radio protocols** (for example HiWorld), written only from your own UART
   recordings, never from other people's code with an incompatible licence.
 - Other PSA AEE2010 cars: recordings and profiles from owners.
 - **The remaining unverified bits** of the frames to the radio (the bits of `21`, `38` and `3C`
@@ -79,12 +87,12 @@ issue first so the work is not done twice.
   Rule: it can never add a frame to the transmit list.
 - **Profile editor in the web panel**, on top of the overlay.
 - DBC import and export for SavvyCAN, and a view of changing bits in the panel.
-- Browser installer (ESP Web Tools) for the listen-only images, after the first release built in
-  CI.
+- Browser installer (ESP Web Tools) for the listen-only images.
 
 ## Hardware
 
-- A board made by a PCB factory, with production files, replacing the home-made prototype.
+- KiCad sources and fabrication files of [board v2](hardware/board-v2/), which replaces the home-made
+  prototype. Ideas for later boards: [Future boards](docs/en/hardware/future-boards.md).
 - Hardware listen-only switch that the firmware cannot override, kept on every board.
 - Ports for audio and sleep behind interfaces, for boards with other parts.
 

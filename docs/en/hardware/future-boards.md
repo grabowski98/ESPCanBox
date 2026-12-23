@@ -1,10 +1,9 @@
 # Future boards
 
-Prototype v1 proved the idea, but it is a home-etched carrier board with wire leads. A new board is
-planned. **It is not designed yet.** Nothing on this page is a promise or a date: it is the list of
-lessons and ideas the next board starts from.
-
-The first public release of the project is planned only after the work on the new board is done.
+Prototype v1 proved the idea, but it is a home-etched carrier board with wire leads. The next
+board exists: board v2 (`hardware/board-v2/`), assembled and tried in the car in December 2026.
+This page is the list of lessons and ideas it started from; what board v2 really has is in its README.
+Nothing here is a promise or a date.
 
 ## What the next board should fix
 
