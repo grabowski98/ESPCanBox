@@ -21,6 +21,10 @@ OK    not_ready checked before car_busy
 OK    restart scheduled: 409 restart_pending
 OK    nothing to go back to: 409 no_rollback
 OK    image in the other slot not scanned yet: 503 busy
+OK    first request over USB, slot not scanned: busy, not no_rollback
+OK    slot overwritten or rejected image: no_rollback at once
+OK    ... with the running program pending: 503 busy as before
+OK    empty slot: 409 no_rollback without waiting for a scan
 OK    previous image without the panel: 409 no_net
 OK    ... with force=1: allowed
 OK    running program pending: no_net does not apply (rejecting it)
@@ -45,5 +49,5 @@ OK    length = headers, segments, checksum block and SHA-256, every alignment
 OK    whole slot: the old marker behind the foreign image is found (the defect)
 OK    up to the end of the image: no marker, no way back to a foreign program
 OK    broken headers, an erased slot, a slot too small: 0
-ota_rollback: 42 checks, 0 errors
+ota_rollback: 46 checks, 0 errors
 ### code=0

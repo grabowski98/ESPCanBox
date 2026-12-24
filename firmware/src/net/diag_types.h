@@ -52,6 +52,9 @@ struct WifiStatus {
     uint8_t startFails = 0;                  // failed starts in a row (reset after a successful start)
     bool gaveUp = false;                     // WIFI_START_TRIES_MAX failed starts: no more tries until "wifi on"
     bool blockedByFaults = false;            // network held back after fault restarts (net.h, netBegin)
+    bool autoMode = false;                   // setting "wifi auto" (net.cpp, lib/core/wifi_auto.h)
+    bool autoOff = false;                    // Wi-Fi is off now because of it
+    uint16_t openLeftS = 0;                  // "wifi auto open": seconds left, 0 = not open
     uint16_t stackFree = 0;                  // lowest stack headroom of the net_wifi task in bytes
 };
 

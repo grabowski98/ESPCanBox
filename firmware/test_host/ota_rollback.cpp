@@ -38,6 +38,7 @@ static rollback::Inputs base() {
     in.haveSnapshot = true;
     in.canRollback = true;
     in.otherImage = true;
+    in.otherBootable = true;
     in.otherScanned = true;
     in.otherKnown = true;
     in.otherNet = 1;
@@ -70,6 +71,14 @@ static void testDecide() {
     check(is(rollback::decide(in, run), 409, "no_rollback"), "nothing to go back to: 409 no_rollback");
     in = base(); in.otherScanned = false; in.otherKnown = false;
     check(is(rollback::decide(in, run), 503, "busy"), "image in the other slot not scanned yet: 503 busy");
+    in.canRollback = false;                  // what otaGetStatusQuick reports before the first scan
+    check(is(rollback::decide(in, run), 503, "busy"), "first request over USB, slot not scanned: busy, not no_rollback");
+    in.otherBootable = false;
+    check(is(rollback::decide(in, run), 409, "no_rollback"), "slot overwritten or rejected image: no_rollback at once");
+    in.canRollback = true; in.runningPending = true;
+    check(is(rollback::decide(in, run), 503, "busy"), "... with the running program pending: 503 busy as before");
+    in = base(); in.canRollback = false; in.otherImage = false; in.otherBootable = false; in.otherScanned = false;
+    check(is(rollback::decide(in, run), 409, "no_rollback"), "empty slot: 409 no_rollback without waiting for a scan");
     in = base(); in.otherNet = 0;
     check(is(rollback::decide(in, run), 409, "no_net"), "previous image without the panel: 409 no_net");
     in.force = true;

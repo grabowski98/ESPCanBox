@@ -190,6 +190,8 @@ static void printCarLine(uint32_t now) {
 // consumer is active; each line goes only to the active consumers. Neither waits: USB has a 0 ms timeout,
 // the Wi-Fi ring drops a line when full.
 static bool s_carWatch = false;
+static bool s_carWatchSeen = false;
+static uint32_t s_carWatchMs = 0;               // last "car watch" line from USB (the app repeats it every 2 s)
 static char s_carLast[200];
 static uint32_t s_carSentMs = 0;
 static bool s_carUsbMissed = false;             // the last "#car" did not fit on USB: repeated at the next check, USB only
@@ -206,6 +208,8 @@ static bool watchEmit(const char* line, int len, bool usb, bool wifi) {
     if (wifi) watchPushLine(line, strlen(line));   // strlen: a truncated snprintf result is not the length
     return usbOk;
 }
+
+bool cmdAppOnUsb(uint32_t now) { return s_usbReads && appLinkRecent(s_carWatchSeen, s_carWatchMs, now); }
 
 void cmdPollCarWatch(uint32_t now) {
     if (s_carWatch) s_usbReads = conUsbHostReads(now);
@@ -822,6 +826,10 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         printCarLine(now);
     } else if (strcmp(line, "car watch") == 0) {
         s_carWatch = true;
+        if (fromUsb) {
+            s_carWatchSeen = true;
+            s_carWatchMs = now;
+        }
         s_carLast[0] = 0;          // the first line right away
         printCarLine(now);
     } else if (strcmp(line, "radio") == 0) {

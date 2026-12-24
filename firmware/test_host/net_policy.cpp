@@ -9,6 +9,7 @@
 
 #include "fault_latch.h"
 #include "net_policy.h"
+#include "wifi_auto.h"
 
 static int failures = 0;
 
@@ -355,6 +356,127 @@ static void testFaultLatch() {
     check(f.blocked == 1, "crash counter: a confirmed new program that keeps crashing is held");
 }
 
+// ---------- "wifi auto" ----------
+
+struct AutoRun {
+    WifiAuto a;
+    WifiAutoInputs in;
+    uint32_t t;
+    explicit AutoRun(uint32_t t0) : t(t0) { in.autoOn = true; }
+    // Runs for 'ms' in 100 ms passes; returns the last decision.
+    bool run(uint32_t ms) {
+        bool off = false;
+        for (uint32_t i = 0; i <= ms; i += 100) off = a.update(in, t + i);
+        t += ms;
+        return off;
+    }
+};
+
+static void testAuto(uint32_t t0, const char* label) {
+    std::printf("--- wifi auto, %s ---\n", label);
+    {
+        AutoRun r(t0);
+        r.in.autoOn = false;
+        r.in.appOnUsb = true;
+        check(!r.run(60000), "setting off: the app on USB changes nothing");
+        r.in.autoOn = true;
+        check(!r.run(9900) && r.run(200), "switched on with the app connected: off after 10 s");
+    }
+    {
+        AutoRun r(t0);
+        check(r.run(19900), "start: Wi-Fi waits for the app");
+        check(!r.run(200), "no app in 20 s: Wi-Fi comes up");
+        check(!r.run(3600000), "no app at all: stays on");
+        r.in.appOnUsb = true;
+        check(!r.run(9900), "app present for 9.9 s: still on");
+        check(r.run(200), "app present for 10 s: off");
+        r.in.appOnUsb = false;
+        check(r.run(24800), "app gone for less than 25 s: still off");
+        check(!r.run(300), "app gone for 25 s: Wi-Fi comes back");
+        r.in.appOnUsb = true;
+        r.run(5000);
+        r.in.appOnUsb = false;
+        r.run(2000);
+        r.in.appOnUsb = true;
+        check(r.run(3200), "a gap under 3 s does not restart the 10 s");
+    }
+    {
+        AutoRun r(t0);
+        r.run(5000);
+        r.in.appOnUsb = true;
+        r.run(100);
+        r.in.appOnUsb = false;
+        check(r.run(20000), "app seen during the start wait: Wi-Fi does not come up in between");
+        check(!r.run(6000), "... and comes up when the app does not return");
+    }
+    {
+        AutoRun r(t0);
+        r.run(21000);
+        r.in.appOnUsb = r.in.clientActive = true;
+        check(!r.run(599000), "a phone in the panel delays switching off");
+        check(r.run(2000), "... for 10 minutes at most");
+    }
+    {
+        AutoRun r(t0);
+        r.run(21000);
+        r.in.appOnUsb = r.in.uploadBusy = true;
+        check(!r.run(700000), "an upload over Wi-Fi is never cut");
+    }
+    {
+        AutoRun r(t0);
+        r.in.appOnUsb = r.in.confirmPending = true;
+        check(!r.run(60000), "a new program waiting for confirmation: network up, also right after the start");
+        r.in.confirmPending = false;
+        check(r.run(100), "confirmed: off");
+    }
+    {
+        AutoRun r(t0);
+        r.in.appOnUsb = true;
+        check(r.run(30000), "app connected: off");
+        r.a.open(r.t);
+        check(!r.run(100) && r.a.openLeftS(r.t) == 600, "open: on at once, 600 s left");
+        check(!r.run(599000), "open: on for 10 minutes");
+        check(r.run(2000) && r.a.openLeftS(r.t) == 0, "... then off again");
+        r.a.open(r.t);
+        r.run(1000);
+        r.a.close();
+        check(r.run(100), "close: off at once");
+    }
+}
+
+static void testAutoOffInPolicy() {
+    std::printf("--- wifi auto in the Wi-Fi rules ---\n");
+    NetPolicy p;
+    NetInputs in = awake();
+    in.autoOff = true;
+    NetDecision d = p.update(in, 1000);
+    check(!d.wifiOn && !d.holdAwake, "car awake, app on USB: Wi-Fi off, no hold");
+    in.uploadBusy = in.otaActive = true;
+    check(p.update(in, 1100).wifiOn, "the upload itself keeps Wi-Fi on");
+    in.uploadBusy = false;
+    d = p.update(in, 1200);
+    check(!d.wifiOn && d.holdAwake, "upload over USB: device awake, Wi-Fi stays off");
+    in.otaActive = in.autoOff = false;
+    check(p.update(in, 1300).wifiOn, "app gone: Wi-Fi back");
+
+    NetPolicy q;
+    in = quiet();
+    in.autoOff = true;
+    d = q.update(in, 1000);
+    check(!d.wifiOn && d.holdAwake, "start with a quiet bus, waiting for the app: awake, Wi-Fi off");
+    in.autoOff = false;
+    d = q.update(in, 21000);
+    check(d.wifiOn && d.holdAwake, "... no app: Wi-Fi up for the rest of the 60 s");
+    check(!q.update(in, 61000).wifiOn, "... and off after them");
+
+    NetPolicy s;
+    in = awake();
+    in.staConfigured = in.autoOff = true;
+    bool any = false;
+    for (uint32_t t = 0; t < 120000; t += 1000) any = any || s.update(in, t).staAttempt;
+    check(!any, "Wi-Fi off by the app: no attempts to join the home network");
+}
+
 int main() {
     testFaultLatch();
     testBasic();
@@ -364,6 +486,9 @@ int main() {
     testClientTime();
     testBattery();
     testOta();
+    testAuto(1000, "from the start");
+    testAuto(0xFFFFFFFFu - 25000, "millis wrapping");
+    testAutoOffInPolicy();
     testSta(0, "home network");
     testSta(0xFFFFFFFFu - 100000, "home network with millis wrapping");
     if (failures == 0) std::printf("\nALL OK\n");

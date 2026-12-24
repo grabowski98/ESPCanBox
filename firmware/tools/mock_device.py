@@ -1071,7 +1071,8 @@ class Device:
                      "apChannel": 1, "apStations": 1, "staConfigured": sta, "staSsid": self.wifi_sta or "",
                      "staConnected": False, "staIp": None, "staRssi": None, "staLastReason": self.sta_reason,
                      "hostname": IDENT["PROJECT_MDNS_HOST"], "maxStepMs": 180, "startFails": 0, "gaveUp": False,
-                     "blocked": False, "lanAdmin": self.lan_admin},
+                     "blocked": False, "lanAdmin": self.lan_admin,
+                     "auto": False, "autoOff": False, "openLeftS": 0},
             "log": {"head": self.line_head, "oldest": self.line_head - len(self.lines)},
             "trace": {"head": self.trace_head, "oldest": self.trace_head - len(self.trace)},
         }

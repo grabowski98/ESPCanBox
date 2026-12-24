@@ -8,6 +8,27 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-24
+
+New mode `wifi auto`: no Wi-Fi of the device while the tablet app uses the USB cable. Off by default.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass. On a bare ESP32-S3 module (no CAN,
+no radio, no 12 V), with a script in place of the app: Wi-Fi going off and coming back, `wifi auto open` and `close`, start
+with and without the app, an update over USB in this mode, the first rollback request over USB. Not tried: the real app over
+USB, a phone in the panel delaying the switch-off, and whether CarPlay then runs without losses. Nothing was checked in a car.
+
+### Added
+- `wifi auto` (USB console, off by default): the device's own Wi-Fi goes off while the tablet app works over the USB cable
+  and comes back about 30 s after the app is gone. For a car radio that shows CarPlay over Wi-Fi and loses picture and
+  sound while it is also joined to the device network. After a start Wi-Fi waits up to 20 s for the app. An upload over
+  Wi-Fi is never cut, a phone in the panel delays switching off by 10 minutes at most, and a new program has its network
+  until it is confirmed. `wifi auto open` turns the network on for 10 minutes, `wifi auto close` ends that.
+  `/api/status`: `wifi.auto`, `wifi.autoOff`, `wifi.openLeftS`. `wifi on` and `wifi off` work as before.
+
+### Fixed
+- `POST /api/ota/rollback` over USB, sent before anything asked for `/api/ota/status`, answered `409 no_rollback`
+  although there was a program to go back to. It now answers `503 busy`, as documented: ask again after about 2 s.
+
 ## [2.6.0] - 2026-12-23
 
 Fixes from three reviews of the code: transmit gate, updates, USB, sleep and the web panel. Two new fields in the

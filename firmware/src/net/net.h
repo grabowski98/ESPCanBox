@@ -90,6 +90,7 @@ struct NetLoopInputs {
     // a scheduled restart wait, an upload in progress is aborted.
     bool carBusy = false;
     bool engineRunning = false;   // engine running: no attempts to connect to the home network
+    bool appOnUsb = false;        // the tablet app sends "car watch" over USB and reads the answers ("wifi auto")
     bool usbMayHold = true;       // false = low battery: a USB host is no reason for Wi-Fi (loop_policy.h UsbHoldSupply)
 };
 

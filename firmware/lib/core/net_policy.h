@@ -40,6 +40,9 @@ struct NetPolicyConfig {
 
 struct NetInputs {
     bool enabled = true;          // user switch (command "wifi off")
+    // "wifi auto" (wifi_auto.h): the app works over USB, the radio stays off. Unlike enabled = false it does not end the
+    // standby for a client, so Wi-Fi comes back under the usual rules. The upload itself (uploadBusy) goes first.
+    bool autoOff = false;
     bool busAlive = false;        // a CAN frame in the last second
     bool accOn = false;           // the radio has ACC applied
     bool usbPlugged = false;      // computer on USB

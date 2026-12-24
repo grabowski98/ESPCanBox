@@ -362,6 +362,7 @@ void loop() {
     }
     NetLoopInputs ni;
     ni.usbMayHold = usbMayHold;
+    ni.appOnUsb = cmdAppOnUsb(now);
     ni.busAlive = busAlive;
     // ACC counts for the network only with real bus traffic in the last 5 s
     // (frames pasted from the panel do not extend the awake time or Wi-Fi).

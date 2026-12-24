@@ -102,6 +102,7 @@ remove the box, something else must supply ACC.
 | PC does not rejoin | After a USB upload resets the board, the author's Windows PC did not rejoin the device network by itself. Reconnect by hand. |
 | Password | Read it on USB with `wifi showpass`. It is the Wi-Fi key and the panel password. |
 | Switched off | `wifi off` is remembered across restarts. After repeated crash restarts the network is held off. `wifi` on USB tells which; `wifi on` enables it again. |
+| Off while the app uses the cable | Mode `wifi auto`: pull the cable and wait 30 s, or type `wifi auto open` on USB. |
 | During an update | While a firmware file is being written, the panel does not answer other requests. |
 
 Wi-Fi runs while (from the code, `firmware/lib/core/net_policy.h` and `firmware/src/config.h`):

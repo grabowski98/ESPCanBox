@@ -174,7 +174,8 @@ Kilka ustawień jest zapisanych w pamięci flash urządzenia (NVS, przestrzeń n
 |---|---|---|
 | `pass` | hasło urządzenia (panel i klucz Wi-Fi) | `wifi pass`, `wifi newpass`, panel |
 | `sta_ssid`, `sta_pass` | sieć domowa | `wifi sta`, panel |
-| `net_on` | włącznik Wi-Fi | `wifi on`, `wifi off` |
+| `net_on` | włącznik Wi-Fi | `wifi on`, `wifi off`, `wifi auto` |
+| `net_auto` | Wi-Fi wyłączone, gdy aplikacja działa przez USB | `wifi auto`; kasuje je `wifi on` |
 | `lan_admin` | zmiany dozwolone z sieci domowej | `wifi lan on`, `wifi lan off` |
 | `keymap` | tabela zamiany przycisków | `map`, panel |
 | `vol` | głośność piknięć (od 15 %) | `vol N`, panel |

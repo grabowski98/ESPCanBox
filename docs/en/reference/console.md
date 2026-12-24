@@ -271,6 +271,8 @@ answer is `[wifi] USB console only` (the panel itself refuses them earlier).
 | `wifi sta off` | Forgets the home network. |
 | `wifi lan on`, `wifi lan off` | Allows or blocks changes from the home network (default: blocked, the panel there is read only). Stored. |
 | `wifi on`, `wifi off` | Switches the network on or off. Stored across restarts. `wifi on` also clears the counters of failed starts and crash restarts. |
+| `wifi auto` | The network is on, but goes off while the tablet app works over the USB cable. Stored; `wifi on` or `wifi off` ends this mode. See below. |
+| `wifi auto open`, `wifi auto close` | With `wifi auto`: turns the network on for 10 minutes although the app is connected; ends that early. Not stored. |
 
 Example: `wifi sta MyHome|secret-pass-123`. The vertical bar `|` is part of the command: it
 separates the network name from its password.
@@ -282,6 +284,20 @@ separates the network name from its password.
 
 During a firmware upload, `wifi off`, `wifi pass`, `wifi sta` and `wifi newpass` save the setting,
 but Wi-Fi stays as it is until the upload ends.
+
+### Wi-Fi off while the app uses the cable (`wifi auto`) {#wifi-auto}
+
+For a car radio that shows CarPlay over Wi-Fi: joined to the device network at the same time, it can lose picture and
+sound. The rules (`firmware/lib/core/wifi_auto.h`):
+
+- Wi-Fi goes off when the app has sent `car watch` and read the answers for 10 s. A cable alone, a closed app or a
+  terminal does not switch it off.
+- It comes back about 30 s after the app stops, for example when you pull the cable.
+- After a start the device waits up to 20 s for the app before it turns Wi-Fi on.
+- It stays on during an upload over Wi-Fi, until a new program is confirmed, and while a phone uses the panel (10 minutes
+  at most).
+
+If the radio still joins the network when the cable is out, make it forget the network in its own Wi-Fi settings.
 
 ## Firmware update over USB (`ota`)
 

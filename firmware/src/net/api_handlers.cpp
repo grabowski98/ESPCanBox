@@ -472,6 +472,9 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("gaveUp"); j.boolean(w.gaveUp);
     j.key("blocked"); j.boolean(w.blockedByFaults);
     j.key("lanAdmin"); j.boolean(settingsLanAdmin());
+    j.key("auto"); j.boolean(w.autoMode);
+    j.key("autoOff"); j.boolean(w.autoOff);
+    j.key("openLeftS"); j.unum(w.openLeftS);
     j.endObject();
 
     j.key("log");

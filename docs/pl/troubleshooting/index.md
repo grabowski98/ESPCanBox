@@ -109,6 +109,7 @@ usuwasz skrzynkę, ACC musi dostarczać coś innego.
 | Komputer nie łączy się ponownie | Po wgraniu przez USB, które resetuje płytkę, komputer autora z Windows nie połączył się sam z siecią urządzenia. Połącz ręcznie. |
 | Hasło | Odczytaj je przez USB poleceniem `wifi showpass`. To klucz Wi-Fi i zarazem hasło panelu. |
 | Wyłączone | Urządzenie pamięta `wifi off` po restarcie. Po powtarzających się restartach z powodu awarii program wstrzymuje sieć. `wifi` przez USB mówi, który to przypadek; `wifi on` włącza ją ponownie. |
+| Wyłączone, gdy aplikacja używa kabla | Tryb `wifi auto`: wyjmij kabel i poczekaj 30 s albo wpisz na USB `wifi auto open`. |
 | W trakcie aktualizacji | Podczas zapisu pliku programu panel nie odpowiada na inne zapytania. |
 
 Wi-Fi działa, gdy (z kodu, `firmware/lib/core/net_policy.h` i `firmware/src/config.h`):

@@ -49,6 +49,61 @@ OK    upload finished: the switch works
 OK    otaActive released: holdAwake == false in the same call
 OK    otaActive holds regardless of the 10 min limit
 OK    after otaActive without a client: the end
+--- wifi auto, from the start ---
+OK    setting off: the app on USB changes nothing
+OK    switched on with the app connected: off after 10 s
+OK    start: Wi-Fi waits for the app
+OK    no app in 20 s: Wi-Fi comes up
+OK    no app at all: stays on
+OK    app present for 9.9 s: still on
+OK    app present for 10 s: off
+OK    app gone for less than 25 s: still off
+OK    app gone for 25 s: Wi-Fi comes back
+OK    a gap under 3 s does not restart the 10 s
+OK    app seen during the start wait: Wi-Fi does not come up in between
+OK    ... and comes up when the app does not return
+OK    a phone in the panel delays switching off
+OK    ... for 10 minutes at most
+OK    an upload over Wi-Fi is never cut
+OK    a new program waiting for confirmation: network up, also right after the start
+OK    confirmed: off
+OK    app connected: off
+OK    open: on at once, 600 s left
+OK    open: on for 10 minutes
+OK    ... then off again
+OK    close: off at once
+--- wifi auto, millis wrapping ---
+OK    setting off: the app on USB changes nothing
+OK    switched on with the app connected: off after 10 s
+OK    start: Wi-Fi waits for the app
+OK    no app in 20 s: Wi-Fi comes up
+OK    no app at all: stays on
+OK    app present for 9.9 s: still on
+OK    app present for 10 s: off
+OK    app gone for less than 25 s: still off
+OK    app gone for 25 s: Wi-Fi comes back
+OK    a gap under 3 s does not restart the 10 s
+OK    app seen during the start wait: Wi-Fi does not come up in between
+OK    ... and comes up when the app does not return
+OK    a phone in the panel delays switching off
+OK    ... for 10 minutes at most
+OK    an upload over Wi-Fi is never cut
+OK    a new program waiting for confirmation: network up, also right after the start
+OK    confirmed: off
+OK    app connected: off
+OK    open: on at once, 600 s left
+OK    open: on for 10 minutes
+OK    ... then off again
+OK    close: off at once
+--- wifi auto in the Wi-Fi rules ---
+OK    car awake, app on USB: Wi-Fi off, no hold
+OK    the upload itself keeps Wi-Fi on
+OK    upload over USB: device awake, Wi-Fi stays off
+OK    app gone: Wi-Fi back
+OK    start with a quiet bus, waiting for the app: awake, Wi-Fi off
+OK    ... no app: Wi-Fi up for the rest of the 60 s
+OK    ... and off after them
+OK    Wi-Fi off by the app: no attempts to join the home network
 OK    home network: no pulse at once (the start makes the first connection)
 OK    home network: tries every 30 s
 OK    home network: with a client on our network every 5 min

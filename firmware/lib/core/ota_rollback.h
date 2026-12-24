@@ -21,6 +21,7 @@ struct Inputs {
     bool canRollback = false;    // OtaStatus::canRollback
     bool runningPending = false; // the running program awaits confirmation (rollback = rejecting it)
     bool otherImage = false;     // the other slot holds some image (first byte 0xE9)
+    bool otherBootable = false;  // the bootloader may start it (false also after an upload overwrote the slot)
     bool otherScanned = false;   // the other slot has been scanned for the marker
     bool otherKnown = false;     // the marker of this project was found there
     uint8_t otherNet = 0;        // marker byte: the other image has the network panel
@@ -38,7 +39,7 @@ struct Decision {
 };
 
 // The checks of POST /api/ota/rollback, in this order (docs/en/reference/panel-api.md):
-// 503 not_ready, 409 car_busy, 409 restart_pending, 409 no_rollback, 503 busy (other slot not scanned yet),
+// 503 not_ready, 409 car_busy, 409 restart_pending, 503 busy (other slot not scanned yet), 409 no_rollback,
 // 409 no_net (without force=1), 409 mode_change (without mode=1), 403 ap_only (mode change from the home network).
 // The claim (otaTryClaim, 409 restart_pending) is taken by the caller after an allowed decision.
 Decision decide(const Inputs& in, const FwIdent& running);

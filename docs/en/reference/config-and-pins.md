@@ -166,7 +166,8 @@ A few settings live in the flash memory of the device (NVS, namespace = `nvs_nam
 |---|---|---|
 | `pass` | device password (panel and Wi-Fi key) | `wifi pass`, `wifi newpass`, panel |
 | `sta_ssid`, `sta_pass` | home network | `wifi sta`, panel |
-| `net_on` | Wi-Fi switch | `wifi on`, `wifi off` |
+| `net_on` | Wi-Fi switch | `wifi on`, `wifi off`, `wifi auto` |
+| `net_auto` | Wi-Fi off while the app works over USB | `wifi auto`; `wifi on` clears it |
 | `lan_admin` | changes allowed from the home network | `wifi lan on`, `wifi lan off` |
 | `keymap` | button remapping table | `map`, panel |
 | `vol` | beep volume (from 15 %) | `vol N`, panel |

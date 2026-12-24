@@ -35,6 +35,10 @@ void cmdPollDeferredSaves(uint32_t now);
 // start. For the status LED (app link). Main loop only.
 bool cmdUsbLastLine(uint32_t& lastMs);
 
+// The tablet app works over USB: a "car watch" line in the last APP_LINK_MS and somebody reads the port. Unlike
+// cmdUsbLastLine, a terminal or a cable alone does not count. For "wifi auto" (lib/core/wifi_auto.h). Main loop only.
+bool cmdAppOnUsb(uint32_t now);
+
 // Supply voltage sample for the lowest value shown by "stat" (every 50 ms, one ADC reading). Does not wait.
 void cmdPollSupply(uint32_t now);
 

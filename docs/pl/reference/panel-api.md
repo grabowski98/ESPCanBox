@@ -296,7 +296,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
  "wifi": {"on":true,"phase":"running","apSsid":"<ap_ssid_prefix>A1B2","apIp":"10.50.8.1","apChannel":1,
           "apStations":1,"staConfigured":true,"staSsid":"home","staConnected":true,"staIp":"192.168.1.37",
           "staRssi":-61,"staLastReason":0,"hostname":"<mdns_host>","maxStepMs":180,"startFails":0,
-          "gaveUp":false,"blocked":false,"lanAdmin":false},
+          "gaveUp":false,"blocked":false,"lanAdmin":false,"auto":false,"autoOff":false,"openLeftS":0},
  "log": {"head":532,"oldest":341},
  "trace": {"head":160131,"oldest":158083}
 }
@@ -466,6 +466,9 @@ false = ton auta), `toneDefaultHz` (liczba, ton auta), `toneMinHz` / `toneMaxHz`
 | `gaveUp` | wartość logiczna | po 3 nieudanych startach urządzenie przestało próbować (do `wifi on` na USB albo restartu) |
 | `blocked` | wartość logiczna | sieć wstrzymana po restartach po awarii (do `wifi on` na USB albo odłączenia i podłączenia zasilania) |
 | `lanAdmin` | wartość logiczna | zmiany dozwolone także z sieci domowej (`wifi lan on`) |
+| `auto` | wartość logiczna | tryb `wifi auto`: Wi-Fi gaśnie, gdy aplikacja działa przez USB (od 2.7.0) |
+| `autoOff` | wartość logiczna | ten tryb trzyma teraz Wi-Fi wyłączone (także podczas czekania na aplikację po starcie) |
+| `openLeftS` | liczba | ile sekund zostało z `wifi auto open`; 0 = nieaktywne |
 
 **`log`**, **`trace`**: `head` = numer następnej linii / ramki, `oldest` = numer najstarszej,
 która jest jeszcze w pamięci (1.5).

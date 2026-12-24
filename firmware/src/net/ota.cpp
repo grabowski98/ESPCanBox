@@ -731,6 +731,7 @@ rollback::Decision otaRollbackDecide(const OtaStatus& st, bool haveSnapshot, boo
     in.canRollback = st.canRollback;
     in.runningPending = st.running == OtaImgState::PENDING;
     in.otherImage = st.other.hasImage;
+    in.otherBootable = st.other.bootable;
     in.otherScanned = st.other.scanned;
     in.otherKnown = st.other.identFound;
     in.otherNet = st.other.net;

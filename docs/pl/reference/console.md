@@ -279,6 +279,8 @@ albo ustawia hasła, a USB oznacza, że ktoś trzyma urządzenie w rękach. Z pa
 | `wifi sta off` | Zapomina sieć domową. |
 | `wifi lan on`, `wifi lan off` | Zezwala na zmiany z sieci domowej albo je blokuje (domyślnie: zablokowane, panel jest tam tylko do odczytu). Zapisywane. |
 | `wifi on`, `wifi off` | Włącza albo wyłącza sieć. Stan przetrwa restart. `wifi on` zeruje też liczniki nieudanych startów i restartów po awarii. |
+| `wifi auto` | Sieć jest włączona, ale gaśnie, gdy aplikacja na tablecie działa przez kabel USB. Zapisywane; tryb kończy `wifi on` albo `wifi off`. Opis niżej. |
+| `wifi auto open`, `wifi auto close` | Przy `wifi auto`: włącza sieć na 10 minut mimo podłączonej aplikacji; kończy to wcześniej. Bez zapisu. |
 
 Przykład: `wifi sta MyHome|secret-pass-123`. Kreska pionowa `|` jest częścią polecenia: oddziela
 nazwę sieci od jej hasła.
@@ -290,6 +292,20 @@ nazwę sieci od jej hasła.
 
 W czasie wgrywania programu `wifi off`, `wifi pass`, `wifi sta` i `wifi newpass` zapisują
 ustawienie, ale Wi-Fi zostaje bez zmian do końca wgrywania.
+
+### Wi-Fi wyłączone, gdy aplikacja używa kabla (`wifi auto`) {#wifi-auto}
+
+Dla radia, które pokazuje CarPlay przez Wi-Fi: połączone jednocześnie z siecią urządzenia może gubić obraz i dźwięk.
+Zasady (`firmware/lib/core/wifi_auto.h`):
+
+- Wi-Fi gaśnie, gdy aplikacja przez 10 s wysyła `car watch` i odbiera odpowiedzi. Sam kabel, zamknięta aplikacja albo
+  terminal jej nie wyłączą.
+- Wraca około 30 s po tym, jak aplikacja zamilknie, na przykład po wyjęciu kabla.
+- Po starcie urządzenie czeka na aplikację do 20 s, zanim włączy Wi-Fi.
+- Zostaje włączone podczas wgrywania przez Wi-Fi, do zatwierdzenia nowego programu i gdy telefon używa panelu (najwyżej
+  10 minut).
+
+Jeśli radio po wyjęciu kabla nadal łączy się z tą siecią, każ mu ją zapomnieć w jego ustawieniach Wi-Fi.
 
 ## Aktualizacja programu przez USB (`ota`) {#firmware-update-over-usb-ota}
 

@@ -16,7 +16,7 @@ covers the NVS area. Code: `firmware/src/settings.h`.
 | Beep volume, 15..100 % | `vol N`; import | NVS `vol` | kept |
 | Beep volume below 15 % | `vol N` | RAM only | back to the stored value (at least 15 %), on purpose: one `vol 0` must not mute the parking sensors for good |
 | Supply voltage calibration | `vcal VOLTS`, `vcal reset` (USB or panel console) | NVS `vcal` (offset in mV) | kept; **not** in the backup (it belongs to this board's input diode) |
-| Network on / off | USB `wifi on`, `wifi off` | NVS `net_on` | kept |
+| Network on / off / off while the app uses USB | USB `wifi on`, `wifi off`, `wifi auto` | NVS `net_on`, `net_auto` | kept |
 | Changes from the home network | USB `wifi lan on`, `wifi lan off` | NVS `lan_admin` | kept |
 | Panel language | `lang CODE`, `lang default`; panel language menu (`POST /api/lang`); import | NVS `ui_lang`; the browser keeps a cache in `localStorage` | kept; the device value wins over the browser cache |
 | Car profile, radio protocol, CAN bus speed | `profile set CAR RADIO [BITRATE]`, `profile default`; panel, System tab, **Car and radio** (`POST /api/profile`) | NVS `profile` (text `car/radio[/bitrate]`) | kept; **takes effect only after a restart**; ignored in the transmitting builds (fixed pair); a name this image does not have = the build's own pair. Not in the backup |

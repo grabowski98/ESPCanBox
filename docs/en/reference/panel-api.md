@@ -292,7 +292,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
  "wifi": {"on":true,"phase":"running","apSsid":"<ap_ssid_prefix>A1B2","apIp":"10.50.8.1","apChannel":1,
           "apStations":1,"staConfigured":true,"staSsid":"home","staConnected":true,"staIp":"192.168.1.37",
           "staRssi":-61,"staLastReason":0,"hostname":"<mdns_host>","maxStepMs":180,"startFails":0,
-          "gaveUp":false,"blocked":false,"lanAdmin":false},
+          "gaveUp":false,"blocked":false,"lanAdmin":false,"auto":false,"autoOff":false,"openLeftS":0},
  "log": {"head":532,"oldest":341},
  "trace": {"head":160131,"oldest":158083}
 }
@@ -463,6 +463,9 @@ car tone), `toneDefaultHz` (number, the car tone), `toneMinHz` / `toneMaxHz` (nu
 | `gaveUp` | boolean | after 3 failed starts the device stopped trying (until `wifi on` on USB or a restart) |
 | `blocked` | boolean | network held after crash restarts (until `wifi on` on USB or a power cycle) |
 | `lanAdmin` | boolean | changes allowed also from the home network (`wifi lan on`) |
+| `auto` | boolean | mode `wifi auto`: Wi-Fi goes off while the app works over USB (since 2.7.0) |
+| `autoOff` | boolean | Wi-Fi is held off now by that mode (also during the wait for the app after a start) |
+| `openLeftS` | number | seconds left of `wifi auto open`; 0 = not active |
 
 **`log`**, **`trace`**: `head` = number of the next line / frame, `oldest` = number of the oldest
 one still in memory (1.5).

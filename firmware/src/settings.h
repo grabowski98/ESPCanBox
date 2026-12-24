@@ -43,7 +43,7 @@
 //
 // NVS layout (for tools and for whoever writes settings.cpp): namespace PROJECT_NVS_NAMESPACE (limit 15 characters),
 // keys: "pass" text, "sta_ssid" text, "sta_pass" text (always 8..63 characters or 64 hex digits: open networks are
-// rejected), "keymap" text, "vol" number 0..255 (putUChar), "net_on" 0/1 (putUChar),
+// rejected), "keymap" text, "vol" number 0..255 (putUChar), "net_on" 0/1 (putUChar), "net_auto" 0/1 (putUChar),
 // "lan_admin" 0/1 (putUChar), "cantx" text (build string, at most 23 characters),
 // "vsetmask" 32-bit number (putULong), "ui_lang" text (language code, 2..8 characters), "profile" text
 // (lib/core/profile_choice.h, e.g. "vw_mqb/raise" or "vw_mqb/raise/125000"). An empty button table is stored as the text "-",
@@ -113,6 +113,10 @@ uint8_t settingsVolume(uint8_t fallback);
 // User network switch. Default true (network on).
 bool settingsNetEnabled();
 
+// "wifi auto": Wi-Fi goes off while the app works over USB (lib/core/wifi_auto.h). Default false. Has a meaning only
+// with settingsNetEnabled(); a program without this feature ignores the key and keeps the network on.
+bool settingsNetAuto();
+
 // Consent to state-changing requests from clients on the home network (http_server.h, HttpAccess::WRITE).
 // Default false: from the home network the panel only reads, changes only from the device's own network.
 bool settingsLanAdmin();
@@ -178,6 +182,7 @@ SetResult settingsSetToneHz(uint16_t hz);
 SetResult settingsSetVolume(uint8_t percent);                   // 0..100; the limit to AUDIO_VOLUME_MAX is applied by audio_out
 SetResult settingsClearVolume();                                // back to the build default (missing key = OK)
 SetResult settingsSetNetEnabled(bool on);
+SetResult settingsSetNetAuto(bool on);
 SetResult settingsSetLanAdmin(bool on);
 // Transmit arming: 'build' = build string of the running program (1..23 printable characters).
 SetResult settingsSetCanTxTag(const char* build);

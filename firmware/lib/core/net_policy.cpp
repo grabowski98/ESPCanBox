@@ -45,12 +45,13 @@ NetDecision NetPolicy::update(const NetInputs& in, uint32_t nowMs) {
         if (!in.enabled || !clientActive || !withinCap || !batteryOk) lingering_ = false;
     }
 
-    d.wifiOn = in.enabled && (carAwake || lingering_);
+    const bool allowed = in.enabled && !in.autoOff;
+    d.wifiOn = allowed && (carAwake || lingering_);
     d.holdAwake = !carAwake && lingering_;
 
     if (in.otaActive || in.uploadBusy) {
         d.holdAwake = true;
-        if (in.enabled) d.wifiOn = true;
+        if (allowed) d.wifiOn = true;
     }
     // The upload itself: Wi-Fi stays on even after the "wifi off" command (the switch takes effect after the write ends).
     if (in.uploadBusy) d.wifiOn = true;
