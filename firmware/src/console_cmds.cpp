@@ -182,9 +182,9 @@ static void printCarLine(uint32_t now) {
 }
 
 // "car watch": the device itself sends a "#car" line after every change (checked every 50 ms; a reverse
-// change at once, for the rear camera app) and every 2 s as a sign of life, "#car2" every 1 s and "#key" for
-// every key event. Turned on by the tablet app after connecting; turned off by a restart. USB only, not in
-// the panel log.
+// change at once, for the rear camera app) and every 2 s as a sign of life, "#car2" every 1 s, "#steer" while
+// reverse is engaged and "#key" for every key event. Turned on by the tablet app after connecting; turned off by a
+// restart. USB only, not in the panel log.
 // One producer, two consumers: the same lines, byte for byte, go to USB (after "car watch") and to the
 // Wi-Fi stream GET /api/watch (net/http_watch.h, while a client is connected). The producer runs when either
 // consumer is active; each line goes only to the active consumers. Neither waits: USB has a 0 ms timeout,
@@ -196,6 +196,8 @@ static char s_carLast[200];
 static uint32_t s_carSentMs = 0;
 static bool s_carUsbMissed = false;             // the last "#car" did not fit on USB: repeated at the next check, USB only
 static tablet::CarWatchState s_carWatchState;   // last check / "#car2" times, reverse at the last check
+static tablet::SteerState s_steer;              // last "#steer" line (only while reverse is engaged)
+static bool s_steerUsbMissed = false;           // the last "#steer" did not go to USB: the current one follows "#car"
 static uint32_t s_watchGenSeen = 0;             // last Wi-Fi watch client served with its first lines
 
 // USB: a whole line or nothing (conUsbLine). false = the line did not go to USB although it should have.
@@ -209,7 +211,28 @@ static bool watchEmit(const char* line, int len, bool usb, bool wifi) {
     return usbOk;
 }
 
+// "#steer" for the rear camera lines, after the "#car" part of the pass (decision: tablet::steerDue). On USB it waits
+// while the current "#car" has not got through, so the app never sees the angle before rev=1. checked = this pass
+// also checked "#car" (every 50 ms): only then a missed line is tried again.
+static void pollSteer(uint32_t now, const tablet::WatchRoute& route, bool checked) {
+    const uint8_t rev = decoder.power().reverse;
+    const bool known = decoder.steeringFresh(now, tablet::STEER_FRESH_MS);
+    const int16_t value = decoder.steeringRaw();
+    const bool due = tablet::steerDue(now, rev, known, value, s_steer);
+    if (!rev || !route.usb) s_steerUsbMissed = false;
+    if (!rev) return;
+    const bool usb = route.usb && (due || (s_steerUsbMissed && checked));
+    const bool wifi = route.firstLines || (due && route.wifiPeriodic);
+    if (!usb && !wifi) return;
+    char l[16];
+    const int n = tablet::formatSteerLine(known, value, l, sizeof(l));
+    const bool ok = watchEmit(l, n, usb && !s_carUsbMissed, wifi);
+    if (usb) s_steerUsbMissed = s_carUsbMissed || !ok;
+}
+
 bool cmdAppOnUsb(uint32_t now) { return s_usbReads && appLinkRecent(s_carWatchSeen, s_carWatchMs, now); }
+
+static void pollCarLines(uint32_t now, const tablet::WatchRoute& route, bool sendCar2);
 
 void cmdPollCarWatch(uint32_t now) {
     if (s_carWatch) s_usbReads = conUsbHostReads(now);
@@ -221,6 +244,7 @@ void cmdPollCarWatch(uint32_t now) {
     static uint32_t keyNext = decoder.keySeq();
     if (!route.run) {
         keyNext = decoder.keySeq();
+        s_steer.on = false;            // the next consumer gets "#steer" right after its first "#car"
         return;
     }
     while (keyNext < decoder.keySeq()) {
@@ -247,8 +271,13 @@ void cmdPollCarWatch(uint32_t now) {
     // "#car2" every 1 s (trip computer, climate control), never in the pass of a reverse change, so the
     // "#car" line goes first (decision: tablet::carWatchStep, host test test_host/tablet_lines.cpp).
     const tablet::CarWatchStep step = tablet::carWatchStep(now, decoder.power().reverse, s_carWatchState);
-    if (!step.checkCar) return;
-    if (step.sendCar2) {
+    if (step.checkCar) pollCarLines(now, route, step.sendCar2);
+    pollSteer(now, route, step.checkCar);
+}
+
+// The "#car2" and "#car" part of one pass.
+static void pollCarLines(uint32_t now, const tablet::WatchRoute& route, bool sendCar2) {
+    if (sendCar2) {
         char l2[tablet::CAR2_LINE_MAX];   // "#car2" line up to 263 bytes
         watchEmit(l2, formatCar2Line(l2, sizeof(l2), now), route.usb, route.wifiPeriodic);
     }

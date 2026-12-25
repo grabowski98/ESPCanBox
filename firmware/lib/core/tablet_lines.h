@@ -11,6 +11,10 @@
 //   #car2 t0=.. t1=.. t2=.. air=.. p126=.. l227=.. e3E1=.. h2AD=.. v1E8=.. v2A7=.. v267=.. v0B6=..
 //        raw frames (bytes without spaces) or "-" when the frame never came or is older than the caller's limit.
 //        New fields only at the end (v0B6 since 2.5.0): a parser reading fields by name keeps working.
+//   #steer V   or   #steer -
+//        steering angle for the lines over the rear camera picture, only while reverse is engaged (after 2.7.0):
+//        V = signed decimal number, raw value of the car (vehicle::SteeringAngle, scale and direction not verified);
+//        "-" = the car has not reported it, or not for STEER_FRESH_MS.
 //   #key KK S
 //        one key event: KK = key code (2 hex digits), S = 1 pressed, 2 held, 0 released.
 // Test: test_host/tablet_lines.cpp.
@@ -50,6 +54,9 @@ extern const char* const CAR2_NAMES[CAR2_FIELDS];
 const size_t CAR2_LINE_MAX = 288;
 int formatCar2Line(const char* const values[CAR2_FIELDS], char* out, size_t cap);
 
+// The "#steer V" line with '\n'; !known = "#steer -". Longest: "#steer -32768\n", 14 bytes.
+int formatSteerLine(bool known, int16_t value, char* out, size_t cap);
+
 // The "#key KK S" line with '\n'.
 int formatKeyLine(uint8_t code, uint8_t state, char* out, size_t cap);
 
@@ -76,6 +83,21 @@ struct CarWatchStep {
 // One "car watch" decision; updates st. "#car2" is never sent in the pass where reverse changed, so the
 // "#car" line with the new "rev" goes out first; "#car2" follows at the next check (car2Ms unchanged).
 CarWatchStep carWatchStep(uint32_t nowMs, uint8_t rev, CarWatchState& st);
+
+// "#steer" lines: a value older than STEER_FRESH_MS is unknown; a change goes out at most every STEER_MIN_MS, an
+// unchanged value every STEER_REPEAT_MS.
+const uint32_t STEER_FRESH_MS = 500;
+const uint32_t STEER_MIN_MS = 100;
+const uint32_t STEER_REPEAT_MS = 1000;
+struct SteerState {
+    bool on = false;        // reverse engaged at the last call: a line was already sent for this reverse
+    bool known = false;     // last line sent
+    int16_t value = 0;
+    uint32_t sentMs = 0;
+};
+// Whether a "#steer" line is due now; updates st. Nothing while reverse is off; the first line at once when it is
+// engaged. The caller calls it AFTER the "#car" part of the pass, so "#car" with rev=1 always goes out first.
+bool steerDue(uint32_t nowMs, uint8_t rev, bool known, int16_t value, SteerState& st);
 
 // "car watch" has two consumers: USB (after "car watch") and the Wi-Fi stream GET /api/watch. Where the lines
 // of one pass go. Key lines go to every active consumer. A new Wi-Fi client (gen differs from genSeen) gets the

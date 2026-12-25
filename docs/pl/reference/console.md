@@ -445,12 +445,13 @@ więc ich format zmienia się tylko zgodnie wstecz (zobacz [Wersje](versioning.m
 | Polecenie | Co robi |
 |---|---|
 | `car` | Wypisuje jedną linię `#car` z bieżącym stanem. |
-| `car watch` | Wypisuje od razu jedną linię `#car`, potem sama: `#car` po każdej zmianie (sprawdzane co 50 ms, zmiana biegu wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#key` przy każdym zdarzeniu klawisza auta. Działa do restartu urządzenia. Te same linie, bajt w bajt, idą do strumienia Wi-Fi [`GET /api/watch`](panel-api.md#get-apiwatch). Gdy nikt nie czyta portu (aplikacja zamknięta, tablet nadal podłączony), linie nie czekają w kolejce: po wznowieniu przychodzi bieżąca `#car`, a zdarzenia `#key` z tego czasu nie. |
+| `car watch` | Wypisuje od razu jedną linię `#car`, potem sama: `#car` po każdej zmianie (sprawdzane co 50 ms, zmiana biegu wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#steer` na biegu wstecznym, `#key` przy każdym zdarzeniu klawisza auta. Działa do restartu urządzenia. Te same linie, bajt w bajt, idą do strumienia Wi-Fi [`GET /api/watch`](panel-api.md#get-apiwatch). Gdy nikt nie czyta portu (aplikacja zamknięta, tablet nadal podłączony), linie nie czekają w kolejce: po wznowieniu przychodzi bieżąca `#car`, a zdarzenia `#key` z tego czasu nie. |
 | `api ID METODA ŚCIEŻKA [TREŚĆ]` | Zapytanie panelu przez kabel; odpowiedź w liniach `#api` (niżej). |
 
 ```text
 #car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
 #car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
+#steer -5
 #key 9F 1
 #key 9F 0
 api 8 POST /api/restart x
@@ -481,6 +482,13 @@ pokładowy), `air` = `350` (klimatyzacja), `p126` = `126` (stan czujników z BSI
 mniej więcej co 50 ms; aplikacja na tablecie odróżnia z niego tylko „stoi” od „jedzie”). `v0B6` jest ostatnim
 polem, nowe w 2.5.0: klient czyta pola po nazwie i pomija nieznane, a starszy program po prostu nie ma
 `v0B6`. Linia ma najwyżej 263 bajty.
+
+`#steer V` (po 2.7.0) to kąt kierownicy do linii pomocniczych na obrazie kamery cofania. Przychodzi tylko przy
+`rev=1`: pierwsza linia zaraz po linii `#car` z `rev=1`, potem po zmianie najwyżej co 100 ms, a bez zmiany co 1 s.
+Po zejściu ze wstecznego nic już nie przychodzi, więc klient zapomina kąt przy `rev=0`. `V` to liczba dziesiętna ze
+znakiem, w aucie wzorcowym ramka `10B` bajty 1–2 bez przeliczania: skala i to, który znak oznacza lewo, nie są
+zweryfikowane. `#steer -` = ramka nigdy nie przyszła, jest starsza niż 500 ms albo profil auta nie ma kąta
+kierownicy.
 
 `#key KK S` to jedno zdarzenie klawisza auta: `KK` = kod klawisza szesnastkowo, tak jak przyszedł
 z auta, przed zamianą dla radia (`map`); `S` = `1` wciśnięty, `2` przytrzymany, `0` puszczony.
@@ -513,7 +521,7 @@ Ta część jest dla osób, które piszą narzędzia czytające konsolę. Format
 |---|---|---|
 | ramka CAN | `(734.501) can0 0E1#B0F000FCFC1EC200` | surowa ramka, tylko po poleceniu `dump`. Czas w sekundach od startu urządzenia, ID w trzech cyfrach szesnastkowych, dane szesnastkowo |
 | komentarz | `# version: ...` | zaczyna się od `#`. Komunikaty startowe, uwagi, błędy bibliotek ESP-IDF (`# idf: ...`) |
-| odpowiedź dla programu | `#ota ok 4096` | zaczyna się od `#` i słowa bez spacji: `#ota` (zobacz [Aktualizacja programu przez USB](#firmware-update-over-usb-ota)), `#api`, `#car`, `#car2`, `#key` (aplikacja na tablet). Narzędzie, któremu wystarczą komentarze, może traktować je jak komentarze |
+| odpowiedź dla programu | `#ota ok 4096` | zaczyna się od `#` i słowa bez spacji: `#ota` (zobacz [Aktualizacja programu przez USB](#firmware-update-over-usb-ota)), `#api`, `#car`, `#car2`, `#steer`, `#key` (aplikacja na tablet). Narzędzie, któremu wystarczą komentarze, może traktować je jak komentarze |
 | linia ze znacznikiem | `[stat] rx=160131 lost=0 ...` | zaczyna się od znacznika w nawiasach kwadratowych, który mówi, która część programu się odzywa |
 
 Znaczniki, które możesz spotkać: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[car]`, `[key]`,
@@ -522,8 +530,8 @@ Znaczniki, które możesz spotkać: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[ca
 
 Po `car watch` urządzenie samo wysyła `#car`, gdy zmieni się pole (sprawdzane co 50 ms), i co 2 s;
 zmiana `rev` (bieg wsteczny) idzie od razu, bez czekania na krok 50 ms.
-Przez USB każda linia `#car`, `#car2` i `#key` idzie w całości albo wcale: gdy program po drugiej stronie czyta za
-wolno i linia się nie mieści, zostaje pominięta (`#car` jest ponawiana przy następnym sprawdzeniu co 50 ms). Gdy
+Przez USB każda linia `#car`, `#car2`, `#steer` i `#key` idzie w całości albo wcale: gdy program po drugiej stronie czyta za
+wolno i linia się nie mieści, zostaje pominięta (`#car` jest ponawiana przy następnym sprawdzeniu co 50 ms, a za nią idzie bieżąca `#steer`). Gdy
 wcześniejszy tekst został ucięty, przed linią jest znak końca linii.
 
 Format nagrania z polecenia `dump` (`(s.mmm) can0 ID#DATA`) jest taki sam jak w nagraniach

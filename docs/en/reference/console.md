@@ -438,12 +438,13 @@ reference: `firmware/lib/core/tablet_lines.h` and `firmware/lib/core/api_line.h`
 | Command | What it does |
 |---|---|
 | `car` | Prints one `#car` line with the current state. |
-| `car watch` | Prints one `#car` line at once, then by itself: `#car` after every change (checked every 50 ms, a reverse gear change at once) and at least every 2 s, `#car2` every 1 s, `#key` for every car key event. Stays on until the device restarts. The same lines, byte for byte, go to the Wi-Fi stream [`GET /api/watch`](panel-api.md#get-apiwatch). While nobody reads the port (app closed, tablet still connected) no lines are queued: when reading resumes the current `#car` comes, `#key` events of that time do not. |
+| `car watch` | Prints one `#car` line at once, then by itself: `#car` after every change (checked every 50 ms, a reverse gear change at once) and at least every 2 s, `#car2` every 1 s, `#steer` while reverse is engaged, `#key` for every car key event. Stays on until the device restarts. The same lines, byte for byte, go to the Wi-Fi stream [`GET /api/watch`](panel-api.md#get-apiwatch). While nobody reads the port (app closed, tablet still connected) no lines are queued: when reading resumes the current `#car` comes, `#key` events of that time do not. |
 | `api ID METHOD PATH [BODY]` | A panel request over the cable, answered with `#api` lines (below). |
 
 ```text
 #car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
 #car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
+#steer -5
 #key 9F 1
 #key 9F 0
 api 8 POST /api/restart x
@@ -474,6 +475,13 @@ never came or is older than 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (trip co
 uses it only to tell "stopped" from "moving"). `v0B6` is the last field, new in 2.5.0: a client reads
 the fields by name and ignores ones it does not know, and older firmware simply has no `v0B6`. The line is up to
 263 bytes long.
+
+`#steer V` (after 2.7.0) is the steering angle for guide lines over the rear camera picture. It comes only while
+`rev=1`: the first line right after the `#car` line with `rev=1`, then after a change at most every 100 ms, and
+every 1 s without a change. After reverse is released no more lines come, so a client forgets the angle at
+`rev=0`. `V` is a signed decimal number, on the reference car frame `10B` bytes 1-2 as they are: its scale and which
+sign means left are not verified. `#steer -` = the frame never came, is older than 500 ms, or the car profile has no
+steering angle.
 
 `#key KK S` is one car key event: `KK` = the key code in hex as it came from the car, before the
 remapping for the radio (`map`); `S` = `1` pressed, `2` held, `0` released.
@@ -506,7 +514,7 @@ This part is for people who write tools that read the console. The format is fix
 |---|---|---|
 | CAN frame | `(734.501) can0 0E1#B0F000FCFC1EC200` | a raw frame, only after the `dump` command. Time in seconds since the device started, ID in three hex digits, data in hex |
 | comment | `# version: ...` | starts with `#`. Start messages, notes, errors of the ESP-IDF libraries (`# idf: ...`) |
-| reply for a program | `#ota ok 4096` | starts with `#` and a word without a space: `#ota` (see [Firmware update over USB](#firmware-update-over-usb-ota)), `#api`, `#car`, `#car2`, `#key` (tablet app). A tool that only wants comments can treat them as comments |
+| reply for a program | `#ota ok 4096` | starts with `#` and a word without a space: `#ota` (see [Firmware update over USB](#firmware-update-over-usb-ota)), `#api`, `#car`, `#car2`, `#steer`, `#key` (tablet app). A tool that only wants comments can treat them as comments |
 | tagged line | `[stat] rx=160131 lost=0 ...` | starts with a tag in square brackets that says which part of the program speaks |
 
 The tags you can meet: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[car]`, `[key]`, `[audio]`,
@@ -515,8 +523,8 @@ The tags you can meet: `[stat]`, `[radio]`, `[ver]`, `[park]`, `[car]`, `[key]`,
 
 After `car watch` the device sends `#car` by itself when a field changes (checked every 50 ms) and every 2 s;
 a change of `rev` (reverse gear) is sent at once, without waiting for the 50 ms step.
-On USB each `#car`, `#car2` and `#key` line is sent whole or not at all: when the program on the other side reads too
-slowly and the line does not fit, it is left out (`#car` is repeated at the next 50 ms check). When an
+On USB each `#car`, `#car2`, `#steer` and `#key` line is sent whole or not at all: when the program on the other side reads too
+slowly and the line does not fit, it is left out (`#car` is repeated at the next 50 ms check, the current `#steer` follows it). When an
 earlier text was cut, a line end comes before the line.
 
 The recording format of the `dump` command (`(s.mmm) can0 ID#DATA`) is the same as in the

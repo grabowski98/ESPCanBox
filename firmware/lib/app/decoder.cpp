@@ -217,9 +217,10 @@ void Decoder::onCanFrameCarData(const CanFrame& f, uint32_t now) {
     const vehicle::CarProfile& car = *cfg_.car;
     const RadioProtocol& rp = *cfg_.radio;
     RadioFrame sf;
-    if (car.decodeSteering && car.decodeSteering(f, steering_) && rp.encodeSteering &&
-        rp.encodeSteering(steering_, sf))
-        radio_.onState(sf, now);
+    if (car.decodeSteering && car.decodeSteering(f, steering_)) {
+        steeringMs_ = now;
+        if (rp.encodeSteering && rp.encodeSteering(steering_, sf)) radio_.onState(sf, now);
+    }
     if (car.decodeTrip) {
         const uint8_t pages = car.decodeTrip(f, trip_);
         static const uint8_t PAGES[3] = {vehicle::TRIP_NOW, vehicle::TRIP_1, vehicle::TRIP_2};

@@ -643,7 +643,8 @@ Headers: `Content-Type: text/plain; charset=utf-8`, `Transfer-Encoding: chunked`
 ```
 
 - At the start: one `#car` and one `#car2` line at once. Then `#car` after every change (checked
-  every 50 ms, a reverse change at once) and at least every 2 s, `#car2` every 1 s, `#key` for
+  every 50 ms, a reverse change at once) and at least every 2 s, `#car2` every 1 s, `#steer` while reverse is
+  engaged (a client that connects in reverse gets it right after the first two lines), `#key` for
   every key event. Field meanings: [Console, lines for the tablet app](console.md#lines-for-the-tablet-app).
 - Any other line starting with `#` is a comment. `# watch: dropped N lines`: the client read too
   slowly, N lines were dropped at this place (the device keeps at most 2 KB of unsent lines, about
@@ -1215,7 +1216,7 @@ work on the panel without a board. It must keep:
 - **settings:** `POST /api/lang`, `GET` / `POST /api/settings` with the same checks and error
   details as the firmware (the parser is a simplified Python copy);
 - **`GET /api/watch`:** the same headers and chunked endless answer, one client at a time; `#car`
-  (on change and every 2 s) and `#car2` (every 1 s) built from the replayed recording by the
+  (on change and every 2 s), `#car2` (every 1 s) and `#steer` (in reverse) built from the replayed recording by the
   rules of the firmware. It sends no `#key` lines (the mock has no radio keys) and never drops lines;
 - `--demo-radio`: a radio that answers, with the example values of `GET /api/status` above; for screenshots only;
 - `--screenshot`, `--supply-v V`, `--password-stdin`: fixed build string and hash, a device-like network name, a 12 V reading and the password on standard input; used by `tools/make_screenshots.py`.

@@ -41,6 +41,10 @@ int formatCar2Line(const char* const v[CAR2_FIELDS], char* out, size_t cap) {
                     CAR2_NAMES[9], v[9], CAR2_NAMES[10], v[10], CAR2_NAMES[11], v[11]);
 }
 
+int formatSteerLine(bool known, int16_t value, char* out, size_t cap) {
+    return known ? snprintf(out, cap, "#steer %d\n", (int)value) : snprintf(out, cap, "#steer -\n");
+}
+
 int formatKeyLine(uint8_t code, uint8_t state, char* out, size_t cap) {
     return snprintf(out, cap, "#key %02X %u\n", code, state);
 }
@@ -61,6 +65,21 @@ CarWatchStep carWatchStep(uint32_t nowMs, uint8_t rev, CarWatchState& st) {
         r.sendCar2 = true;
     }
     return r;
+}
+
+bool steerDue(uint32_t nowMs, uint8_t rev, bool known, int16_t value, SteerState& st) {
+    if (!rev) {
+        st.on = false;
+        return false;
+    }
+    const uint32_t age = nowMs - st.sentMs;
+    const bool changed = known != st.known || (known && value != st.value);
+    if (st.on && age < (changed ? STEER_MIN_MS : STEER_REPEAT_MS)) return false;
+    st.on = true;
+    st.known = known;
+    st.value = value;
+    st.sentMs = nowMs;
+    return true;
 }
 
 WatchRoute watchRoute(bool usbOn, bool wifiOn, uint32_t gen, uint32_t& genSeen) {

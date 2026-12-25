@@ -649,7 +649,8 @@ całych linii.
 ```
 
 - Na starcie: od razu jedna linia `#car` i jedna `#car2`. Potem `#car` po każdej zmianie
-  (sprawdzane co 50 ms, zmiana wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#key`
+  (sprawdzane co 50 ms, zmiana wstecznego od razu) i co najmniej co 2 s, `#car2` co 1 s, `#steer` na
+  biegu wstecznym (klient, który łączy się na wstecznym, dostaje ją zaraz po dwóch pierwszych liniach), `#key`
   przy każdym zdarzeniu klawisza. Znaczenie pól: [Konsola, linie dla aplikacji na tablet](console.md#lines-for-the-tablet-app).
 - Każda inna linia zaczynająca się od `#` to komentarz. `# watch: dropped N lines`: klient czytał
   za wolno, w tym miejscu przepadło N linii (urządzenie trzyma najwyżej 2 KB niewysłanych linii,
@@ -1216,7 +1217,7 @@ panelem możesz pracować bez płytki. Musi zachować:
 - **ustawienia:** `POST /api/lang`, `GET` / `POST /api/settings` z tymi samymi sprawdzeniami
   i szczegółami błędów co program (parser to uproszczona kopia w Pythonie);
 - **`GET /api/watch`:** te same nagłówki i niekończąca się odpowiedź w kawałkach, jeden klient
-  naraz; `#car` (po zmianie i co 2 s) i `#car2` (co 1 s) zbudowane z odtwarzanego nagrania według
+  naraz; `#car` (po zmianie i co 2 s), `#car2` (co 1 s) i `#steer` (na wstecznym) zbudowane z odtwarzanego nagrania według
   zasad programu. Nie wysyła linii `#key` (makieta nie ma klawiszy radia) i nigdy nie gubi linii;
 - `--demo-radio`: radio, które odpowiada, z przykładowymi wartościami `GET /api/status` z rozdziału 3; tylko do zrzutów ekranu;
 - `--screenshot`, `--supply-v V`, `--password-stdin`: stały napis kompilacji i skrót, nazwa sieci jak w urządzeniu, odczyt napięcia 12 V i hasło ze standardowego wejścia; używa ich `tools/make_screenshots.py`.

@@ -104,6 +104,7 @@ Krótka mapa. Sam skrypt (`firmware/tools/run_host_tests.sh`) ma komentarz nad k
 | `radio_stub` | obcy protokół radia dostaje dane dla ekranu radia w postaci niezależnej od auta | dwa nagrania |
 | `settings_backup` | kody języka panelu oraz tekst eksportu / importu ustawień | syntetyczne |
 | `api_line`, `tablet_lines` | linie USB dla aplikacji na tablet: żądania `api` i odpowiedzi `#api`, `#car`, `#car2`, `#key` | syntetyczne |
+| `steer_line` | linia `#steer` (kąt kierownicy na wstecznym): kiedy jest wysyłana i każda wartość wobec ramki `10B` | syntetyczne, nagrania z auta |
 | `watch_stream` | pierścień linii i wysyłka chunked `GET /api/watch`: komentarz o utraconych liniach, długie linie, zastój klienta | syntetyczne |
 | `usb_ota` | aktualizacja programu przez konsolę USB: linie `ota` i odpowiedzi `#ota`, wektory testowe SHA-256, pełne wgranie do atrapy flash, powtórzona linia, zły offset, zły skrót, limit czasu, przerwanie, sprawdzenie obrazu | syntetyczne |
 | `ota_rollback` | powrót do poprzedniego programu: sprawdzenia `POST /api/ota/rollback` po kolei (wspólne dla Wi-Fi i USB, zgody, znacznik trybu) i przegląd drugiego miejsca po 4 KB (znacznik na granicy kawałków, brak znacznika, błąd odczytu, przerwanie); potwierdzanie nowego programu (`lib/core/ota_confirm.h`: potwierdź, cofnij albo czekaj, sieć wyłączona lub wstrzymana, ACC, znacznik trybu) | obrazy syntetyczne |

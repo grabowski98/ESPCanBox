@@ -1,0 +1,44 @@
+### steer_line
+== format ==
+OK    signed decimal number
+OK    longest line: 14 bytes
+OK    angle not known: -
+== when ==
+OK    reverse off: nothing
+OK    reverse engaged: at once
+OK    no change: wait
+OK    no change: again after 1 s
+OK    change after 99 ms: wait
+OK    change after 100 ms: the newest value
+OK    angle lost: a change
+OK    still not known: the old number does not count as a change
+OK    angle back: a change
+OK    reverse released: nothing
+OK    reverse again: at once, also 2 ms after the last line
+OK    millis() wrap: 99 ms wait, 100 ms send
+== Decoder ==
+OK    start: not known
+OK    10B EC 35 = -5067
+OK    10B 13 F3 = 5107
+OK    1 byte frame ignored; 500 ms fresh, 501 ms not
+OK    a car profile without the angle: never known
+failures: 0
+### code=0
+### steer_line can_20261110_190421.log
+  reverse engaged 4 times, #steer lines 11 (unknown 0), values 31..31
+OK    the capture has reverse and lines
+OK    first line in the pass reverse is engaged
+OK    no line outside reverse
+OK    every line = the last 10B of the capture
+OK    a change at most every 100 ms and not later, a repeat after 1 s
+failures: 0
+### code=0
+### steer_line can_20261111_191045.log
+  reverse engaged 4 times, #steer lines 131 (unknown 0), values 6..5070
+OK    the capture has reverse and lines
+OK    first line in the pass reverse is engaged
+OK    no line outside reverse
+OK    every line = the last 10B of the capture
+OK    a change at most every 100 ms and not later, a repeat after 1 s
+failures: 0
+### code=0

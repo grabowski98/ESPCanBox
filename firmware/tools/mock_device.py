@@ -91,6 +91,7 @@ CAR2_FIELDS = (("t0", "221"), ("t1", "2A1"), ("t2", "261"), ("air", "350"), ("p1
                ("e3E1", "3E1"), ("h2AD", "2AD"), ("v1E8", "1E8"), ("v2A7", "2A7"), ("v267", "267"),
                ("v0B6", "0B6"))
 CAR2_FRESH_MS = 3000
+STEER_FRESH_MS, STEER_MIN_MS, STEER_REPEAT_MS = 500, 100, 1000   # "#steer" (tablet::steerDue)
 WATCH_CHECK_S = 0.05          # "#car" checked every 50 ms (tablet::CAR_CHECK_MS)
 
 
@@ -984,7 +985,7 @@ class Device:
             self.last_bad_t = t
         return 401, {"error": "auth"}
 
-    # --- GET /api/watch: the tablet lines "#car" / "#car2" (lib/core/tablet_lines.h), as the firmware ---
+    # --- GET /api/watch: the tablet lines "#car" / "#car2" / "#steer" (lib/core/tablet_lines.h), as the firmware ---
     def car_line(self, now):
         po = self.power.out
         vbat = "-"
@@ -1009,6 +1010,15 @@ class Device:
             fresh = t is not None and now - t[2] <= CAR2_FRESH_MS and t[3]
             vals.append("%s=%s" % (name, t[3][:16] if fresh else "-"))
         return "#car2 " + " ".join(vals) + "\n"
+
+    def steer_line(self, now):
+        """Steering angle for the rear camera lines, only while reverse is engaged; None = no line."""
+        if not self.power.out["reverse"]:
+            return None
+        t = self.table.get("10B")
+        if t is None or now - t[2] > STEER_FRESH_MS or len(t[3]) < 4:
+            return "#steer -\n"
+        return "#steer %d\n" % int.from_bytes(bytes.fromhex(t[3][:4]), "big", signed=True)
 
     # --- /api/status ---
     def status(self):
@@ -1596,7 +1606,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"0\r\n\r\n")
 
     def g_watch(self):
-        """GET /api/watch: endless chunked text, one "#car" / "#car2" line per chunk. One client at a time:
+        """GET /api/watch: endless chunked text, one "#car" / "#car2" / "#steer" line per chunk. One client at a time:
         a newer request ends this one. The mock has no radio keys, so it never sends "#key" lines, and its
         socket writes block, so it never drops lines ("# watch: dropped N lines" only on the device)."""
         dev = self.dev
@@ -1611,6 +1621,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
         last_car, car_ms, car2_ms, first = None, 0, 0, True
+        last_steer, steer_ms = None, 0
         try:
             while True:
                 out = []
@@ -1628,6 +1639,13 @@ class Handler(BaseHTTPRequestHandler):
                     if first:
                         out.reverse()              # a new client gets "#car" first, then "#car2"
                     first = False
+                    steer = dev.steer_line(now)    # always after "#car"
+                    if steer is None:
+                        last_steer = None
+                    elif last_steer is None or now - steer_ms >= (
+                            STEER_REPEAT_MS if steer == last_steer else STEER_MIN_MS):
+                        last_steer, steer_ms = steer, now
+                        out.append(steer)
                 for ln in out:
                     b = ln.encode("utf-8")
                     self.wfile.write(b"%X\r\n" % len(b) + b + b"\r\n")

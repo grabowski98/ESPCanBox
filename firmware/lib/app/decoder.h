@@ -178,6 +178,11 @@ public:
     bool ignitionFresh(uint32_t nowMs) const;                    // ignition frame of the profile younger than 1 s
     bool frame0F6Fresh(uint32_t nowMs) const;                    // 0F6 frame younger than 1 s (PSA AEE2010 only)
     bool haveTempByte() const { return car_.state().f0F6.len >= 7; }   // the last 0F6 had byte 7
+    // Steering angle (tablet line "#steer"): true = decoded by the car profile and not older than maxAgeMs.
+    bool steeringFresh(uint32_t nowMs, uint32_t maxAgeMs) const {
+        return steering_.valid && (uint32_t)(nowMs - steeringMs_) <= maxAgeMs;
+    }
+    int16_t steeringRaw() const { return (int16_t)steering_.value; }   // raw, scale and direction not verified
     uint8_t tempRaw() const { return car_.state().f0F6.d[6]; }   // byte 7 of frame 0F6: value / 2 - 40 = deg C
     bool doorsKnown() const { return doorState_.valid; }         // there was a door frame (decoded by the profile)
     bool haveLastKey() const { return haveLastKey_; }
@@ -278,6 +283,7 @@ private:
     // Car data for the radio screen: state kept for the profile's decode functions (CarProfile::decode...),
     // read by the radio protocol's encoders (RadioProtocol::encode...). All defaults ("not valid") at startup.
     vehicle::SteeringAngle steering_;
+    uint32_t steeringMs_ = 0;          // time of the last frame with the angle
     vehicle::TripData trip_;
     vehicle::OutsideTemp outsideTemp_;
     vehicle::EcoMode eco_;

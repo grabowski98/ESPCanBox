@@ -316,6 +316,15 @@ test_one xp_codec "xp_protocol.cpp"
 # Frame 38 DATA[1..5] and frame 3C from CAN: vectors and the Decoder class (without
 # arguments), then three CAN + UART captures from 11.11.2026 in ONE run (total: 38 frames 38 = 25 equal + 13 with the blind spot held, 9 of 9 frames 3C).
 S38_LIBS="vehicle_settings.cpp radio_commands.cpp can_tx_gate.cpp settings_changer.cpp car_state.cpp decoder.cpp candump.cpp psa_frames.cpp xp_protocol.cpp xp_keys.cpp xp_keys_custom.cpp xp_parking.cpp xp_car.cpp psa_signals.cpp xp_signals.cpp radio_session.cpp power_policy.cpp parking_beeper.cpp xp_settings.cpp profile_psa_aee2010.cpp tx_allowlist.cpp protocol_xp.cpp profile_generic.cpp park_diag.cpp"
+# Tablet line "#steer" (steering angle in reverse): rules, then two captures with reverse engaged; in 191045 the wheel
+# is turned to the stop meanwhile. Every line is compared with frame 10B of the capture.
+# shellcheck disable=SC2086
+build steer_line tablet_lines.cpp $S38_LIBS
+rm -f "$OUT/steer_line.actual.txt"
+run steer_line
+run steer_line can_20261110_190421.log
+run steer_line can_20261111_191045.log
+finish steer_line
 S38_LOGS="can_20261111_190551.log can_20261111_190817.log can_20261111_191045.log"
 # shellcheck disable=SC2086
 build settings_38 $S38_LIBS

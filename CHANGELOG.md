@@ -8,6 +8,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+### Added
+- New line `#steer V` for the tablet app (USB after `car watch`, Wi-Fi `/api/watch`): the raw steering angle, only while
+  reverse is engaged, for guide lines over the rear camera picture. `#steer -` = angle not known. The other lines are
+  unchanged; an app that does not know the line skips it. Receiving only: nothing new is sent to the car.
+
+### Fixed
+- Panel, update: the file picker no longer filters by file type, because some phones and tablets may grey out a `.bin` file
+  then. The panel checks the content of the chosen file, as before, and refuses a too big one without reading it.
+
 ## [2.7.0] - 2026-12-24
 
 New mode `wifi auto`: no Wi-Fi of the device while the tablet app uses the USB cable. Off by default.

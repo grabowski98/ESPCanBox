@@ -1745,16 +1745,19 @@
     show($('ota-s2-empty'), !f);
     otaStep();
     if (!f) return;
-    const buf = new Uint8Array(await f.arrayBuffer());
+    const slot = S.ota && S.ota.slotSize ? S.ota.slotSize : 3342336;
+    // The picker has no type filter: some Android and iOS pickers grey out .bin files with one. So any file can come
+    // here: a too big one (a film) is refused by its size, without reading it; the rest is checked by content below.
+    const tooBig = f.size > slot;
+    const buf = tooBig ? null : new Uint8Array(await f.arrayBuffer());
     if (gen !== pickGen) return;
     const g = el('dl', 'kv');
     function row(k, v, cls) { g.appendChild(el('dt', null, t(k))); g.appendChild(el('dd', cls || null, v)); }
     function line(txt, cls) { info.appendChild(el('div', cls || null, txt)); }
     row('ota.chk.file', f.name + ', ' + num(f.size) + ' B');
     info.appendChild(g);
-    const slot = S.ota && S.ota.slotSize ? S.ota.slotSize : 3342336;
+    if (tooBig) { line(t('ota.too_big', { max: num(slot) }), 'bad'); return; }
     if (buf.length < MIN_IMAGE) { line(t('ota.too_short'), 'bad'); return; }
-    if (buf.length > slot) { line(t('ota.too_big', { max: num(slot) }), 'bad'); return; }
     if (buf[0] !== 0xE9 || buf[12] !== 0x09 || buf[13] !== 0x00 || buf[32] !== 0x32 || buf[33] !== 0x54 || buf[34] !== 0xCD || buf[35] !== 0xAB) {
       line(t('ota.not_app'), 'bad'); return;
     }
