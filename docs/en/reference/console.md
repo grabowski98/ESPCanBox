@@ -476,7 +476,7 @@ uses it only to tell "stopped" from "moving"). `v0B6` is the last field, new in 
 the fields by name and ignores ones it does not know, and older firmware simply has no `v0B6`. The line is up to
 263 bytes long.
 
-`#steer V` (after 2.7.0) is the steering angle for guide lines over the rear camera picture. It comes only while
+`#steer V` (since 2.8.0) is the steering angle for guide lines over the rear camera picture. It comes only while
 `rev=1`: the first line right after the `#car` line with `rev=1`, then after a change at most every 100 ms, and
 every 1 s without a change. After reverse is released no more lines come, so a client forgets the angle at
 `rev=0`. `V` is a signed decimal number, on the reference car frame `10B` bytes 1-2 as they are: its scale and which

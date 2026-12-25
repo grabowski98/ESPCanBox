@@ -8,6 +8,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-25
+
+New line `#steer` for the tablet app: the steering angle while reverse is engaged.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass, two of them on recordings from a
+car with reverse engaged. On a bare ESP32-S3 module (no CAN, no radio, no 12 V) the line was read over USB with pasted
+frames. Not tried: the line over Wi-Fi from a real device, the real app, the file picker on a tablet or phone, and anything
+in a car. The scale of the angle and which sign means left are not measured.
+
 ### Added
 - New line `#steer V` for the tablet app (USB after `car watch`, Wi-Fi `/api/watch`): the raw steering angle, only while
   reverse is engaged, for guide lines over the rear camera picture. `#steer -` = angle not known. The other lines are

@@ -12,7 +12,7 @@
 //        raw frames (bytes without spaces) or "-" when the frame never came or is older than the caller's limit.
 //        New fields only at the end (v0B6 since 2.5.0): a parser reading fields by name keeps working.
 //   #steer V   or   #steer -
-//        steering angle for the lines over the rear camera picture, only while reverse is engaged (after 2.7.0):
+//        steering angle for the lines over the rear camera picture, only while reverse is engaged (since 2.8.0):
 //        V = signed decimal number, raw value of the car (vehicle::SteeringAngle, scale and direction not verified);
 //        "-" = the car has not reported it, or not for STEER_FRESH_MS.
 //   #key KK S

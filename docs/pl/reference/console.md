@@ -483,7 +483,7 @@ mniej więcej co 50 ms; aplikacja na tablecie odróżnia z niego tylko „stoi�
 polem, nowe w 2.5.0: klient czyta pola po nazwie i pomija nieznane, a starszy program po prostu nie ma
 `v0B6`. Linia ma najwyżej 263 bajty.
 
-`#steer V` (po 2.7.0) to kąt kierownicy do linii pomocniczych na obrazie kamery cofania. Przychodzi tylko przy
+`#steer V` (od 2.8.0) to kąt kierownicy do linii pomocniczych na obrazie kamery cofania. Przychodzi tylko przy
 `rev=1`: pierwsza linia zaraz po linii `#car` z `rev=1`, potem po zmianie najwyżej co 100 ms, a bez zmiany co 1 s.
 Po zejściu ze wstecznego nic już nie przychodzi, więc klient zapomina kąt przy `rev=0`. `V` to liczba dziesiętna ze
 znakiem, w aucie wzorcowym ramka `10B` bajty 1–2 bez przeliczania: skala i to, który znak oznacza lewo, nie są
