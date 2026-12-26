@@ -48,6 +48,8 @@ void cmdPollSupply(uint32_t now);
 // full (12 V just appeared) or the samples are older than 500 ms (paused during a radio transmit window), so a
 // supply change is never reported later than before. 0 when the board has no divider. Main loop only.
 float cmdSupplyVolts(uint32_t now);
+// The mean of the last 800 ms only; false = not enough valid samples yet, no 12 V or no divider.
+bool cmdSupplyMean(float& volts);
 
 // Whether a settings save to flash memory is pending (deferred while reversing / sensors active). The CAN
 // transmit gate refuses during that time (TxConditions::nvsPending).

@@ -99,6 +99,9 @@ A short map. The script itself (`firmware/tools/run_host_tests.sh`) has a commen
 | `settings_backup` | panel language codes and the settings export / import text | synthetic |
 | `api_line`, `tablet_lines` | the USB lines for the tablet app: `api` requests and `#api` responses, `#car`, `#car2`, `#key` | synthetic |
 | `steer_line` | the `#steer` line (steering angle in reverse): when it is sent, and every value against frame `10B` | synthetic, captures from the car |
+| `profile_lists` | the longest list of radio protocols printed by `profile` fits its buffer | synthetic |
+| `parking_off` | parking sensors switched off, as the tablet app sees it: `#car2` field `p126` against frame `0E1` | captures from the car |
+| `early_acc` | ACC from the unlocking of the car (`earlyacc`): the rules, no gap at the ignition, the 2.5 s unchanged, deep sleep in between | synthetic, captures from the car |
 | `watch_stream` | the `GET /api/watch` line ring and chunked sender: dropped-lines comment, long lines, stalled client | synthetic |
 | `usb_ota` | firmware update over the USB console: `ota` lines and `#ota` replies, SHA-256 test vectors, full upload to a fake flash, repeated line, wrong offset, bad hash, timeout, abort, image checks | synthetic |
 | `ota_rollback` | going back to the previous program: the checks of `POST /api/ota/rollback` in order (shared by Wi-Fi and USB, consents, mode marker) and the scan of the other slot in 4 KB steps (marker across chunks, no marker, read error, cancel); confirmation of a new program (`lib/core/ota_confirm.h`: confirm, go back or wait, network off or held, ACC, mode mark) | synthetic images |

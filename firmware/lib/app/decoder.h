@@ -49,6 +49,7 @@
 #include "can_tx_gate.h"
 #include "car_profile.h"
 #include "car_state.h"
+#include "early_acc.h"
 #include "park_diag.h"
 #include "parking_beeper.h"
 #include "power_policy.h"
@@ -148,6 +149,21 @@ public:
     // Overnight record of the parking sensors state (lib/car_psa_aee2010/park_diag.h) in RTC memory (src/main.cpp).
     // Without the call: an own record in RAM (host tests). wokeFromSleep = this start is a wake-up from deep sleep.
     void attachParkDiag(psa::ParkDiagRecord* rec, bool wokeFromSleep) { parkDiag_.begin(rec, wokeFromSleep); }
+    // "earlyacc" (lib/core/early_acc.h): record in RTC memory (src/main.cpp) and the voltage limits of the board.
+    void attachEarlyAcc(earlyacc::Record* rec, const earlyacc::Config& c) {
+        early_.setConfig(c);
+        early_.begin(rec);
+    }
+    // Works only in decoder mode with a profile that drives ACC and knows the lock (earlyAccPossible).
+    void setEarlyAcc(bool on) { earlyOn_ = on; }
+    bool earlyAccOn() const { return earlyOn_; }
+    bool earlyAccPossible() const { return cfg_.decoderMode && cfg_.car->powerOutputs && cfg_.car->decodeLocked; }
+    const earlyacc::EarlyAcc& earlyAcc() const { return early_; }
+    // Supply voltage at the measuring point; have = false: no valid reading (no 12 V, no divider, just started).
+    void setSupply(bool have, float volts) {
+        haveSupply_ = have;
+        supplyV_ = volts;
+    }
     // Console command "set NN VV": the same path as radio command 80 NN VV (the same refusals).
     void requestSetting(uint8_t id, uint8_t value, uint32_t nowMs);
 
@@ -311,6 +327,10 @@ private:
     bool otaBusy_ = false;             // setTxBlock: program update session
     bool nvsPending_ = false;          // setTxBlock: a settings write is pending
     TxFault lastFault_ = TxFault::NONE;   // for the "[cantx] FAULT" line on a new latch
+    earlyacc::EarlyAcc early_;         // "earlyacc": ACC from the unlocking (own RAM record until attachEarlyAcc)
+    bool earlyOn_ = false;             // setEarlyAcc
+    bool haveSupply_ = false;          // setSupply
+    float supplyV_ = 0.0f;
     psa::ParkDiag parkDiag_;           // overnight parking sensors record (own RAM record until attachParkDiag)
     RawFrame start260_;                // first complete frame 260 since startup (reference state for "vset")
     PowerOutputs powerOut_;
@@ -332,6 +352,7 @@ private:
     void onCanFrameCarData(const CanFrame& f, uint32_t now);   // profile decode -> radio encode
     TxConditions txConditions(uint32_t nowMs) const;
     void onSettingReport(const vset::ChangeReport& r);
+    void updateEarlyAcc(PowerOutputs& po, uint32_t nowMs);
     void pumpSettings();               // lines "[vset] 15B ... sent", report, "[cantx] FAULT"
     static void formatParkingOf(const psa::ParkingAid& pa, char* buf, size_t n);
 };

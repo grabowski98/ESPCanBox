@@ -8,6 +8,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+### Added
+- New option `earlyacc`, off by default: the radio gets ACC already when the car is unlocked, for at most 3 minutes, so that it
+  and the phone link are ready before the ignition. One start per unlocking, ended by locking the car or by a low battery. Only
+  the 12 V output to the radio: nothing new is sent to the car. Tried on recordings only, not in a car.
+- `#car` has a new last field `pre` (`1` = that early ACC, the ignition has not been on yet), and `/api/status` has `car.pre`
+  and `car.earlyAcc` (the option: on, off, or `null` = not possible).
+  The option can be turned on only after the tablet app has said that it knows the field (`earlyacc app`).
+
+### Fixed
+- Panel: the header badge "mode: decoder" is no longer drawn in the warning colour; decoder is a normal mode.
+
 ## [2.8.0] - 2026-12-25
 
 New line `#steer` for the tablet app: the steering angle while reverse is engaged.

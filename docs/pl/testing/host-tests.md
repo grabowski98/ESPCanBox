@@ -105,6 +105,9 @@ Krótka mapa. Sam skrypt (`firmware/tools/run_host_tests.sh`) ma komentarz nad k
 | `settings_backup` | kody języka panelu oraz tekst eksportu / importu ustawień | syntetyczne |
 | `api_line`, `tablet_lines` | linie USB dla aplikacji na tablet: żądania `api` i odpowiedzi `#api`, `#car`, `#car2`, `#key` | syntetyczne |
 | `steer_line` | linia `#steer` (kąt kierownicy na wstecznym): kiedy jest wysyłana i każda wartość wobec ramki `10B` | syntetyczne, nagrania z auta |
+| `profile_lists` | najdłuższa lista protokołów radia z polecenia `profile` mieści się w buforze | syntetyczne |
+| `parking_off` | wyłączone czujniki parkowania widziane przez aplikację na tablet: pole `p126` linii `#car2` wobec ramki `0E1` | nagrania z auta |
+| `early_acc` | ACC od otwarcia auta (`earlyacc`): zasady, brak przerwy przy zapłonie, 2,5 s bez zmian, uśpienie pomiędzy | syntetyczne, nagrania z auta |
 | `watch_stream` | pierścień linii i wysyłka chunked `GET /api/watch`: komentarz o utraconych liniach, długie linie, zastój klienta | syntetyczne |
 | `usb_ota` | aktualizacja programu przez konsolę USB: linie `ota` i odpowiedzi `#ota`, wektory testowe SHA-256, pełne wgranie do atrapy flash, powtórzona linia, zły offset, zły skrót, limit czasu, przerwanie, sprawdzenie obrazu | syntetyczne |
 | `ota_rollback` | powrót do poprzedniego programu: sprawdzenia `POST /api/ota/rollback` po kolei (wspólne dla Wi-Fi i USB, zgody, znacznik trybu) i przegląd drugiego miejsca po 4 KB (znacznik na granicy kawałków, brak znacznika, błąd odczytu, przerwanie); potwierdzanie nowego programu (`lib/core/ota_confirm.h`: potwierdź, cofnij albo czekaj, sieć wyłączona lub wstrzymana, ACC, znacznik trybu) | obrazy syntetyczne |

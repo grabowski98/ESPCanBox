@@ -42,6 +42,9 @@ void appPublishStatus(uint32_t now, bool busAlive, const BeeperOutput& out) {
     snap.ignitionFresh = decoder.ignitionFresh(now);  // an older ignition byte is shown by the panel as "no frame"
     snap.doorsKnown = decoder.doorsKnown();
     snap.acc = po.acc;
+    snap.pre = po.pre;
+    snap.earlyAccPossible = decoder.earlyAccPossible();
+    snap.earlyAccOn = decoder.earlyAccOn();
     snap.reverse = po.reverse;
     snap.lights = po.illumination;
     snap.doors = decoder.doorState().open;    // vehicle::DOOR_* bits (same values as byte 4 of frame 1A1)

@@ -1,6 +1,6 @@
 # CAN captures used by the host tests
 
-Seven recordings from the reference car (Peugeot 508 SW, PSA AEE2010, INFO-DIV bus at 125 kbit/s,
+Nine recordings from the reference car (Peugeot 508 SW, PSA AEE2010, INFO-DIV bus at 125 kbit/s,
 listen-only). `tools/run_host_tests.sh` reads the first five from this directory (override with
 `LOGS=...`); the two files of 2026-11-19 are kept as the evidence named in
 [radios/xp-simple-soft/provenance.md](../../../radios/xp-simple-soft/provenance.md) and are not read by
@@ -63,6 +63,8 @@ Nothing else was changed. The host test results (`test_host/expected`, `test_hos
 | File | Recorded with | Scenario | Used by |
 |---|---|---|---|
 | `can_20261110_190421.log` | sniffer (CAN only), aftermarket CAN box (Simple Soft) connected | long scripted session: ignition, engine, steering wheel buttons, lights, doors, climate from the car panel and from the radio, parking sensors front/rear, parking tone tests, sleep | `custom_keys_doors`, `car_state`, golden |
+| `can_20261111_151209.log` | recorder (CAN + UART) | parking sensors, tone tests, engine off, car locked, bus asleep for 16 min, car unlocked (the recording ends 0.9 s later) | `early_acc` |
+| `can_20261111_184351.log` | recorder (CAN + UART) | short: car unlocked and locked with the bus awake, then ignition | `early_acc` |
 | `can_20261111_190551.log` | recorder (CAN + both UART lines) | short: ignition off -> on, volume + three times | `settings_38`, golden |
 | `can_20261111_190817.log` | recorder (CAN + UART) | steering wheel buttons, trip computer button, doors, boot | `conformance`, `settings_38`, golden |
 | `can_20261111_191045.log` | recorder (CAN + UART) | doors, lights, engine, reverse, parking sensors, steering, climate, radio screens, vehicle settings from the radio, centre panel buttons, engine off | `conformance`, `replay_log`, `power_loss`, `settings_38`, `settings_change`, golden (+ 4 variants) |

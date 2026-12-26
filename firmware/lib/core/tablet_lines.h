@@ -3,11 +3,13 @@
 // The app parses these lines (android/centralka UsbCarLink.kt): the format must not change.
 // Every line starts with '#', so tools reading "can0 ID#DATA" treat it as a comment.
 //
-//   #car ign=I acc=A rev=R ill=L doors=D vbat=V temp=T park=P s260=S
+//   #car ign=I acc=A rev=R ill=L doors=D vbat=V temp=T park=P s260=S pre=E
 //        I A R L = 0/1; D = door mask as in the panel (vehicle::DOOR_*) or -1 (no door frame yet);
 //        V = volts with 2 decimals or "-"; T = deg C with 1 decimal or "-";
 //        P = six zones "rl,rc,rr,fl,fc,fr" (rear left, centre, right, front left, centre, right) or "-";
-//        S = last vehicle settings frame (bytes without spaces) or "-".
+//        S = last vehicle settings frame (bytes without spaces) or "-";
+//        E = 1: ACC is on because the car was unlocked, the ignition has not been on yet ("earlyacc", early_acc.h),
+//        otherwise 0 (after 2.8.0). ign=0 acc=1 pre=0 = the 2.5 s after the ignition goes off. New fields only at the end.
 //   #car2 t0=.. t1=.. t2=.. air=.. p126=.. l227=.. e3E1=.. h2AD=.. v1E8=.. v2A7=.. v267=.. v0B6=..
 //        raw frames (bytes without spaces) or "-" when the frame never came or is older than the caller's limit.
 //        New fields only at the end (v0B6 since 2.5.0): a parser reading fields by name keeps working.
@@ -36,6 +38,7 @@ struct CarLine {
     uint8_t park[6] = {0};           // rear left, centre, right, front left, centre, right
     const uint8_t* s260 = nullptr;   // nullptr = the settings frame never came
     uint8_t s260Len = 0;             // more than 8 is cut to 8; 0 = "-"
+    uint8_t pre = 0;                 // ACC before the ignition (PowerOutputs::pre)
 };
 
 // The "#car" line with '\n'. Returns the snprintf result (length, or <= 0 on error; truncated when >= cap).

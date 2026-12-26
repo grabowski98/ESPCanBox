@@ -57,6 +57,7 @@ into flash:
 | `decodeParking`, `decodeBody`, `decodeLights` | functions that turn a frame into a neutral signal: parking sensors, ignition and reverse, lights. `nullptr` = this car does not provide it |
 | `powerOutputs` | `true` = ignition is decoded well enough to drive the 12 V outputs in decoder mode |
 | `keyRemapDefaults` | the starting entries of the radio key remap table (XP codes), restored by `map reset`. Only the reference profile has any |
+| `decodeLocked` | central locking: car locked or not, only for the option `earlyacc`; `nullptr` = the option is not available |
 | `decodeSteering`, `decodeTrip`, `decodeOutsideTemp`, `decodeEcoMode`, `decodeClimate`, `decodeDoors`, `decodeSettings` | the car data for the radio screen: functions that turn a frame into a neutral type (`SteeringAngle`, `TripData`, `OutsideTemp`, `EcoMode`, `ClimateState`, `DoorState`, `VehicleSettings` in `vehicle_signals.h`). Each type has a validity flag. Functions with an `io` argument get the state the `Decoder` keeps and change only what the frame says. `nullptr` = this car does not provide it |
 
 A radio protocol is one `const` structure, `RadioProtocol` (`lib/core/radio_protocol.h`): `id`,

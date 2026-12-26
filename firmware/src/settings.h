@@ -117,6 +117,10 @@ bool settingsNetEnabled();
 // with settingsNetEnabled(); a program without this feature ignores the key and keeps the network on.
 bool settingsNetAuto();
 
+// "earlyacc": ACC to the radio from the unlocking of the car (lib/core/early_acc.h). Default false. Not in the backup:
+// it may be switched on only when the tablet app knows the state (console_cmds.cpp).
+bool settingsEarlyAcc();
+
 // Consent to state-changing requests from clients on the home network (http_server.h, HttpAccess::WRITE).
 // Default false: from the home network the panel only reads, changes only from the device's own network.
 bool settingsLanAdmin();
@@ -183,6 +187,7 @@ SetResult settingsSetVolume(uint8_t percent);                   // 0..100; the l
 SetResult settingsClearVolume();                                // back to the build default (missing key = OK)
 SetResult settingsSetNetEnabled(bool on);
 SetResult settingsSetNetAuto(bool on);
+SetResult settingsSetEarlyAcc(bool on);
 SetResult settingsSetLanAdmin(bool on);
 // Transmit arming: 'build' = build string of the running program (1..23 printable characters).
 SetResult settingsSetCanTxTag(const char* build);

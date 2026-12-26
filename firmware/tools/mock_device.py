@@ -171,7 +171,33 @@ class PowerPolicy:
         self.lights = False
         self.have_lights = False
         self.lights_ms = 0
-        self.out = {"ignition": False, "acc": False, "reverse": False, "lights": False}
+        self.out = {"ignition": False, "acc": False, "pre": False, "reverse": False, "lights": False}
+        # "earlyacc" (lib/core/early_acc.h), without the voltage limits: the mock has no battery to protect
+        self.early_on = self.early_app = self.armed = self.pre = False
+        self.lock = self.lock_prev = self.lock_last = None      # True = locked; settled = two equal frames
+        self.pre_since = 0
+
+    EARLY_MAX = 180000
+
+    def on_lock(self, locked):
+        if locked == self.lock_prev:
+            self.lock = locked
+        self.lock_prev = locked
+
+    def update_early(self, ign, fresh, now):
+        if self.pre and (ign or not self.early_on or self.lock_prev or now - self.pre_since >= self.EARLY_MAX):
+            self.pre = False
+        if ign:
+            self.armed = False
+            self.lock_last = self.lock if self.lock is not None else self.lock_last
+        elif fresh and self.lock is not None:
+            if self.lock:
+                self.armed = self.armed or self.lock_last is False
+            elif self.armed:
+                self.armed = False
+                if self.early_on:
+                    self.pre, self.pre_since = True, now
+            self.lock_last = self.lock
 
     def on_body(self, raw, reverse, now):
         self.raw, self.reverse_bit, self.have, self.last_ms = raw, reverse, True, now
@@ -193,7 +219,8 @@ class PowerPolicy:
                 self.acc = False
                 self.off_pending = False
         lf = self.have_lights and now - self.lights_ms <= self.FRAME_TIMEOUT
-        self.out = {"ignition": ign, "acc": self.acc, "reverse": ign and self.reverse_bit,
+        self.update_early(ign, fresh, now)
+        self.out = {"ignition": ign, "acc": self.acc or self.pre, "pre": self.pre, "reverse": ign and self.reverse_bit,
                     "lights": ign and lf and self.lights}
         return self.out
 
@@ -411,6 +438,8 @@ class Device:
             if len(d) >= 7:
                 self.temp = d[6] / 2.0 - 40.0
                 self.temp_ms = now
+        elif cid == 0x2AD and len(d) == 5:
+            self.power.on_lock(bool(d[0] & 0x80))
         elif cid == 0x036 and len(d) >= 4:
             self.power.on_lights(bool(d[3] & 0x20), now)
         elif cid in (0x260, 0x227, 0x3E1, 0x217):
@@ -787,6 +816,22 @@ class Device:
         elif line == "sleeplog":
             self.log("[sleep] sleeps=0 wake-ups by bus=0 restarts=0 clock-resets=0 rtc=%ds (since power loss; RTC clock, a few %% off)" % int(now / 1000))
             self.log("[sleep] now awake %ds (last 0 of 0 sleeps shown)" % int(now / 1000))
+        elif line == "earlyacc" or line.startswith("earlyacc "):
+            p, arg = self.power, line[9:].strip(" ")
+            if arg == "app":
+                p.early_app = True
+            elif arg == "on" and not p.early_app:
+                self.log("[earlyacc] refused: the tablet app has not said that it knows this state (update the app). "
+                         "Without a tablet app: earlyacc on force")
+                return
+            elif arg in ("on", "on force", "off"):
+                p.early_on = arg != "off"
+            elif arg:
+                self.log("[earlyacc] usage: earlyacc | earlyacc on | earlyacc off | earlyacc app; nothing changed")
+                return
+            left = (p.EARLY_MAX - (now - p.pre_since) + 999) // 1000 if p.pre else 0
+            self.log("[earlyacc] on=%d possible=1 app=%d armed=%d lock=%s active=%d left=%ds start>=11.2V end<11.0V" % (
+                p.early_on, p.early_app, p.armed, {None: "unknown", True: "locked", False: "open"}[p.lock], p.pre, left))
         elif line == "vcal" or line.startswith("vcal "):
             self.run_vcal(line[5:].strip(" "), busy)
         elif line == "test":
@@ -999,9 +1044,9 @@ class Device:
             park = ",".join(str(z) for z in list(self.park["rear"]) + list(self.park["front"]))
         f260 = self.set_frames.get(0x260)
         s260 = f260[:8].hex().upper() if f260 else "-"
-        return "#car ign=%d acc=%d rev=%d ill=%d doors=%d vbat=%s temp=%s park=%s s260=%s\n" % (
+        return "#car ign=%d acc=%d rev=%d ill=%d doors=%d vbat=%s temp=%s park=%s s260=%s pre=%d\n" % (
             int(po["ignition"]), int(po["acc"]), int(po["reverse"]), int(po["lights"]),
-            self.doors if self.doors_known else -1, vbat, temp, park, s260)
+            self.doors if self.doors_known else -1, vbat, temp, park, s260, int(po["pre"]))
 
     def car2_line(self, now):
         vals = []
@@ -1061,7 +1106,7 @@ class Device:
                     "tx": {"built": tx_built, "armed": self.tx_armed, "armNext": self.tx_tag is not None,
                            "state": "ready" if self.tx_armed else ("disarmed" if tx_built else "none"), "fault": None,
                            "sent": 0, "acked": 0, "failed": 0, "refused": 0, "tec": 0, "rec": 0}},
-            "car": {"ignition": po["ignition"], "ignitionRaw": self.body_raw if fresh0f6 else None, "acc": po["acc"],
+            "car": {"ignition": po["ignition"], "ignitionRaw": self.body_raw if fresh0f6 else None, "acc": po["acc"], "pre": po["pre"], "earlyAcc": self.power.early_on,
                     "reverse": po["reverse"], "busy": self.car_busy(now), "lights": po["lights"], "doors": self.doors if self.doors_known else None,
                     "batteryPoint": "input" if self.args.board_v2 else "after_diode", "batteryV": (round(self.args.supply_v + getattr(self, "vcal_mv", 0) / 1000.0, 2) if self.args.supply_v else None), "batteryRailV": self.args.supply_v or None, "vbatCal": getattr(self, "vcal_mv", 0), "outsideTempC": round(self.temp, 1) if have_temp else None,
                     "settings": settings},

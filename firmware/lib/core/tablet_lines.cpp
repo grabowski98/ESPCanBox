@@ -30,8 +30,8 @@ int formatCarLine(const CarLine& c, char* out, size_t cap) {
                  c.park[5]);
     char s260[20];
     hexField(c.s260, c.s260Len, c.s260 != nullptr, s260, sizeof(s260));
-    return snprintf(out, cap, "#car ign=%u acc=%u rev=%u ill=%u doors=%d vbat=%s temp=%s park=%s s260=%s\n", c.ign,
-                    c.acc, c.rev, c.ill, c.doorsKnown ? (int)c.doors : -1, vbat, temp, park, s260);
+    return snprintf(out, cap, "#car ign=%u acc=%u rev=%u ill=%u doors=%d vbat=%s temp=%s park=%s s260=%s pre=%u\n", c.ign,
+                    c.acc, c.rev, c.ill, c.doorsKnown ? (int)c.doors : -1, vbat, temp, park, s260, c.pre);
 }
 
 int formatCar2Line(const char* const v[CAR2_FIELDS], char* out, size_t cap) {

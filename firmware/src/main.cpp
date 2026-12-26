@@ -76,6 +76,9 @@ AppState app;                          // driver startup results, "dump", "test"
 // in deep sleep and loses it on power loss. Zero at power-on (no valid magic): ParkDiag::begin starts it fresh.
 // Whether it also survives a software restart was not checked; the magic covers both cases.
 RTC_DATA_ATTR static psa::ParkDiagRecord s_parkDiag;
+// "earlyacc" (lib/core/early_acc.h): "the car was locked", kept through deep sleep and software restarts. Random after
+// power-on: EarlyAcc::begin checks it.
+static RTC_NOINIT_ATTR earlyacc::Record s_earlyAcc;
 // Amplifier kept on for 2 s after the last sound. A deadline with an "active" flag
 // (lib/core/loop_policy.h): a plain time comparison after approx. 24.9 days of running without sleep would say "running" again.
 static Deadline ampHold;
@@ -149,6 +152,12 @@ void setup() {
     dcfg.radio = &activeRadio();               // -DRADIO_PROTOCOL or the stored choice
     decoder.begin(dcfg, decoderLog);
     decoder.attachParkDiag(&s_parkDiag, sleepWokeFromBus());   // counts the wake-up, compares the state once
+    earlyacc::Config eac;
+    eac.maxMs = EARLY_ACC_MAX_MS;
+    eac.startMinV = EARLY_ACC_START_V;
+    eac.runMinV = NET_MIN_RAIL_V;
+    decoder.attachEarlyAcc(&s_earlyAcc, eac);
+    decoder.setEarlyAcc(settingsEarlyAcc());
     sleepLogBegin();               // deep sleep log: ends the last sleep entry ("sleeplog")
 
     // --- arming of CAN transmission ---
@@ -278,6 +287,9 @@ void loop() {
     // freshness limit, so that a lost frame does not turn off the radio's ACC. Without network always false (as before).
     // tick(): buttons -> radio power (ACC, reverse) -> frames for the radio -> sensor sound.
     // The "archive save" copy erases and writes one sector per pass: the same as an update for both.
+    float supplyMean = 0.0f;
+    const bool haveSupply = cmdSupplyMean(supplyMean);
+    decoder.setSupply(haveSupply, supplyMean);    // "earlyacc": battery limits
     const DecoderOutputs& d = decoder.tick(now, flashWriteBusy(netFlashBusy(now), archiveManualBusy()));
     const PowerOutputs& po = d.power;
     // Driver start results (setup()): any failure keeps the safe state (lib/core/loop_policy.h).

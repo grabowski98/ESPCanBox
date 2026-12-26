@@ -42,6 +42,8 @@ Pełna mapa wiązki: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
   wzorcowym skrzynka wyłączała radio 2,5 s po wyłączeniu zapłonu (zmierzone: nagranie CAN i UART
   `firmware/test_data/captures/can_20261111_191045.log`; test na komputerze `power_loss` je
   odtwarza).
+- **ACC od otwarcia auta:** opcja, domyślnie wyłączona i jeszcze niesprawdzona w aucie: ACC najwyżej 3 minuty przed zapłonem,
+  zobacz [`earlyacc`](../reference/console.md#earlyacc).
 - **Uśpienie:** po 30 s bez ramek CAN urządzenie przechodzi w głęboki sen. Budzi się, gdy tylko
   auto znowu zacznie nadawać na magistrali. Nie zasypia, dopóki radio ma jeszcze ACC, dopóki jest
   podłączony komputer albo tablet przez USB albo dopóki prosi o to panel WWW. USB i panel mogą trzymać je

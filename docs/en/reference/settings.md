@@ -16,6 +16,7 @@ covers the NVS area. Code: `firmware/src/settings.h`.
 | Beep volume, 15..100 % | `vol N`; import | NVS `vol` | kept |
 | Beep volume below 15 % | `vol N` | RAM only | back to the stored value (at least 15 %), on purpose: one `vol 0` must not mute the parking sensors for good |
 | Supply voltage calibration | `vcal VOLTS`, `vcal reset` (USB or panel console) | NVS `vcal` (offset in mV) | kept; **not** in the backup (it belongs to this board's input diode) |
+| Radio on from the unlocking of the car | `earlyacc on`, `earlyacc off` (USB or panel console) | NVS `early_acc` | kept, off by default; **not** in the backup (the tablet app must confirm that it knows it) |
 | Network on / off / off while the app uses USB | USB `wifi on`, `wifi off`, `wifi auto` | NVS `net_on`, `net_auto` | kept |
 | Changes from the home network | USB `wifi lan on`, `wifi lan off` | NVS `lan_admin` | kept |
 | Panel language | `lang CODE`, `lang default`; panel language menu (`POST /api/lang`); import | NVS `ui_lang`; the browser keeps a cache in `localStorage` | kept; the device value wins over the browser cache |

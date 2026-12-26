@@ -31,6 +31,7 @@ static const char* K_KEYMAP = "keymap";
 static const char* K_VOL = "vol";
 static const char* K_NET_ON = "net_on";
 static const char* K_NET_AUTO = "net_auto";
+static const char* K_EARLY_ACC = "early_acc"; // ACC from the unlocking (putUChar, lib/core/early_acc.h); not in the backup
 static const char* K_LAN_ADMIN = "lan_admin";
 static const char* K_CANTX = "cantx";         // build string of the program in which "cantx on" was entered
 static const char* K_OTAMODE = "otamode";     // mode-change mark: ELF hash of the program that confirms itself at once
@@ -66,6 +67,7 @@ static uint16_t s_toneHz = 0;   // 0 = car profile tone
 static bool s_haveVol = false;
 static bool s_netOn = true;
 static bool s_netAuto = false;
+static bool s_earlyAcc = false;
 static bool s_lanAdmin = false;
 static char s_canTxTag[SET_CANTX_TAG_MAX] = "";
 static bool s_haveCanTxTag = false;
@@ -192,6 +194,7 @@ bool settingsBegin() {
     if (vol > 100) haveVol = false;
     bool netOn = s_prefs.isKey(K_NET_ON) ? (s_prefs.getUChar(K_NET_ON, 1) != 0) : true;
     bool netAuto = s_prefs.isKey(K_NET_AUTO) ? (s_prefs.getUChar(K_NET_AUTO, 0) != 0) : false;
+    bool earlyAcc = s_prefs.isKey(K_EARLY_ACC) ? (s_prefs.getUChar(K_EARLY_ACC, 0) != 0) : false;
     bool lanAdmin = s_prefs.isKey(K_LAN_ADMIN) ? (s_prefs.getUChar(K_LAN_ADMIN, 0) != 0) : false;
     // CAN transmit arming: a string longer than the field or unreadable = none.
     static char canTxTag[SET_CANTX_TAG_MAX];
@@ -233,6 +236,7 @@ bool settingsBegin() {
     s_haveVol = haveVol;
     s_netOn = netOn;
     s_netAuto = netAuto;
+    s_earlyAcc = earlyAcc;
     s_lanAdmin = lanAdmin;
     portEXIT_CRITICAL(&s_mux);
 
@@ -319,6 +323,13 @@ bool settingsNetEnabled() {
 bool settingsNetAuto() {
     portENTER_CRITICAL(&s_mux);
     bool v = s_netAuto;
+    portEXIT_CRITICAL(&s_mux);
+    return v;
+}
+
+bool settingsEarlyAcc() {
+    portENTER_CRITICAL(&s_mux);
+    bool v = s_earlyAcc;
     portEXIT_CRITICAL(&s_mux);
     return v;
 }
@@ -712,6 +723,7 @@ SetResult settingsClearUiLang() {
 
 SetResult settingsSetNetEnabled(bool on) { return setFlag(K_NET_ON, on, &s_netOn); }
 SetResult settingsSetNetAuto(bool on) { return setFlag(K_NET_AUTO, on, &s_netAuto); }
+SetResult settingsSetEarlyAcc(bool on) { return setFlag(K_EARLY_ACC, on, &s_earlyAcc); }
 SetResult settingsSetLanAdmin(bool on) { return setFlag(K_LAN_ADMIN, on, &s_lanAdmin); }
 
 // ---------- password generation ----------

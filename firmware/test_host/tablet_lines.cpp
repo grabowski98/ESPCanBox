@@ -30,7 +30,7 @@ int main() {
     std::printf("== #car ==\n");
     tablet::CarLine c;
     tablet::formatCarLine(c, line, sizeof(line));
-    checkLine(line, "#car ign=0 acc=0 rev=0 ill=0 doors=-1 vbat=- temp=- park=- s260=-\n", "nothing known");
+    checkLine(line, "#car ign=0 acc=0 rev=0 ill=0 doors=-1 vbat=- temp=- park=- s260=- pre=0\n", "nothing known");
 
     const uint8_t s260[7] = {0xA4, 0x1C, 0x8F, 0xBB, 0xC5, 0x50, 0x00};
     c.ign = 1; c.acc = 1; c.rev = 0; c.ill = 1;
@@ -42,19 +42,19 @@ int main() {
     std::memcpy(c.park, park, 6);
     c.s260 = s260; c.s260Len = 7;
     tablet::formatCarLine(c, line, sizeof(line));
-    checkLine(line, "#car ign=1 acc=1 rev=0 ill=1 doors=64 vbat=13.90 temp=6.0 park=7,7,7,7,3,7 s260=A41C8FBBC55000\n",
+    checkLine(line, "#car ign=1 acc=1 rev=0 ill=1 doors=64 vbat=13.90 temp=6.0 park=7,7,7,7,3,7 s260=A41C8FBBC55000 pre=0\n",
               "all fields");
 
     c.doors = 0; c.tempC = -12.5f;
     c.s260Len = 0;                                         // frame seen with length 0: "-"
     tablet::formatCarLine(c, line, sizeof(line));
-    checkLine(line, "#car ign=1 acc=1 rev=0 ill=1 doors=0 vbat=13.90 temp=-12.5 park=7,7,7,7,3,7 s260=-\n",
+    checkLine(line, "#car ign=1 acc=1 rev=0 ill=1 doors=0 vbat=13.90 temp=-12.5 park=7,7,7,7,3,7 s260=- pre=0\n",
               "doors closed, negative temperature, empty 260");
 
     const uint8_t long260[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     c.s260 = long260; c.s260Len = 200;                     // the length is not trusted: cut to 8
     tablet::formatCarLine(c, line, sizeof(line));
-    check(std::strstr(line, " s260=0102030405060708\n") != nullptr, "260 with length 200 cut to 8 bytes");
+    check(std::strstr(line, " s260=0102030405060708 pre=0\n") != nullptr, "260 with length 200 cut to 8 bytes");
 
     char small[20];
     int n = tablet::formatCarLine(c, small, sizeof(small));

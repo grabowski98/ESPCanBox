@@ -100,6 +100,7 @@ BO_ 848 CLIMATE_STATE: 7 CAR
 
 BO_ 685 REAR_DEFROST: 5 CAR
  SG_ rear_window_heating : 5|1@0+ (1,0) [0|1] "" DEVICE
+ SG_ car_locked : 7|1@0+ (1,0) [0|1] "" DEVICE
 
 BO_ 267 STEERING_ANGLE: 7 CAR
  SG_ angle : 7|16@0+ (1,0) [0|65535] "" DEVICE
@@ -232,6 +233,7 @@ CM_ SG_ 848 fan "measured: fan level, 0 = automatic (5 -> 0 after AUTO, marker 1
 CM_ SG_ 848 distribution_left "measured: 8 screen+face+feet, 5 face+feet, 3 face, 0 automatic; panel buttons: 3 after face, 5 after feet, 8 after bottom-to-top, 1 after windscreen (markers 17-19 and 23, centralka_can_20261119_150048.log); codes 4, 6 not determined.";
 CM_ SG_ 848 distribution_right "measured: as distribution_left (markers 20-22 for the right side).";
 CM_ BO_ 685 "Rear window heating state.";
+CM_ SG_ 685 car_locked "measured: 1 after 5 lockings (0.4-0.9 s after both indicators light), 0 after 3 unlockings (recordings of 10.11, 11.11 and 20.11.2026)";
 CM_ SG_ 685 rear_window_heating "measured: changes together with bit 0 of the box frame 21; set by the rear window button of the car panel and held (marker 27, centralka_can_20261119_150048.log).";
 CM_ BO_ 267 "Steering wheel angle.";
 CM_ SG_ 267 angle "measured: the box copies bytes 2 and 1 to XP frame 29 (155 of 155 frames); scale not determined.";

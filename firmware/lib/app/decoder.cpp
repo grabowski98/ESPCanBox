@@ -41,6 +41,7 @@ void Decoder::begin(const DecoderConfig& cfg, LogFn log) {
     // CAN transmit gate without hardware (port = nullptr): state NOT_BUILT, every command 80 = refusal.
     gate_.begin(nullptr, cfg_.car);
     changer_.begin(&gate_, vset::ENABLED_DEFAULT);
+    early_.begin(nullptr);             // the same: attachEarlyAcc
     parkDiag_.begin(nullptr, false);   // own RAM record; the device hands over its RTC record (attachParkDiag)
 }
 
@@ -190,6 +191,8 @@ void Decoder::onCanFrame(const CanFrame& f, uint32_t now, bool fromBus, bool usb
         // No return here: decodeBody gets every frame too (a car may carry reverse or ignition in its
         // parking frame). PSA AEE2010: decodeBodyState accepts only 0F6, so nothing changes for 0E1.
     }
+    bool locked = false;
+    if (fromBus && car.decodeLocked && car.decodeLocked(f, locked)) early_.onLock(locked);
     psa::BodyState b;
     if (car.decodeBody && car.decodeBody(f, b)) {
         if (b.reverseGear != reverseBefore) logf("[car] reverse=%u\n", b.reverseGear);
@@ -468,6 +471,30 @@ void Decoder::logRadioCommand(const RadioCmd& c) {
     }
 }
 
+// ACC from the unlocking of the car ("earlyacc", lib/core/early_acc.h): added to the result of PowerPolicy.
+void Decoder::updateEarlyAcc(PowerOutputs& po, uint32_t now) {
+    earlyacc::Inputs in;
+    in.enabled = earlyOn_ && earlyAccPossible();
+    in.ignitionOn = po.ignition;
+    in.ignitionOff = !po.ignition && ignitionFresh(now);
+    in.haveVolts = haveSupply_;
+    in.volts = supplyV_;
+    using earlyacc::Event;
+    const Event ev = early_.update(in, now);
+    po.pre = early_.active();
+    if (po.pre) po.acc = true;
+    switch (ev) {
+        case Event::NONE: break;
+        case Event::STARTED: logf("[earlyacc] car unlocked: ACC for at most %lu s\n", (unsigned long)((early_.leftMs(now) + 999) / 1000)); break;
+        case Event::SKIPPED_LOW: logf("[earlyacc] car unlocked, no early ACC: supply %.2fV is too low\n", supplyV_); break;
+        case Event::END_IGNITION: logf("[earlyacc] end: ignition on\n"); break;
+        case Event::END_LOCKED: logf("[earlyacc] end: car locked\n"); break;
+        case Event::END_TIME: logf("[earlyacc] end: time is up, no ignition\n"); break;
+        case Event::END_LOW: logf("[earlyacc] end: low battery\n"); break;
+        case Event::END_DISABLED: logf("[earlyacc] end: switched off\n"); break;
+    }
+}
+
 // ---------- once per loop pass (main.cpp 0.6.0: middle of loop()) ----------
 const DecoderOutputs& Decoder::tick(uint32_t now, bool flashBusy) {
     // A flash memory write (update over Wi-Fi) loses 0F6 frames: during that time a longer freshness
@@ -496,6 +523,7 @@ const DecoderOutputs& Decoder::tick(uint32_t now, bool flashBusy) {
 
     // --- radio power: ACC and reverse ---
     PowerOutputs po = power_.update(now);
+    updateEarlyAcc(po, now);
     if (po.acc != powerOut_.acc) logf("[car] acc=%u\n", po.acc);
     // ACC goes off: every latched key (XP: the screen blanked with the moon button) first gets "released".
     if (!po.acc && powerOut_.acc)

@@ -166,6 +166,9 @@ struct CarProfile {
     // true = taken from a public database and NOT checked in a car with this firmware: the panel marks it
     // "experimental", and its signals are listen-only data (powerOutputs must be false).
     bool experimental;
+    // Central locking: true = the frame states it, 'locked' = the car is locked. Used only by "earlyacc"
+    // (lib/core/early_acc.h); nullptr = not known for this car, the option is then not available.
+    bool (*decodeLocked)(const CanFrame& f, bool& locked);
 };
 
 }  // namespace vehicle

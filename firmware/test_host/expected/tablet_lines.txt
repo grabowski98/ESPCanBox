@@ -1,10 +1,10 @@
 ### tablet_lines
 == #car ==
-  #car ign=0 acc=0 rev=0 ill=0 doors=-1 vbat=- temp=- park=- s260=-
+  #car ign=0 acc=0 rev=0 ill=0 doors=-1 vbat=- temp=- park=- s260=- pre=0
 OK    nothing known
-  #car ign=1 acc=1 rev=0 ill=1 doors=64 vbat=13.90 temp=6.0 park=7,7,7,7,3,7 s260=A41C8FBBC55000
+  #car ign=1 acc=1 rev=0 ill=1 doors=64 vbat=13.90 temp=6.0 park=7,7,7,7,3,7 s260=A41C8FBBC55000 pre=0
 OK    all fields
-  #car ign=1 acc=1 rev=0 ill=1 doors=0 vbat=13.90 temp=-12.5 park=7,7,7,7,3,7 s260=-
+  #car ign=1 acc=1 rev=0 ill=1 doors=0 vbat=13.90 temp=-12.5 park=7,7,7,7,3,7 s260=- pre=0
 OK    doors closed, negative temperature, empty 260
 OK    260 with length 200 cut to 8 bytes
 OK    small buffer: truncated and terminated

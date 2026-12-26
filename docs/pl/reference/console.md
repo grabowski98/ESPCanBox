@@ -170,6 +170,9 @@ skrzynki urządzenie nic nie wysyła do radia, a odpowiedź kończy się na
 | `vcal` | Kalibracja napięcia zasilania: pokazuje przesunięcie, zmierzone napięcie szyny i pokazywaną wartość. Tylko na płytce z dzielnikiem zasilania. |
 | `vcal VOLTS` | Kalibruje: wpisz napięcie zmierzone miernikiem na zaciskach akumulatora **teraz**, na przykład `vcal 14.70`. Urządzenie zapisuje różnicę miernik minus własny pomiar (średnia z 16 odczytów), -500..2000 mV; potrzebne 12 V na płytce. Od tej chwili `stat`, `#car` i panel pokazują napięcie akumulatora (`supply=14.70V (calibrated, rail 13.90V)`). Spadek na diodzie zmienia się trochę z prądem, więc stałe przesunięcie to przybliżenie. Nie wchodzi do kopii ustawień (należy do diody tej płytki); polityka zasilania Wi-Fi dalej używa napięcia bez kalibracji. Odrzucane, gdy auto potrzebuje urządzenia (zapis do flash). |
 | `vcal reset` | Usuwa kalibrację. |
+| `earlyacc` | Stan [ACC od otwarcia auta](#earlyacc): włączone, możliwe z tym profilem, aplikacja je zna, uzbrojone, zamek, aktywne, pozostały czas, progi napięcia. |
+| `earlyacc on`, `earlyacc off` | Włącza albo wyłącza. Zapisywane. `on` jest odrzucane, dopóki aplikacja na tablecie nie wyśle `earlyacc app`; bez aplikacji użyj `earlyacc on force`. |
+| `earlyacc app` | Wysyła aplikacja na tablecie: zna `pre=1` w linii `#car`. Ważne do restartu urządzenia. |
 | `doorswap` | Zamienia lewe i prawe drzwi w ramce dla radia, do następnego restartu. |
 
 Kody i to, co robią w radiu wzorcowym, są na stronach [Protokół XP](xp-protocol.md) i
@@ -306,6 +309,24 @@ Zasady (`firmware/lib/core/wifi_auto.h`):
   10 minut).
 
 Jeśli radio po wyjęciu kabla nadal łączy się z tą siecią, każ mu ją zapomnieć w jego ustawieniach Wi-Fi.
+
+## Radio włączone od otwarcia auta (`earlyacc`) {#earlyacc}
+
+Domyślnie wyłączone. Po włączeniu urządzenie podaje radiu ACC już po otwarciu auta, żeby radio i połączenie z telefonem były
+gotowe przed zapłonem. Zmienia się tylko wyjście 12 V do radia: na CAN nic nie jest wysyłane. **Jeszcze niesprawdzone w
+aucie.** Zasady (`firmware/lib/core/early_acc.h`):
+
+- Zaczyna się tylko wtedy, gdy auto zamknięto przy wyłączonym zapłonie, a potem otwarto: raz na otwarcie. Magistrala, która
+  budzi się przy zamkniętym aucie, nic nie uruchamia. Auto zostawione otwarte albo zamknięte od środka przed wyłączeniem
+  zapłonu też nie.
+- Kończy się, gdy włączysz zapłon (ACC trwa bez przerwy), gdy zamkniesz auto (od razu), po 3 minutach albo gdy akumulator ma
+  poniżej 11,8 V przez 5 s. Poniżej 12,0 V w ogóle się nie zaczyna. Na proto_v1 progi są o 0,8 V niższe, bo płytka mierzy za
+  diodą. Płytka bez dzielnika napięcia albo bez 12 V nigdy tego nie uruchomi.
+- 2,5 s ACC po wyłączeniu zapłonu zostaje bez zmian. Po wczesnym ACC bez zapłonu urządzenie zasypia 30 s później, jak zwykle.
+- Potrzebny jest tryb dekodera i profil auta, który zna centralny zamek (`psa_aee2010`: ramka `2AD`).
+
+Aplikacja na tablecie musi znać pole `pre` linii `#car`: aplikacja, która go nie zna, wzięłaby to ACC za zapłon. Zgłasza to
+poleceniem `earlyacc app` tuż przed `earlyacc on`, które bez tego jest odrzucane. Potrzebne tylko do włączenia opcji.
 
 ## Aktualizacja programu przez USB (`ota`) {#firmware-update-over-usb-ota}
 
@@ -449,7 +470,7 @@ więc ich format zmienia się tylko zgodnie wstecz (zobacz [Wersje](versioning.m
 | `api ID METODA ŚCIEŻKA [TREŚĆ]` | Zapytanie panelu przez kabel; odpowiedź w liniach `#api` (niżej). |
 
 ```text
-#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000 pre=0
 #car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
 #steer -5
 #key 9F 1
@@ -473,11 +494,15 @@ Pola `#car`:
   ramki czujników parkowania.
 - `s260`: ostatnia ramka ustawień pojazdu `260` szesnastkowo, bez spacji (wiek nie jest sprawdzany);
   `-`, gdy nigdy nie przyszła.
+- `pre`: `1` = radio ma ACC, bo auto zostało otwarte, a zapłonu jeszcze nie było ([`earlyacc`](#earlyacc)), inaczej `0`.
+  Wtedy jest `ign=0 acc=1 pre=1`, a po włączeniu zapłonu `ign=1 acc=1 pre=0`. `ign=0 acc=1 pre=0` = 2,5 s po wyłączeniu
+  zapłonu. Ostatnie pole, nowe po 2.8.0: starsze urządzenie go nie wysyła.
 
 `#car2` niesie surowe ramki szesnastkowo, bez spacji (najwyżej 8 bajtów); pole ma `-`, gdy jego ramka
 nigdy nie przyszła albo jest starsza niż 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (komputer
-pokładowy), `air` = `350` (klimatyzacja), `p126` = `126` (stan czujników z BSI), `l227` = `227`
-(diody przycisków), `e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (ogrzewanie tylnej szyby),
+pokładowy), `air` = `350` (klimatyzacja), `p126` = `126` (stan czujników z BSI: bajt 1 z ustawionymi
+bitami `18` = czujniki parkowania wyłączone, `park` w `#car` ma wtedy `7,7,7,7,7,7`; zmierzone w aucie wzorcowym), `l227` = `227`
+(diody przycisków), `e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (ogrzewanie tylnej szyby; bit `80` bajtu 1 = auto zamknięte),
 `v1E8`, `v2A7`, `v267` = `1E8`, `2A7`, `267` (zapamiętane prędkości), `v0B6` = `0B6` (prędkości, na magistrali
 mniej więcej co 50 ms; aplikacja na tablecie odróżnia z niego tylko „stoi” od „jedzie”). `v0B6` jest ostatnim
 polem, nowe w 2.5.0: klient czyta pola po nazwie i pomija nieznane, a starszy program po prostu nie ma

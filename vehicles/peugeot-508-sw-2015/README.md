@@ -61,6 +61,7 @@ All measured on this car unless the row says otherwise. Details and bit position
 | trip computer | `221` (current page, stalk button), `2A1` trip 1, `261` trip 2 | copied byte for byte by the box (9-11 of 9-11 frames); meaning of the values unverified |
 | steering angle | `10B` bytes 1-2 | copied by the box, 155 of 155 frames; scale unverified |
 | climate state | `350` + `2AD` (rear window heating) | 26 of 27 box frames matched; A/C, both temperatures, air distribution, recirculation, windscreen demist and rear window heating again with owner markers on the car's climate panel (`centralka_can_20261119_150048.log`, markers 12-28; details in [provenance.md](../../radios/xp-simple-soft/provenance.md#climate-panel-of-the-car-markers-12-28)) |
+| car locked | `2AD` byte 1 bit 7 | five lockings (both indicators for 2 s, the bit rises 0.4-0.9 s later) and three unlockings, two of them out of bus sleep, in recordings of 2026-11-10, 11-11 and 11-20; it also changes without the indicators while the engine runs (probably the lock button inside) |
 | door open message | `1A1` byte 2 = `DE`, byte 4 bits | each door in two recordings (2026-11-10 and `centralka_can_20261119_150048.log`) |
 | Stop and Start state | `3E1` byte 4: `40` active, `80` off | ECO OFF button pressed (capture not published) |
 | ASR | `217` byte 3 bit 6 = press, `227` byte 1 bit 4 = ASR off | ASR button pressed (capture not published) |

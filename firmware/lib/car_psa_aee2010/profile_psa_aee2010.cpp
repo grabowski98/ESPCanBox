@@ -100,4 +100,5 @@ const vehicle::CarProfile kCarPsaAee2010 = {
     "LS CAN at the radio connector, 125 kbit/s (measured in the reference car)",
     "own measurements (vehicles/peugeot-508-sw-2015)",
     false,                                    // checked in the reference car
+    psa::decodeLocked,                        // 2AD byte 1 bit 7
 };

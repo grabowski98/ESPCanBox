@@ -116,7 +116,6 @@ h2 > span:not(.tag):not(.dot) { color: var(--text); }
 .mark { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--edge); color: var(--muted); white-space: nowrap; }
-.badge.warn { color: var(--warn); border-color: var(--warn); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
 .dot.ok { background: var(--ok); }
 .dot.idle { background: var(--warn); }

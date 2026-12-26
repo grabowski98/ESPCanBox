@@ -325,6 +325,27 @@ run steer_line
 run steer_line can_20261110_190421.log
 run steer_line can_20261111_191045.log
 finish steer_line
+# Longest "[profile] radios:" line of the console against its buffer.
+test_one profile_lists "profile_choice.cpp protocol_raise.cpp protocol_none.cpp $S38_LIBS"
+# "Parking sensors switched off" as the tablet app sees it (#car park, #car2 p126), on two captures with them off.
+# shellcheck disable=SC2086
+build parking_off $S38_LIBS
+rm -f "$OUT/parking_off.actual.txt"
+run parking_off can_20261110_190421.log
+run parking_off centralka_can_20261119_150048.log
+finish parking_off
+# "earlyacc": ACC from the unlocking of the car. The rules, then captures: 151209 = locked, bus asleep for 16 min,
+# unlocked; 184351 = unlocked and locked with the bus awake; 191045 = locked from inside with the engine running and
+# left locked at the ignition off (must not arm); 190421 = the lock moved while the engine runs.
+# shellcheck disable=SC2086
+build early_acc $S38_LIBS
+rm -f "$OUT/early_acc.actual.txt"
+run early_acc
+run early_acc can_20261111_151209.log wake
+run early_acc can_20261111_184351.log live
+run early_acc can_20261111_191045.log none
+run early_acc can_20261110_190421.log none
+finish early_acc
 S38_LOGS="can_20261111_190551.log can_20261111_190817.log can_20261111_191045.log"
 # shellcheck disable=SC2086
 build settings_38 $S38_LIBS

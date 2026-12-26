@@ -275,7 +275,7 @@ Errors: `401`, `429`, `503 not_ready`, `503 busy`.
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"dropped":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
- "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
+ "car": {"ignition":true,"ignitionRaw":142,"acc":true,"pre":false,"earlyAcc":false,"reverse":false,"busy":false,"lights":true,"doors":64,
          "batteryPoint":"after_diode","batteryV":13.21,"batteryRailV":13.21,"vbatCal":0,"outsideTempC":6.5,
          "settings":{"raw260":"A41C8FBBC55000","ageMs":212,"state38":"0290A9B840",
                      "last":{"id":1,"value":1,"result":"refused","tookMs":0,"ageMs":5300,"frame":null},
@@ -365,6 +365,8 @@ with a warning.
 | `ignition` | boolean | ignition on (frame `0F6`, only with fresh frames) |
 | `ignitionRaw` | number 0..255 or `null` | byte 1 of frame `0F6`. Reference car: 128 (`80`) off, 136 (`88`) on, 142 (`8E`) engine running (measured: recordings in `firmware/test_data/captures/`). `null` when frame `0F6` is older than 1 s (also before the first one) |
 | `acc` | boolean | the radio gets ACC (in `listen` mode: would get; the output is off then) |
+| `pre` | boolean | the radio gets ACC because the car was unlocked, the ignition has not been on yet ([`earlyacc`](console.md#earlyacc)). Added after 2.8.0 |
+| `earlyAcc` | boolean or `null` | the option [`earlyacc`](console.md#earlyacc) is on or off; `null` = not possible here (listen mode, or a car profile that does not know the central locking). Added after 2.8.0 |
 | `reverse` | boolean | reverse gear (with ignition on and a fresh frame) |
 | `busy` | boolean | the car needs the device: reverse gear or active parking sensors (`carNeedsDevice()` in `diag_types.h`, the same condition as `carBusy` of `/api/ota/status`). In this state flash writes, the test beep and a restart are refused or wait. Added after 2.0.0; older firmware does not send it |
 | `lights` | boolean | lights on (frame `036`, with ignition on) |
@@ -635,7 +637,7 @@ Headers: `Content-Type: text/plain; charset=utf-8`, `Transfer-Encoding: chunked`
 `Cache-Control: no-store`. One line ends with `\n` only; a chunk holds one or more whole lines.
 
 ```text
-#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000 pre=0
 #car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
 #key 9F 1
 #key 9F 0

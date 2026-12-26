@@ -162,6 +162,9 @@ beside-the-box mode the device sends nothing to the radio, and the reply ends wi
 | `vcal` | Supply voltage calibration: shows the offset, the measured rail and the shown value. Only on a board with a supply divider. |
 | `vcal VOLTS` | Calibrates: type the voltage measured with a meter at the battery terminals **now**, for example `vcal 14.70`. The device stores meter minus its own measurement (mean of 16 readings), -500..2000 mV; needs 12 V on the board. From then on `stat`, `#car` and the panel show the battery voltage (`supply=14.70V (calibrated, rail 13.90V)`). The diode drop changes a little with current, so a fixed offset is an approximation. Not part of the settings backup (it belongs to this board's diode); the Wi-Fi power policy keeps using the uncalibrated rail. Refused while the car needs the device (flash write). |
 | `vcal reset` | Removes the calibration. |
+| `earlyacc` | State of [ACC from the unlocking of the car](#earlyacc): on, possible with this profile, app knows it, armed, lock, active, time left, voltage limits. |
+| `earlyacc on`, `earlyacc off` | Turns it on or off. Stored. `on` is refused until the tablet app has sent `earlyacc app`; without a tablet app use `earlyacc on force`. |
+| `earlyacc app` | Sent by the tablet app: it knows `pre=1` in the `#car` line. Valid until the device restarts. |
 | `doorswap` | Swaps left and right doors in the frame for the radio, until the next restart. |
 
 The codes and what they do on the reference radio are listed in
@@ -298,6 +301,25 @@ sound. The rules (`firmware/lib/core/wifi_auto.h`):
   at most).
 
 If the radio still joins the network when the cable is out, make it forget the network in its own Wi-Fi settings.
+
+## Radio on from the unlocking of the car (`earlyacc`) {#earlyacc}
+
+Off by default. When it is on, the device gives the radio ACC as soon as the car is unlocked, so that the radio and the phone
+link in it are ready before the ignition comes on. Only the 12 V output to the radio changes: nothing is sent on CAN. **Not
+tried in a car yet.** The rules (`firmware/lib/core/early_acc.h`):
+
+- Starts only when the car was locked with the ignition off and is then unlocked: one start per unlocking. A bus that wakes up
+  with the car still locked starts nothing. A car left unlocked, or locked from inside before the ignition went off, starts
+  nothing.
+- Ends when the ignition comes on (ACC goes on without a gap), when the car is locked again (at once), after 3 minutes, or when
+  the battery is below 11.8 V for 5 s. It does not start below 12.0 V. On proto_v1 the limits are 0.8 V lower, because it
+  measures behind the diode. A board without a supply divider, or without 12 V, never starts it.
+- The 2.5 s of ACC after the ignition goes off stay as they were. After an early ACC without ignition the device goes to sleep
+  30 s later, as usual.
+- Needs decoder mode and a car profile that knows the central locking (`psa_aee2010`: frame `2AD`).
+
+The tablet app must know the field `pre` of the `#car` line: an app that does not would take this ACC for the ignition. The app
+says so with `earlyacc app` right before `earlyacc on`, which is refused without it. It is needed only for turning the option on.
 
 ## Firmware update over USB (`ota`)
 
@@ -442,7 +464,7 @@ reference: `firmware/lib/core/tablet_lines.h` and `firmware/lib/core/api_line.h`
 | `api ID METHOD PATH [BODY]` | A panel request over the cable, answered with `#api` lines (below). |
 
 ```text
-#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000 pre=0
 #car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
 #steer -5
 #key 9F 1
@@ -466,11 +488,15 @@ api 8 POST /api/restart x
   sensors frame.
 - `s260`: the last vehicle settings frame `260` in hex without spaces (its age is not checked);
   `-` when it never came.
+- `pre`: `1` = the radio has ACC because the car was unlocked and the ignition has not been on yet ([`earlyacc`](#earlyacc)),
+  else `0`. Then `ign=0 acc=1 pre=1`; with the ignition on it is `ign=1 acc=1 pre=0`. `ign=0 acc=1 pre=0` = the 2.5 s after
+  the ignition goes off. Last field, new after 2.8.0: an older device does not send it.
 
 `#car2` carries raw frames in hex without spaces (at most 8 bytes); a field is `-` when its frame
 never came or is older than 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (trip computer), `air` =
-`350` (climate control), `p126` = `126` (sensors state from the BSI), `l227` = `227` (button LEDs),
-`e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (rear window heating), `v1E8`, `v2A7`, `v267` =
+`350` (climate control), `p126` = `126` (sensors state from the BSI: byte 1 with bits `18` set = parking
+sensors switched off, `park` in `#car` is then `7,7,7,7,7,7`; measured on the reference car), `l227` = `227` (button LEDs),
+`e3E1` = `3E1` (Stop and Start), `h2AD` = `2AD` (rear window heating; bit `80` of byte 1 = car locked), `v1E8`, `v2A7`, `v267` =
 `1E8`, `2A7`, `267` (stored speeds), `v0B6` = `0B6` (speeds, about every 50 ms on the bus; the tablet app
 uses it only to tell "stopped" from "moving"). `v0B6` is the last field, new in 2.5.0: a client reads
 the fields by name and ignores ones it does not know, and older firmware simply has no `v0B6`. The line is up to

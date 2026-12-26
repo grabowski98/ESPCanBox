@@ -1,0 +1,16 @@
+### parking_off can_20261110_190421.log
+  0E1 frames with the sensors off 73, on 8513, switched 4 times; 126 too old 0
+  0E1 and 126 different: 1 frames, longest 0 ms
+OK    the capture has the sensors switched off
+OK    sensors off: all six zones are 7, never old ones
+OK    126 and 0E1 agree about on / off (at most 500 ms apart)
+failures: 0
+### code=0
+### parking_off centralka_can_20261119_150048.log
+  0E1 frames with the sensors off 9924, on 0, switched 0 times; 126 too old 0
+  0E1 and 126 different: 0 frames, longest 0 ms
+OK    the capture has the sensors switched off
+OK    sensors off: all six zones are 7, never old ones
+OK    126 and 0E1 agree about on / off (at most 500 ms apart)
+failures: 0
+### code=0

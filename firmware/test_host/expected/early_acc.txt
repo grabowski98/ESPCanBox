@@ -1,0 +1,265 @@
+### early_acc
+== rules ==
+OK    power-on, car open: nothing
+OK    locked with the ignition off: armed
+OK    armed after deep sleep
+OK    the bus woke up, still locked: nothing, still armed
+OK    unlocked: starts with the second frame
+OK    180 s, arming used up
+OK    no ignition: ends after exactly 180 s, also with a silent bus
+OK    still open: does not start again
+OK    locked and unlocked again: a new start
+OK    locked: ends with the first frame
+OK    and is armed for the next unlocking
+OK    power-on with the car already locked: not armed
+OK    locked from inside while driving, then ignition off: not armed
+OK    opening the door to get out: nothing
+OK    then locked outside and unlocked: starts
+OK    ignition: ends
+OK    ignition off again, still open: nothing
+OK    restart in the middle: not given a second time
+OK    11.9 V: no start
+OK    voltage back up: this unlocking is over
+OK    11.7 V for 4 s: goes on
+OK    11.7 V for 5 s: ends
+OK    no voltage reading yet: waits
+OK    reading there: starts
+OK    reading gone for 5 s: ends
+OK    option off: an unlocking starts nothing
+OK    switched on afterwards: no start from the past
+OK    switched off while running: ends
+OK    ignition state not known: waits
+OK    ignition known to be off: starts
+OK    a lock bit changing with every frame: nothing
+OK    start just before the millisecond counter wraps
+OK    and 180 s across the wrap
+OK    damaged RTC record: not armed
+== decoder ==
+OK    locked: no ACC, armed
+       5.600 [earlyacc] car unlocked: ACC for at most 180 s
+       5.600 [car] acc=1
+OK    unlocked: acc=1 pre=1 ign=0 within 0.7 s
+      25.700 [earlyacc] end: ignition on
+OK    ACC has no gap from the unlocking through the ignition
+OK    ignition: acc=1 pre=0 ign=1
+OK    ignition off: ACC still on 2.49 s later, pre=0
+      33.200 [car] acc=0
+OK    ACC off after 2.5 s as before
+OK    pre=1 only with ACC, without ignition, reverse and illumination
+OK    frames pasted in the web panel do not unlock
+OK    possible only in decoder mode with a profile that knows the lock
+OK    short 2AD and other frames: no lock state
+failures: 0
+### code=0
+### early_acc can_20261111_151209.log
+== rules ==
+OK    power-on, car open: nothing
+OK    locked with the ignition off: armed
+OK    armed after deep sleep
+OK    the bus woke up, still locked: nothing, still armed
+OK    unlocked: starts with the second frame
+OK    180 s, arming used up
+OK    no ignition: ends after exactly 180 s, also with a silent bus
+OK    still open: does not start again
+OK    locked and unlocked again: a new start
+OK    locked: ends with the first frame
+OK    and is armed for the next unlocking
+OK    power-on with the car already locked: not armed
+OK    locked from inside while driving, then ignition off: not armed
+OK    opening the door to get out: nothing
+OK    then locked outside and unlocked: starts
+OK    ignition: ends
+OK    ignition off again, still open: nothing
+OK    restart in the middle: not given a second time
+OK    11.9 V: no start
+OK    voltage back up: this unlocking is over
+OK    11.7 V for 4 s: goes on
+OK    11.7 V for 5 s: ends
+OK    no voltage reading yet: waits
+OK    reading there: starts
+OK    reading gone for 5 s: ends
+OK    option off: an unlocking starts nothing
+OK    switched on afterwards: no start from the past
+OK    switched off while running: ends
+OK    ignition state not known: waits
+OK    ignition known to be off: starts
+OK    a lock bit changing with every frame: nothing
+OK    start just before the millisecond counter wraps
+OK    and 180 s across the wrap
+OK    damaged RTC record: not armed
+== decoder ==
+OK    locked: no ACC, armed
+       5.600 [earlyacc] car unlocked: ACC for at most 180 s
+       5.600 [car] acc=1
+OK    unlocked: acc=1 pre=1 ign=0 within 0.7 s
+      25.700 [earlyacc] end: ignition on
+OK    ACC has no gap from the unlocking through the ignition
+OK    ignition: acc=1 pre=0 ign=1
+OK    ignition off: ACC still on 2.49 s later, pre=0
+      33.200 [car] acc=0
+OK    ACC off after 2.5 s as before
+OK    pre=1 only with ACC, without ignition, reverse and illumination
+OK    frames pasted in the web panel do not unlock
+OK    possible only in decoder mode with a profile that knows the lock
+OK    short 2AD and other frames: no lock state
+failures: 0
+### code=0
+### early_acc can_20261111_184351.log
+== rules ==
+OK    power-on, car open: nothing
+OK    locked with the ignition off: armed
+OK    armed after deep sleep
+OK    the bus woke up, still locked: nothing, still armed
+OK    unlocked: starts with the second frame
+OK    180 s, arming used up
+OK    no ignition: ends after exactly 180 s, also with a silent bus
+OK    still open: does not start again
+OK    locked and unlocked again: a new start
+OK    locked: ends with the first frame
+OK    and is armed for the next unlocking
+OK    power-on with the car already locked: not armed
+OK    locked from inside while driving, then ignition off: not armed
+OK    opening the door to get out: nothing
+OK    then locked outside and unlocked: starts
+OK    ignition: ends
+OK    ignition off again, still open: nothing
+OK    restart in the middle: not given a second time
+OK    11.9 V: no start
+OK    voltage back up: this unlocking is over
+OK    11.7 V for 4 s: goes on
+OK    11.7 V for 5 s: ends
+OK    no voltage reading yet: waits
+OK    reading there: starts
+OK    reading gone for 5 s: ends
+OK    option off: an unlocking starts nothing
+OK    switched on afterwards: no start from the past
+OK    switched off while running: ends
+OK    ignition state not known: waits
+OK    ignition known to be off: starts
+OK    a lock bit changing with every frame: nothing
+OK    start just before the millisecond counter wraps
+OK    and 180 s across the wrap
+OK    damaged RTC record: not armed
+== decoder ==
+OK    locked: no ACC, armed
+       5.600 [earlyacc] car unlocked: ACC for at most 180 s
+       5.600 [car] acc=1
+OK    unlocked: acc=1 pre=1 ign=0 within 0.7 s
+      25.700 [earlyacc] end: ignition on
+OK    ACC has no gap from the unlocking through the ignition
+OK    ignition: acc=1 pre=0 ign=1
+OK    ignition off: ACC still on 2.49 s later, pre=0
+      33.200 [car] acc=0
+OK    ACC off after 2.5 s as before
+OK    pre=1 only with ACC, without ignition, reverse and illumination
+OK    frames pasted in the web panel do not unlock
+OK    possible only in decoder mode with a profile that knows the lock
+OK    short 2AD and other frames: no lock state
+failures: 0
+### code=0
+### early_acc can_20261111_191045.log
+== rules ==
+OK    power-on, car open: nothing
+OK    locked with the ignition off: armed
+OK    armed after deep sleep
+OK    the bus woke up, still locked: nothing, still armed
+OK    unlocked: starts with the second frame
+OK    180 s, arming used up
+OK    no ignition: ends after exactly 180 s, also with a silent bus
+OK    still open: does not start again
+OK    locked and unlocked again: a new start
+OK    locked: ends with the first frame
+OK    and is armed for the next unlocking
+OK    power-on with the car already locked: not armed
+OK    locked from inside while driving, then ignition off: not armed
+OK    opening the door to get out: nothing
+OK    then locked outside and unlocked: starts
+OK    ignition: ends
+OK    ignition off again, still open: nothing
+OK    restart in the middle: not given a second time
+OK    11.9 V: no start
+OK    voltage back up: this unlocking is over
+OK    11.7 V for 4 s: goes on
+OK    11.7 V for 5 s: ends
+OK    no voltage reading yet: waits
+OK    reading there: starts
+OK    reading gone for 5 s: ends
+OK    option off: an unlocking starts nothing
+OK    switched on afterwards: no start from the past
+OK    switched off while running: ends
+OK    ignition state not known: waits
+OK    ignition known to be off: starts
+OK    a lock bit changing with every frame: nothing
+OK    start just before the millisecond counter wraps
+OK    and 180 s across the wrap
+OK    damaged RTC record: not armed
+== decoder ==
+OK    locked: no ACC, armed
+       5.600 [earlyacc] car unlocked: ACC for at most 180 s
+       5.600 [car] acc=1
+OK    unlocked: acc=1 pre=1 ign=0 within 0.7 s
+      25.700 [earlyacc] end: ignition on
+OK    ACC has no gap from the unlocking through the ignition
+OK    ignition: acc=1 pre=0 ign=1
+OK    ignition off: ACC still on 2.49 s later, pre=0
+      33.200 [car] acc=0
+OK    ACC off after 2.5 s as before
+OK    pre=1 only with ACC, without ignition, reverse and illumination
+OK    frames pasted in the web panel do not unlock
+OK    possible only in decoder mode with a profile that knows the lock
+OK    short 2AD and other frames: no lock state
+failures: 0
+### code=0
+### early_acc can_20261110_190421.log
+== rules ==
+OK    power-on, car open: nothing
+OK    locked with the ignition off: armed
+OK    armed after deep sleep
+OK    the bus woke up, still locked: nothing, still armed
+OK    unlocked: starts with the second frame
+OK    180 s, arming used up
+OK    no ignition: ends after exactly 180 s, also with a silent bus
+OK    still open: does not start again
+OK    locked and unlocked again: a new start
+OK    locked: ends with the first frame
+OK    and is armed for the next unlocking
+OK    power-on with the car already locked: not armed
+OK    locked from inside while driving, then ignition off: not armed
+OK    opening the door to get out: nothing
+OK    then locked outside and unlocked: starts
+OK    ignition: ends
+OK    ignition off again, still open: nothing
+OK    restart in the middle: not given a second time
+OK    11.9 V: no start
+OK    voltage back up: this unlocking is over
+OK    11.7 V for 4 s: goes on
+OK    11.7 V for 5 s: ends
+OK    no voltage reading yet: waits
+OK    reading there: starts
+OK    reading gone for 5 s: ends
+OK    option off: an unlocking starts nothing
+OK    switched on afterwards: no start from the past
+OK    switched off while running: ends
+OK    ignition state not known: waits
+OK    ignition known to be off: starts
+OK    a lock bit changing with every frame: nothing
+OK    start just before the millisecond counter wraps
+OK    and 180 s across the wrap
+OK    damaged RTC record: not armed
+== decoder ==
+OK    locked: no ACC, armed
+       5.600 [earlyacc] car unlocked: ACC for at most 180 s
+       5.600 [car] acc=1
+OK    unlocked: acc=1 pre=1 ign=0 within 0.7 s
+      25.700 [earlyacc] end: ignition on
+OK    ACC has no gap from the unlocking through the ignition
+OK    ignition: acc=1 pre=0 ign=1
+OK    ignition off: ACC still on 2.49 s later, pre=0
+      33.200 [car] acc=0
+OK    ACC off after 2.5 s as before
+OK    pre=1 only with ACC, without ignition, reverse and illumination
+OK    frames pasted in the web panel do not unlock
+OK    possible only in decoder mode with a profile that knows the lock
+OK    short 2AD and other frames: no lock state
+failures: 0
+### code=0

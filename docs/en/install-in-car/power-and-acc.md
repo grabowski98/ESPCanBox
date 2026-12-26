@@ -34,6 +34,8 @@ Full harness map: [Peugeot 508 SW](../reference/vehicles/peugeot-508.md).
   about 3.5 s after the last frame. This copies the CAN box: on the reference car the box
   switched the radio off 2.5 s after the ignition went off (measured: CAN and UART recording
   `firmware/test_data/captures/can_20261111_191045.log`; the host test `power_loss` replays it).
+- **ACC from the unlocking of the car:** an option, off by default and not tried in a car yet: ACC for at most 3 minutes
+  before the ignition, see [`earlyacc`](../reference/console.md#earlyacc).
 - **Sleep:** after 30 s without CAN frames the device goes to deep sleep. It wakes up as soon as
   the car starts talking on the bus again. It stays awake while the radio still has ACC, while a
   computer or a tablet is connected on USB, or while the web panel asks for it. USB and the panel may keep

@@ -32,6 +32,9 @@ struct PowerOutputs {
     bool acc = false;        // give ACC to the radio
     bool reverse = false;    // give the reverse gear signal to the radio
     bool illumination = false;   // give the radio the lights-on signal
+    // ACC given before the ignition because the car was unlocked (early_acc.h, set by the Decoder, not here).
+    // Then acc = true and ignition = false; the 2.5 s after the ignition goes off have pre = false.
+    bool pre = false;
 };
 
 class PowerPolicy {

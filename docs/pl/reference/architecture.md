@@ -63,6 +63,7 @@ wkompilowana do pamięci flash:
 | `decodeParking`, `decodeBody`, `decodeLights` | funkcje, które zamieniają ramkę w neutralny sygnał: czujniki parkowania, zapłon i bieg wsteczny, światła. `nullptr` = to auto tego nie dostarcza |
 | `powerOutputs` | `true` = zapłon jest dekodowany na tyle dobrze, że można sterować wyjściami 12 V w trybie dekoder |
 | `keyRemapDefaults` | wpisy początkowe tabeli zamian przycisków radia (kody XP), przywracane przez `map reset`. Ma je tylko profil wzorcowy |
+| `decodeLocked` | centralny zamek: auto zamknięte albo nie, tylko dla opcji `earlyacc`; `nullptr` = opcja niedostępna |
 | `decodeSteering`, `decodeTrip`, `decodeOutsideTemp`, `decodeEcoMode`, `decodeClimate`, `decodeDoors`, `decodeSettings` | dane auta dla ekranu radia: funkcje, które zamieniają ramkę w typ neutralny (`SteeringAngle`, `TripData`, `OutsideTemp`, `EcoMode`, `ClimateState`, `DoorState`, `VehicleSettings` w `vehicle_signals.h`). Każdy typ ma znacznik ważności. Funkcje z argumentem `io` dostają stan przechowywany przez `Decoder` i zmieniają tylko to, co mówi ramka. `nullptr` = to auto tego nie podaje |
 
 Protokół radia to jedna struktura `const`, `RadioProtocol` (`lib/core/radio_protocol.h`): `id`,

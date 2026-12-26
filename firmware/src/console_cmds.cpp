@@ -67,6 +67,16 @@ float cmdSupplyVolts(uint32_t now) {
 #endif
 }
 
+bool cmdSupplyMean(float& volts) {
+#if HAS_VBAT_DIVIDER
+    volts = s_supplyMin.mean();
+    return s_supplyMin.haveMean();
+#else
+    volts = 0.0f;
+    return false;
+#endif
+}
+
 static void printStat(uint32_t now) {
     CanStats s = canStats();
     conPrintf("[stat] mode=%s can=%s audio=%s radio=%s\n", DECODER_MODE ? "DECODER" : "alongside the box",
@@ -122,6 +132,7 @@ static int formatCarLine(char* out, size_t cap, uint32_t now) {
     c.ign = po.ignition;
     c.acc = po.acc;
     c.rev = po.reverse;
+    c.pre = po.pre;
     c.ill = po.illumination;
     c.doorsKnown = decoder.doorsKnown();
     c.doors = decoder.doorState().open;           // vehicle::DOOR_* bits, the same mask as in the panel
@@ -429,6 +440,46 @@ static void printLang() {
 }
 
 // "lang" = show, "lang CODE" = store, "lang default" = forget (English).
+// "earlyacc": show; "earlyacc app": the tablet app says that it knows "#car pre=1" (radio awake, ignition not on yet);
+// "earlyacc on" is accepted only after that (since the start), because an app that does not know the field takes ACC for
+// the ignition. "on force" = there is no tablet app. "off" always works, at once.
+static bool s_appKnowsPre = false;
+static void cmdEarlyAcc(const char* arg, bool carBusy, uint32_t now) {
+    const bool force = strcmp(arg, "on force") == 0;
+    const bool on = force || strcmp(arg, "on") == 0;
+    if (strcmp(arg, "app") == 0) {
+        s_appKnowsPre = true;
+    } else if (on || strcmp(arg, "off") == 0) {
+        if (on && !decoder.earlyAccPossible()) {
+            conPrintln("[earlyacc] refused: needs decoder mode and a car profile that knows the central locking");
+            return;
+        }
+        if (on && !force && !s_appKnowsPre) {
+            conPrintln("[earlyacc] refused: the tablet app has not said that it knows this state (update the app). "
+                       "Without a tablet app: earlyacc on force");
+            return;
+        }
+        if (on && carBusy) {
+            conPrintln("[earlyacc] skipped: the car needs the device (reverse / sensors), try again shortly");
+            return;
+        }
+        // "off" while reversing works at once and is stored too: a short write is less bad than ACC coming back.
+        decoder.setEarlyAcc(on);
+        if (settingsSetEarlyAcc(on) != SetResult::OK) {
+            decoder.setEarlyAcc(on ? settingsEarlyAcc() : false);
+            conPrintln("[earlyacc] settings write failed, the stored value stays");
+        }
+    } else if (arg[0] != 0) {
+        conPrintln("[earlyacc] usage: earlyacc | earlyacc on | earlyacc off | earlyacc app; nothing changed");
+        return;
+    }
+    static const char* const LOCK[] = {"unknown", "open", "locked"};
+    const earlyacc::EarlyAcc& e = decoder.earlyAcc();
+    conPrintf("[earlyacc] on=%u possible=%u app=%u armed=%u lock=%s active=%u left=%lus start>=%.1fV end<%.1fV\n",
+              decoder.earlyAccOn(), decoder.earlyAccPossible(), s_appKnowsPre, e.armed(), LOCK[e.lock()], e.active(),
+              (unsigned long)((e.leftMs(now) + 999) / 1000), EARLY_ACC_START_V, NET_MIN_RAIL_V);
+}
+
 // "vcal": show; "vcal <volts>": the meter reading at the battery terminals, now; "vcal reset": forget.
 // The offset is the meter minus the mean of 16 readings of the rail (one reading is noisy). Measure with the
 // engine running or stopped and the same load as later; the diode drop changes a little with current.
@@ -985,6 +1036,8 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         cmdTone(line[4] == ' ' ? line + 5 : line + 4, decoder.carBusy(now));
     } else if (strcmp(line, "vcal") == 0 || strncmp(line, "vcal ", 5) == 0) {
         cmdVcal(line[4] == ' ' ? line + 5 : line + 4, decoder.carBusy(now));
+    } else if (strcmp(line, "earlyacc") == 0 || strncmp(line, "earlyacc ", 9) == 0) {
+        cmdEarlyAcc(line[8] == ' ' ? line + 9 : line + 8, decoder.carBusy(now), now);
     } else if (strcmp(line, "doorswap") == 0) {
         decoder.toggleDoorSwap(now);
         conPrintf("[car] door side swap=%u; until restart\n", decoder.doorSwap());
@@ -1025,7 +1078,7 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
         // The panel rejects "wifi" commands anyway (they contain passwords): from the panel they are left out.
         conPrintln("Commands, state: stat | radio | ver | vset | cantx | settings | map | car | car watch | sleeplog | archive [save]");
         conPrintln("Commands, sound and keys: vol 0-100 | tone [HZ|default] | test | key CODE | kd CODE | ku CODE | map FROM TO | map reset");
-        conPrintln("Commands, car and radio: profile | profile set CAR RADIO [BITRATE] | profile default (after a restart)");
+        conPrintln("Commands, car and radio: profile | profile set CAR RADIO [BITRATE] | profile default (after a restart) | earlyacc [on|off]");
         conPrintln("Commands, other: lang [CODE|default] | settings import JSON | vcal [VOLTS|reset] | cantx on|off | vset on|off NN"
                    " | USB only: cantx reset, set NN VV, restart [force], ota");
         conPrintf("Commands, debug: keys | rxlog | dump | doorswap | frame e.g. 0E1#B0F000FCFC1EC200%s\n",

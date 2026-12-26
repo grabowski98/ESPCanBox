@@ -274,6 +274,11 @@ const int8_t NET_TX_POWER_QDBM = 44;
 // behind diode D1 on proto_v1 = 11.8 V at the battery minus approx. 0.8 V across the diode = 11.0 V (the drop is
 // not measured exactly, 0.7-0.9 V); at the input on v2 = 11.8 V. Value: BOARD_NET_MIN_V_ in boards/board_common.h.
 const float NET_MIN_RAIL_V = BOARD_NET_MIN_V_;
+// "earlyacc" (lib/core/early_acc.h), at the same measuring point: ACC from the unlocking of the car starts only from
+// this voltage (12.0 V at the battery) and ends below NET_MIN_RAIL_V. First values: the battery voltage after a night
+// and the current of the radio were not measured yet.
+const float EARLY_ACC_START_V = NET_MIN_RAIL_V + 0.2f;
+const uint32_t EARLY_ACC_MAX_MS = 180000;     // longest time without the ignition
 // Below this value we assume 12 V is not supplied (bench work on USB): the measurement is skipped.
 // Used in all environments (also "stat" in the program without network), hence outside #if.
 const float NET_VBAT_VALID_MIN_V = 6.0f;

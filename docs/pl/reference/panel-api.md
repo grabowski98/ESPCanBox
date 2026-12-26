@@ -279,7 +279,7 @@ Błędy: `401`, `429`, `503 not_ready`, `503 busy`.
          "otaState":"none","otaBusy":false,"restartPending":false,"hubDrops":0,"clientAp":true},
  "can": {"ok":true,"rx":160131,"missed":0,"overrun":0,"busErrors":0,"dropped":0,"framesPerSec":218,"busAlive":true,"listenOnly":true,
          "tx":{"built":false,"armed":false,"armNext":false,"state":"none","fault":null,"sent":0,"acked":0,"failed":0,"refused":0,"tec":0,"rec":0}},
- "car": {"ignition":true,"ignitionRaw":142,"acc":true,"reverse":false,"busy":false,"lights":true,"doors":64,
+ "car": {"ignition":true,"ignitionRaw":142,"acc":true,"pre":false,"earlyAcc":false,"reverse":false,"busy":false,"lights":true,"doors":64,
          "batteryPoint":"after_diode","batteryV":13.21,"batteryRailV":13.21,"vbatCal":0,"outsideTempC":6.5,
          "settings":{"raw260":"A41C8FBBC55000","ageMs":212,"state38":"0290A9B840",
                      "last":{"id":1,"value":1,"result":"refused","tookMs":0,"ageMs":5300,"frame":null},
@@ -369,6 +369,8 @@ przed uzbrojeniem panel pyta o potwierdzenie i pokazuje ostrzeżenie.
 | `ignition` | wartość logiczna | zapłon włączony (ramka `0F6`, tylko ze świeżymi ramkami) |
 | `ignitionRaw` | liczba 0..255 albo `null` | bajt 1 ramki `0F6`. Auto wzorcowe: 128 (`80`) wyłączony, 136 (`88`) włączony, 142 (`8E`) silnik pracuje (zmierzone: nagrania w `firmware/test_data/captures/`). `null`, gdy ramka `0F6` jest starsza niż 1 s (także przed pierwszą) |
 | `acc` | wartość logiczna | radio dostaje ACC (w trybie `listen`: dostawałoby; wyjście jest wtedy wyłączone) |
+| `pre` | wartość logiczna | radio dostaje ACC, bo auto zostało otwarte, a zapłonu jeszcze nie było ([`earlyacc`](console.md#earlyacc)). Dodane po 2.8.0 |
+| `earlyAcc` | wartość logiczna albo `null` | opcja [`earlyacc`](console.md#earlyacc) włączona albo wyłączona; `null` = tu niemożliwa (tryb nasłuchu albo profil auta, który nie zna centralnego zamka). Dodane po 2.8.0 |
 | `reverse` | wartość logiczna | bieg wsteczny (przy włączonym zapłonie i świeżej ramce) |
 | `busy` | wartość logiczna | auto potrzebuje urządzenia: wsteczny albo aktywne czujniki parkowania (`carNeedsDevice()` w `diag_types.h`, ten sam warunek co `carBusy` w `/api/ota/status`). W tym stanie zapisy flash, próbne pikanie i restart są odrzucane albo czekają. Dodane po 2.0.0; starszy program go nie wysyła |
 | `lights` | wartość logiczna | światła włączone (ramka `036`, przy włączonym zapłonie) |
@@ -641,7 +643,7 @@ Nagłówki: `Content-Type: text/plain; charset=utf-8`, `Transfer-Encoding: chunk
 całych linii.
 
 ```text
-#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000
+#car ign=1 acc=1 rev=0 ill=0 doors=0 vbat=12.41 temp=6.0 park=- s260=A43497BA554000 pre=0
 #car2 t0=00FFFF01040000 t1=11004C005B t2=240FFB003B air=0100000A0A4088 p126=00B000 l227=0000110000 e3E1=0000004000 h2AD=0E00003232 v1E8=- v2A7=- v267=- v0B6=00000000000000D0
 #key 9F 1
 #key 9F 0

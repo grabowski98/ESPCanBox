@@ -78,6 +78,12 @@ bool decodeClimate(const CanFrame& f, vehicle::ClimateState& io) {
     return io.valid;
 }
 
+bool decodeLocked(const CanFrame& f, bool& locked) {
+    if (f.id != ID_REAR_DEFROST || f.len != 5) return false;
+    locked = (f.data[0] & 0x80) != 0;
+    return true;
+}
+
 bool decodeDoors(const CanFrame& f, vehicle::DoorState& io) {
     const uint8_t DOORS = vehicle::DOOR_PASSENGER | vehicle::DOOR_DRIVER | vehicle::DOOR_REAR_RIGHT |
                           vehicle::DOOR_REAR_LEFT | vehicle::DOOR_BOOT;   // = F8, byte 4 of the 1A1 message

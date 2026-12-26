@@ -39,6 +39,11 @@ bool decodeEcoMode(const CanFrame& f, vehicle::EcoMode& out);
 //           5 = face + feet, 3 = face, 0 = automatic; other codes (4, 6) not determined: no flag.
 bool decodeClimate(const CanFrame& f, vehicle::ClimateState& io);
 
+// Central locking: frame 2AD (5 bytes, every 500 ms) byte 1 bit 7 = car locked. Measured 10.11-20.11.2026: 5 lockings
+// (both indicators lit for 2 s, the bit rises 0.4-0.9 s later) and 3 unlockings, two of them out of bus sleep. The
+// bit also changes without the indicators while the engine runs (probably the lock button inside the car).
+bool decodeLocked(const CanFrame& f, bool& locked);
+
 // Doors. Measured 2026-11-10 (test_data/captures/can_20261110_190421.log):
 //   which doors: car message in frame 1A1 (byte 2 = DE), byte 4 = the vehicle::DOOR_* bits (the neutral
 //   values were chosen equal to this byte); the message disappears after about 10 s while the doors are

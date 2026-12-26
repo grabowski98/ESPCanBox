@@ -835,7 +835,6 @@
 
     setText($('badge-ver'), 'v' + sys.version);
     setText($('badge-mode'), t(sys.mode === 'decoder' ? 'app.mode.decoder' : 'app.mode.listen'));
-    $('badge-mode').classList.toggle('warn', sys.mode === 'decoder');
     renderTiles(s);
     if (S.tab === 'konsola') setText($('con-stat'), conStatText(s));
     renderVcal(s.car);

@@ -322,6 +322,10 @@ static esp_err_t apiStatus(ApiIo& io) {
     j.key("ignitionRaw");
     if (s.ignitionFresh) j.unum(s.ignitionRaw); else j.null();      // a stale byte is not a reading
     j.key("acc"); j.boolean(s.acc);
+    j.key("pre"); j.boolean(s.pre);         // ACC from the unlocking, ignition not on yet ("earlyacc"; after 2.8.0)
+    // The option itself: null = not possible here (listen mode, or a profile without the central locking).
+    j.key("earlyAcc");
+    if (s.earlyAccPossible) j.boolean(s.earlyAccOn); else j.null();
     j.key("reverse"); j.boolean(s.reverse);
     // The car needs the device (reverse or active sensors): commands that write flash, the test beep and a
     // restart are refused or wait in this state. Lets the panel say so before the user tries (added after 2.0.0).
