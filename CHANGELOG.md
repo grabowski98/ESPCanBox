@@ -8,10 +8,21 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-27
+
+New option `earlyacc`: the radio gets ACC from the unlocking of the car, before the ignition. Off by default.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass, four of them on recordings from a
+car. On a bare ESP32-S3 module (no CAN, no radio, no 12 V): update from 2.7.0 over USB and back with the settings kept, the
+option off by default, refused without the tablet app and kept through a restart, the lines `#car`, `#steer` and `#key`. The
+ACC output itself was tried there with a separate test build that assumes 12.6 V, with pasted frames: on at the unlocking, no
+gap at the ignition, off when locked, off after 180.0 s, not given again after a restart. Not tried: a real CAN bus, the
+battery limits with a real supply, deep sleep in between on a device, the real app, and anything in a car.
+
 ### Added
 - New option `earlyacc`, off by default: the radio gets ACC already when the car is unlocked, for at most 3 minutes, so that it
   and the phone link are ready before the ignition. One start per unlocking, ended by locking the car or by a low battery. Only
-  the 12 V output to the radio: nothing new is sent to the car. Tried on recordings only, not in a car.
+  the 12 V output to the radio: nothing new is sent to the car.
 - `#car` has a new last field `pre` (`1` = that early ACC, the ignition has not been on yet), and `/api/status` has `car.pre`
   and `car.earlyAcc` (the option: on, off, or `null` = not possible).
   The option can be turned on only after the tablet app has said that it knows the field (`earlyacc app`).

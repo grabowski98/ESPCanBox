@@ -365,8 +365,8 @@ with a warning.
 | `ignition` | boolean | ignition on (frame `0F6`, only with fresh frames) |
 | `ignitionRaw` | number 0..255 or `null` | byte 1 of frame `0F6`. Reference car: 128 (`80`) off, 136 (`88`) on, 142 (`8E`) engine running (measured: recordings in `firmware/test_data/captures/`). `null` when frame `0F6` is older than 1 s (also before the first one) |
 | `acc` | boolean | the radio gets ACC (in `listen` mode: would get; the output is off then) |
-| `pre` | boolean | the radio gets ACC because the car was unlocked, the ignition has not been on yet ([`earlyacc`](console.md#earlyacc)). Added after 2.8.0 |
-| `earlyAcc` | boolean or `null` | the option [`earlyacc`](console.md#earlyacc) is on or off; `null` = not possible here (listen mode, or a car profile that does not know the central locking). Added after 2.8.0 |
+| `pre` | boolean | the radio gets ACC because the car was unlocked, the ignition has not been on yet ([`earlyacc`](console.md#earlyacc)). Added in 2.9.0 |
+| `earlyAcc` | boolean or `null` | the option [`earlyacc`](console.md#earlyacc) is on or off; `null` = not possible here (listen mode, or a car profile that does not know the central locking). Added in 2.9.0 |
 | `reverse` | boolean | reverse gear (with ignition on and a fresh frame) |
 | `busy` | boolean | the car needs the device: reverse gear or active parking sensors (`carNeedsDevice()` in `diag_types.h`, the same condition as `carBusy` of `/api/ota/status`). In this state flash writes, the test beep and a restart are refused or wait. Added after 2.0.0; older firmware does not send it |
 | `lights` | boolean | lights on (frame `036`, with ignition on) |

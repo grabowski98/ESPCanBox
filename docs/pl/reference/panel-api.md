@@ -369,8 +369,8 @@ przed uzbrojeniem panel pyta o potwierdzenie i pokazuje ostrzeżenie.
 | `ignition` | wartość logiczna | zapłon włączony (ramka `0F6`, tylko ze świeżymi ramkami) |
 | `ignitionRaw` | liczba 0..255 albo `null` | bajt 1 ramki `0F6`. Auto wzorcowe: 128 (`80`) wyłączony, 136 (`88`) włączony, 142 (`8E`) silnik pracuje (zmierzone: nagrania w `firmware/test_data/captures/`). `null`, gdy ramka `0F6` jest starsza niż 1 s (także przed pierwszą) |
 | `acc` | wartość logiczna | radio dostaje ACC (w trybie `listen`: dostawałoby; wyjście jest wtedy wyłączone) |
-| `pre` | wartość logiczna | radio dostaje ACC, bo auto zostało otwarte, a zapłonu jeszcze nie było ([`earlyacc`](console.md#earlyacc)). Dodane po 2.8.0 |
-| `earlyAcc` | wartość logiczna albo `null` | opcja [`earlyacc`](console.md#earlyacc) włączona albo wyłączona; `null` = tu niemożliwa (tryb nasłuchu albo profil auta, który nie zna centralnego zamka). Dodane po 2.8.0 |
+| `pre` | wartość logiczna | radio dostaje ACC, bo auto zostało otwarte, a zapłonu jeszcze nie było ([`earlyacc`](console.md#earlyacc)). Dodane w 2.9.0 |
+| `earlyAcc` | wartość logiczna albo `null` | opcja [`earlyacc`](console.md#earlyacc) włączona albo wyłączona; `null` = tu niemożliwa (tryb nasłuchu albo profil auta, który nie zna centralnego zamka). Dodane w 2.9.0 |
 | `reverse` | wartość logiczna | bieg wsteczny (przy włączonym zapłonie i świeżej ramce) |
 | `busy` | wartość logiczna | auto potrzebuje urządzenia: wsteczny albo aktywne czujniki parkowania (`carNeedsDevice()` w `diag_types.h`, ten sam warunek co `carBusy` w `/api/ota/status`). W tym stanie zapisy flash, próbne pikanie i restart są odrzucane albo czekają. Dodane po 2.0.0; starszy program go nie wysyła |
 | `lights` | wartość logiczna | światła włączone (ramka `036`, przy włączonym zapłonie) |

@@ -490,7 +490,7 @@ api 8 POST /api/restart x
   `-` when it never came.
 - `pre`: `1` = the radio has ACC because the car was unlocked and the ignition has not been on yet ([`earlyacc`](#earlyacc)),
   else `0`. Then `ign=0 acc=1 pre=1`; with the ignition on it is `ign=1 acc=1 pre=0`. `ign=0 acc=1 pre=0` = the 2.5 s after
-  the ignition goes off. Last field, new after 2.8.0: an older device does not send it.
+  the ignition goes off. Last field, new in 2.9.0: an older device does not send it.
 
 `#car2` carries raw frames in hex without spaces (at most 8 bytes); a field is `-` when its frame
 never came or is older than 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (trip computer), `air` =

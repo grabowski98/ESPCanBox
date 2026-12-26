@@ -496,7 +496,7 @@ Pola `#car`:
   `-`, gdy nigdy nie przyszła.
 - `pre`: `1` = radio ma ACC, bo auto zostało otwarte, a zapłonu jeszcze nie było ([`earlyacc`](#earlyacc)), inaczej `0`.
   Wtedy jest `ign=0 acc=1 pre=1`, a po włączeniu zapłonu `ign=1 acc=1 pre=0`. `ign=0 acc=1 pre=0` = 2,5 s po wyłączeniu
-  zapłonu. Ostatnie pole, nowe po 2.8.0: starsze urządzenie go nie wysyła.
+  zapłonu. Ostatnie pole, nowe w 2.9.0: starsze urządzenie go nie wysyła.
 
 `#car2` niesie surowe ramki szesnastkowo, bez spacji (najwyżej 8 bajtów); pole ma `-`, gdy jego ramka
 nigdy nie przyszła albo jest starsza niż 3 s. `t0`, `t1`, `t2` = `221`, `2A1`, `261` (komputer

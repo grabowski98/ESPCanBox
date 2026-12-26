@@ -9,7 +9,7 @@
 //        P = six zones "rl,rc,rr,fl,fc,fr" (rear left, centre, right, front left, centre, right) or "-";
 //        S = last vehicle settings frame (bytes without spaces) or "-";
 //        E = 1: ACC is on because the car was unlocked, the ignition has not been on yet ("earlyacc", early_acc.h),
-//        otherwise 0 (after 2.8.0). ign=0 acc=1 pre=0 = the 2.5 s after the ignition goes off. New fields only at the end.
+//        otherwise 0 (since 2.9.0). ign=0 acc=1 pre=0 = the 2.5 s after the ignition goes off. New fields only at the end.
 //   #car2 t0=.. t1=.. t2=.. air=.. p126=.. l227=.. e3E1=.. h2AD=.. v1E8=.. v2A7=.. v267=.. v0B6=..
 //        raw frames (bytes without spaces) or "-" when the frame never came or is older than the caller's limit.
 //        New fields only at the end (v0B6 since 2.5.0): a parser reading fields by name keeps working.
