@@ -89,6 +89,7 @@ struct NetLoopInputs {
     // reconfigure, flash-writing requests wait in the queue, firmware confirmation and
     // a scheduled restart wait, an upload in progress is aborted.
     bool carBusy = false;
+    restartrules::Motion motion = restartrules::Motion::UNKNOWN;   // moving: an upload in progress is aborted
     bool engineRunning = false;   // engine running: no attempts to connect to the home network
     bool appOnUsb = false;        // the tablet app sends "car watch" over USB and reads the answers ("wifi auto")
     bool usbMayHold = true;       // false = low battery: a USB host is no reason for Wi-Fi (loop_policy.h UsbHoldSupply)
@@ -173,7 +174,7 @@ bool netTakeRequest(NetRequest& out, uint32_t nowMs);
 //      core load from the idle task counters);
 //   2. remembers in.carBusy (for netTakeRequest, netRestartDue, netConfirmHealthy) and in.accOn
 //      (for netRestartDue and netConfirmHealthy: restart and automatic rollback wait for ACC off) and, while an
-//      upload is in progress, passes carBusy == true to otaNoteCarBusy() (the upload aborts at the
+//      upload is in progress, passes the reason to otaNoteCarHold() (the upload aborts at the
 //      next chunk, also when the next 0F6 / 0E1 frame is lost during the flash write);
 //   3. assembles the NetPolicy inputs: the user switch from the settings (and the hold after fault
 //      restarts), in.busAlive, in.accOn, PC on USB (HWCDC::isPlugged()), otaActive = firmware

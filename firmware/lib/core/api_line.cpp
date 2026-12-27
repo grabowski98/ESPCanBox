@@ -31,6 +31,7 @@ Route route(const char* path, size_t routeLen, bool post) {
         if (is("/api/settings")) return Route::SETTINGS_SET;
         if (is("/api/ota/rollback")) return Route::OTA_ROLLBACK;
         if (is("/api/profile")) return Route::PROFILE_SET;
+        if (is("/api/restart")) return Route::RESTART;
     }
     return Route::NONE;
 }
@@ -72,6 +73,7 @@ bool parse(const char* line, bool tooLong, bool busy, Request& r) {
     r.body = body;
     r.bodyLen = strlen(body);
     r.route = route(path, r.routeLen, r.post);
+    if (r.route == Route::RESTART && strcmp(body, RESTART_BODY) != 0) r.route = Route::NONE;
     // Every allowed POST takes a form body (as over HTTP: an empty body is 411), except the rollback: it takes its
     // consents from the query (force=1, mode=1) and over HTTP skips any body.
     if (r.route != Route::NONE && r.route != Route::OTA_ROLLBACK && r.post && r.bodyLen == 0)

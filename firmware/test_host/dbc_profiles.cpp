@@ -113,6 +113,11 @@ void speedIs(const vehicle::CarProfile& p, const CanFrame& f, uint16_t centi) {
     uint16_t v = 0;
     std::snprintf(what, sizeof(what), "%s: speed %u.%02u km/h from %03X", p.id, centi / 100, centi % 100, (unsigned)f.id);
     check(p.decodeSpeed && p.decodeSpeed(f, v) && v == centi, what);
+    CanFrame none = f;                       // all bits set: no value, the last speed is left alone
+    std::memset(none.data, 0xFF, sizeof(none.data));
+    v = 1234;
+    std::snprintf(what, sizeof(what), "%s: speed with all bits set = no value", p.id);
+    check(!p.decodeSpeed(none, v) && v == 1234, what);
 }
 
 void tempIs(const vehicle::CarProfile& p, const CanFrame& f, int16_t half) {

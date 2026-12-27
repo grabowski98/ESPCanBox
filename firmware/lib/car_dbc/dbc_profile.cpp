@@ -42,7 +42,11 @@ bool decodeLights(const DbcSpec& s, const CanFrame& f, bool& on) {
 
 bool decodeSpeed(const DbcSpec& s, const CanFrame& f, uint16_t& centiKmh) {
     if (!dbc::present(f, s.speed) || s.speedDiv == 0) return false;
-    const uint64_t v = (uint64_t)dbc::raw(f, s.speed) * s.speedMul / s.speedDiv;
+    const uint32_t r = dbc::raw(f, s.speed);
+    // All bits set = "no value" (the usual convention, and what frame 0B6 of the reference car does): not a speed.
+    // Taken as one, it would mean "the car moves" for good and block every program upload.
+    if (r == (s.speed.len >= 32 ? 0xFFFFFFFFu : (1u << s.speed.len) - 1)) return false;
+    const uint64_t v = (uint64_t)r * s.speedMul / s.speedDiv;
     centiKmh = v > 0xFFFF ? 0xFFFF : (uint16_t)v;
     return true;
 }

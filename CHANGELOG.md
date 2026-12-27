@@ -8,6 +8,36 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). What counts as 
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-27
+
+Updates: the device refuses a new program while the car moves, and asks before a program that transmits other CAN frames or
+belongs to another board.
+
+**Status: tried on the bench only.** Every environment compiles and the host tests pass, the driving refusal also on
+recordings from a car. On a bare ESP32-S3 module (no CAN, no radio, no 12 V), over USB with pasted frames: an upload refused at
+the start and stopped in the middle while the speed frame says moving, accepted with an unknown or missing speed, files for
+another board and with CAN transmit refused, a restart from the app only while standing. Not tried: the same over Wi-Fi from a
+real device, the new questions of the panel in a browser, the real app, a real CAN bus, and anything in a car.
+
+### Added
+- Update: a file that transmits another set of CAN frames than the running program now needs a consent (`mode=1`, only from
+  the device's own network), and so does a file for another board (`board=1`). Over USB both are refused (`mode_change`,
+  `wrong_board`). Which frames may be sent does not change, and every new program still starts disarmed. The questions come
+  from the running program, so they work for updates made on this version or a later one. Images up to 2.1.0: as before.
+- USB line `api`: `POST /api/restart` with the body `from=app`, for the tablet app itself, only while the car stands
+  (`409 not_parked` otherwise). As over Wi-Fi the restart waits for the ignition off. Any other body: `403 usb_forbidden` as before.
+- Update while driving: the device refuses a new program while the car moves, from the web panel, the app and over USB
+  (`409 not_parked`), and stops an upload when the car moves off; the running program stays. An unknown speed is not refused.
+  `GET /api/ota/status` has a new field `moving`.
+- Releases: the licence texts are now one file, `licenses-<version>.zip`, listed in `SHA256SUMS`, so the signature covers it.
+
+### Fixed
+- Car profiles other than the PSA one: a speed field with all bits set means "no value" and is no longer shown as a speed.
+
+### Known limitations
+- A car that marks "no speed" with another value than all bits set looks like a moving car, so an upload is refused. Then
+  disconnect the CAN plug for the update. No such car is known; the profiles other than the PSA one were not tried in a car.
+
 ## [2.9.0] - 2026-12-27
 
 New option `earlyacc`: the radio gets ACC from the unlocking of the car, before the ignition. Off by default.

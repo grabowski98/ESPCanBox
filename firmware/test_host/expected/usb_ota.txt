@@ -93,6 +93,8 @@ OK    idle: poll says nothing
 OK    reverse during upload: car_busy
 OK    data line while the car needs the device: car_busy
 OK    end while the car needs the device
+OK    begin while the car moves: not_parked
+OK    moving off during upload: not_parked, no switch
 --- image checks ---
 OK    bad header: bad_image at the first block
 OK    nothing written to flash
@@ -100,6 +102,10 @@ OK    other product
 OK    no network panel
 OK    other mode
 OK    CAN transmit capability
+OK    another set of transmitted frames
+OK    another board
+OK    the same variant
+OK    image up to 2.1.0 (variant 0)
 OK    no marker: wrong_product
 OK    version text sanitised (no spaces, printable)
 --- Port errors ---
@@ -112,5 +118,5 @@ OK    a new upload may start
 OK    512 bytes = 684 base64 characters
 OK    longest data line fits LINE_CAP
       longest data line: 704 characters, LINE_CAP 720
-98 checks, 0 failed
+104 checks, 0 failed
 ### code=0

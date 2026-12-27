@@ -1,0 +1,35 @@
+### motion
+OK    no frame yet: unknown
+OK    engine speed only: standing
+OK    fresh for 2000 ms
+OK    lowest non-zero value: moving
+OK    high byte only: moving
+OK    FFFF: unknown, not standing
+OK    short frame: unknown
+OK    no ignition frame: not known to be off
+OK    0F6 88: ignition on
+OK    0F6 80: off, for 1 s
+OK    profile without a speed: 0B6 of another car means nothing
+OK    profile without an ignition: never known to be off
+OK    profile that decodes only the reverse: never known to be off
+OK    profile with a speed: 0 = standing
+OK    non-zero = moving, then too old
+OK    profile with a speed: FFFF = unknown, an upload stays possible
+failures: 0
+### code=0
+### motion can_20261110_190421.log
+  ms unknown 422, standing 855159, moving 800; unknown with the ignition on 231
+  ms moving with the ignition known to be off 0
+  ms with an upload refused as not_parked 800
+OK    upload refused exactly while the 0B6 of the capture says moving
+OK    in every ms = the last 0B6 of the capture
+failures: 0
+### code=0
+### motion can_20261111_151209.log
+  ms unknown 996313, standing 777851, moving 130757; unknown with the ignition on 2300
+  ms moving with the ignition known to be off 0
+  ms with an upload refused as not_parked 130757
+OK    upload refused exactly while the 0B6 of the capture says moving
+OK    in every ms = the last 0B6 of the capture
+failures: 0
+### code=0

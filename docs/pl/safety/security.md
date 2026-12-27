@@ -71,8 +71,8 @@ Jak zgłosić problem z bezpieczeństwem: `SECURITY.md` w głównym katalogu rep
 > nie przed atakami. Podpisu wydania urządzenie też nie sprawdza: pobrane pliki sprawdź samodzielnie
 > ([Podpisane wydania](signed-releases.md)).
 
-- Obraz z innym trybem pracy albo z inną możliwością nadawania na CAN niż działający program wymaga
-  osobnego potwierdzenia w panelu (API najpierw odpowiada `409 mode_change`). To pytanie
+- Obraz z innym trybem pracy, z inną możliwością nadawania na CAN albo (od 2.10.0) z innym zestawem nadawanych ramek niż działający program wymaga
+  osobnego potwierdzenia w panelu (API najpierw odpowiada `409 mode_change`), a obraz dla innej płytki także (`409 wrong_board`). To pytanie
   zabezpieczające, a nie podpis.
 - Uzbrojenie jest zapisane razem z identyfikatorem kompilacji programu, więc każdy inny program startuje
   rozbrojony.

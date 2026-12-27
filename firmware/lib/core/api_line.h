@@ -16,10 +16,17 @@ const size_t LINE_RAW = LINE_B64 / 4 * 3;        // 120 bytes of content per lin
 
 // Paths allowed over USB: the same panel functions as over Wi-Fi. The rest: NONE (403). GET /api/ota/status is
 // read only (the upload itself goes through the "ota" console lines). POST /api/ota/rollback with the same checks
-// as over Wi-Fi, body may be empty (the panel sends none). Not over USB: POST ota, password and wifi (USB console commands "wifi ..."), restart, "/" (page files).
+// as over Wi-Fi, body may be empty (the panel sends none). POST /api/restart only with the body RESTART_BODY (the tablet
+// app itself, since 2.10.0). Not over USB: POST ota, password and wifi (USB console commands "wifi ..."), "/" (page files).
 enum class Route : uint8_t { NONE, HELLO, STATUS, LOG, FRAMES, TABLE, KEYMAP, TRACE, CMD,
                              KEYMAP_SET, LANG, SETTINGS, SETTINGS_SET, OTA_STATUS, OTA_ROLLBACK,
-                             PROFILE, PROFILE_SET };   // GET / POST /api/profile (car and radio choice, since 2.4.0)
+                             PROFILE, PROFILE_SET,      // GET / POST /api/profile (car and radio choice, since 2.4.0)
+                             RESTART };                 // POST /api/restart (since 2.10.0)
+
+// The body by which the tablet app says that the restart is its own request. Any other or no body: 403 usb_forbidden,
+// the answer of the versions before 2.10.0, so a web panel forwarded through the app (it sends no body) and older tools
+// see no change. Not a login: whoever holds the cable has the console command "restart" anyway.
+const char RESTART_BODY[] = "from=app";
 
 struct Request {
     uint16_t id = 0;            // 0 = bad number (response with id 0)

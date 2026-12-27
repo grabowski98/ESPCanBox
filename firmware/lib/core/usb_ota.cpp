@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ota_accept.h"
 #include "web_auth.h"     // webauth::base64Decode
 
 namespace usbota {
@@ -137,7 +138,7 @@ void Session::doBegin(const char* args, const Inputs& in, char* out, size_t cap)
     const char* why = nullptr;
     if (size < MIN_IMAGE) why = "bad_image";
     else if (size > port_.slotSize()) why = "too_large";
-    else if (in.carBusy) why = "car_busy";
+    else if (in.carHold != nullptr) why = in.carHold;
     else if (in.savesPending) why = "saves_pending";
     else why = port_.claim(size);
     if (why != nullptr) {
@@ -166,8 +167,8 @@ void Session::doData(const char* args, const Inputs& in, char* out, size_t cap) 
         snprintf(out, cap, "#ota err %s", state_ == State::DONE ? "restart_pending" : "idle");
         return;
     }
-    if (in.carBusy) {
-        fail("car_busy", out, cap);
+    if (in.carHold != nullptr) {
+        fail(in.carHold, out, cap);
         return;
     }
     uint32_t off = 0;
@@ -231,8 +232,8 @@ void Session::doEnd(const Inputs& in, char* out, size_t cap) {
         snprintf(out, cap, "#ota retry offset %lu", (unsigned long)next_);
         return;
     }
-    if (in.carBusy) {
-        fail("car_busy", out, cap);
+    if (in.carHold != nullptr) {
+        fail(in.carHold, out, cap);
         return;
     }
     uint8_t got[Sha256::DIGEST];
@@ -246,21 +247,16 @@ void Session::doEnd(const Inputs& in, char* out, size_t cap) {
         fail(e, out, cap);
         return;
     }
-    // The device marker, the same rules as step E over Wi-Fi. No consent parameters over USB: an image without
-    // the network panel or in another operating mode / CAN transmit capability is refused (docs: console.md).
-    if (!scan_.found() || !fwIdentAcceptable(scan_.ident(), product_, false)) {
-        fail("wrong_product", out, cap);
+    // The device marker, the same rules as step E over Wi-Fi (ota_accept.h). No consents over USB: an image without the
+    // network panel, for another board, in another operating mode, or with another CAN transmit capability or set of
+    // transmitted frames is refused (docs: console.md).
+    const otaaccept::Verdict v =
+        otaaccept::check(running_, scan_.found() ? &scan_.ident() : nullptr, product_, otaaccept::Consents());
+    if (v.code != 0) {
+        fail(v.err, out, cap);
         return;
     }
     const FwIdent& id = scan_.ident();
-    if (id.net == 0) {
-        fail("no_net", out, cap);
-        return;
-    }
-    if (fwIdentModeChange(running_, id.mode, id.canTx)) {
-        fail("mode_change", out, cap);
-        return;
-    }
     // Version text from the image is untrusted: printable characters without spaces, at most 15.
     char ver[sizeof(id.version)];
     size_t nv = 0;
@@ -287,8 +283,8 @@ void Session::doEnd(const Inputs& in, char* out, size_t cap) {
 void Session::poll(const Inputs& in, char* out, size_t cap) {
     out[0] = 0;
     if (state_ != State::RECEIVING) return;
-    if (in.carBusy) {
-        fail("car_busy", out, cap);
+    if (in.carHold != nullptr) {
+        fail(in.carHold, out, cap);
     } else if ((uint32_t)(in.now - lastMs_) >= IDLE_TIMEOUT_MS) {
         fail("timeout", out, cap);
     }

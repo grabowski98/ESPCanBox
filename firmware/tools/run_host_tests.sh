@@ -303,6 +303,10 @@ finish archive_save
 test_one usb_ota "usb_ota.cpp fw_sha256.cpp fw_ident.cpp web_auth.cpp api_line.cpp"
 # Going back to the previous program: decision rules (Wi-Fi and USB) and the slot scan in steps.
 test_one ota_rollback "ota_rollback.cpp fw_ident.cpp"
+# Which received program may be switched to (Wi-Fi and USB): product, panel, board, mode, transmitted frames.
+test_one ota_accept "fw_ident.cpp"
+# POST /api/restart: refusals over Wi-Fi and over the USB "api" line (header only).
+test_one restart_rules ""
 
 # Basic tests: car state from CAN frames and XP protocol frames.
 # car_state compares CarModel with the existing encoders (0F6, doors) on two captures, frame by frame.
@@ -325,6 +329,13 @@ run steer_line
 run steer_line can_20261110_190421.log
 run steer_line can_20261111_191045.log
 finish steer_line
+# Does the car stand (restart over USB): single frames, then two captures, one of them with driving.
+build motion $S38_LIBS
+rm -f "$OUT/motion.actual.txt"
+run motion
+run motion can_20261110_190421.log
+run motion can_20261111_151209.log
+finish motion
 # Longest "[profile] radios:" line of the console against its buffer.
 test_one profile_lists "profile_choice.cpp protocol_raise.cpp protocol_none.cpp $S38_LIBS"
 # "Parking sensors switched off" as the tablet app sees it (#car park, #car2 p126), on two captures with them off.

@@ -179,12 +179,14 @@ musi mieć `Content-Length`.
 | 400 | `wrong_product` | plik nie ma znacznika tego urządzenia albo to inny produkt |
 | 401 | `auth` | brak logowania albo złe logowanie |
 | 403 | `wrong_password` | pole `old` nie zgadza się z obecnym hasłem |
-| 403 | `ap_only` | zmiana wysłana z sieci domowej bez zgody `wifi lan on` (1.2). Także od klienta spoza sieci urządzenia, **bez względu na `wifi lan`**: polecenia nadawania na CAN (`cantx on`, `cantx off`, `vset on NN`, `vset off NN`) w `/api/cmd` oraz wgranie albo powrót, które zmieniają tryb pracy lub `canTx` |
+| 403 | `ap_only` | zmiana wysłana z sieci domowej bez zgody `wifi lan on` (1.2). Także od klienta spoza sieci urządzenia, **bez względu na `wifi lan`**: polecenia nadawania na CAN (`cantx on`, `cantx off`, `vset on NN`, `vset off NN`) w `/api/cmd`, wgranie albo powrót, które zmieniają tryb pracy lub `canTx`, oraz wgranie programu z innym zestawem nadawanych ramek |
 | 409 | `car_busy` | włączony bieg wsteczny albo aktywne czujniki parkowania: spróbuj później |
 | 409 | `ota_pending` | działający program czeka na potwierdzenie po aktualizacji (do ok. 20 s po starcie) |
 | 409 | `restart_pending` | restart jest już zaplanowany albo trwa inna operacja na drugim miejscu na program (cofnięcie, wgrywanie) |
 | 409 | `no_net` | obraz nie ma panelu sieciowego; powtórz z `force=1`, jeśli naprawdę tego chcesz |
-| 409 | `mode_change` | obraz ma inny tryb pracy niż działający albo inną zdolność nadawania na CAN (`canTx`); powtórz z `mode=1`, jeśli naprawdę tego chcesz |
+| 409 | `mode_change` | obraz ma inny tryb pracy niż działający albo inną zdolność nadawania na CAN (`canTx`), albo nadaje inny zestaw ramek (`detail` `frames`, od 2.10.0); powtórz z `mode=1`, jeśli naprawdę tego chcesz |
+| 409 | `wrong_board` | obraz zbudowano dla innej płytki (od 2.10.0); powtórz z `board=1`, jeśli naprawdę tego chcesz |
+| 409 | `not_parked` | od 2.10.0: `detail` `moving` = auto jedzie: `POST /api/ota` (także gdy ruszy w czasie wgrywania) i `POST /api/restart` po kablu USB; `unknown`, tylko przy tym restarcie = nie ma świeżej prędkości i nie wiadomo na pewno, że zapłon jest wyłączony |
 | 409 | `no_rollback` | nie ma programu, do którego można wrócić |
 | 411 | `length_required` | zapytanie z treścią, ale bez `Content-Length`, albo z pustą treścią |
 | 413 | `too_large` | treść jest dłuższa niż limit |
@@ -885,7 +887,7 @@ nowa z nowym hasłem: każdy telefon i komputer musi połączyć się ponownie. 
 
 ### POST /api/restart {#post-apirestart}
 
-Restart urządzenia. Bez treści (jeśli treść jest, urządzenie ją pomija).
+Restart urządzenia. Bez treści (przez Wi-Fi urządzenie pomija treść, jeśli jest).
 
 Odpowiedź: `{"queued":true,"restartInMs":1500}`. `restartInMs` to NAJKRÓTSZY czas: gdy w międzyczasie
 auto zacznie potrzebować urządzenia albo radio ma ACC (zapłon), restart czeka do końca tego stanu
@@ -894,6 +896,13 @@ cofnąłby nowy program: do tego służy `/api/ota/rollback`), `409 restart_pend
 `403 ap_only`, `429`, `503 not_ready`, `503 busy`. `403 ap_only` przychodzi też przy `wifi lan on`,
 gdy uzbrojenie nadawania CAN jest zapisane, ale jeszcze nie działa: taki restart by je włączył,
 więc urządzenie przyjmuje go tylko z własnej sieci.
+
+Po kablu USB (od 2.10.0): `api <id> POST /api/restart from=app`, tylko dla samej aplikacji na tablecie i tylko wtedy, gdy
+auto stoi. Bez dokładnie takiej treści odpowiedzią jest `403 usb_forbidden`, jak w starszych wersjach, więc aplikacja nie
+może dopisywać jej do przekazywanych żądań panelu. Dodatkowa odmowa to `409 not_parked`. Prędkość pochodzi z profilu auta.
+Gdy zapłon jest na pewno wyłączony albo magistrala milczy, nie jest potrzebna. Profil auta bez zapłonu i bez prędkości
+dostaje odmowę, dopóki magistrala żyje. Zaraz po zgaszeniu zapłonu odpowiedzią może być `unknown`, aż magistrala
+zamilknie (do ok. 13 s na nagraniach auta wzorcowego): wtedy trzeba spróbować ponownie. Ta treść chroni przed pomyłką, to nie jest logowanie.
 
 Przed restartem urządzenie wyłącza wyjścia 12 V. W trybie `decoder` radio traci ACC na czas startu
 (ok. 1..2 s, nie zmierzono). Po restarcie zmienia się `boot`. Sieć urządzenia startuje od nowa:
@@ -937,7 +946,14 @@ trybu. Znacznik tego jest w pamięci ustawień, więc działa także po odcięci
 Różnicę `canTx` między plikiem a działającym programem urządzenie traktuje jak zmianę trybu:
 `409 mode_change`, zgoda `mode=1`, potwierdzenie zaraz po starcie. Tylko obraz środowiska
 `decoder_tx_wifi` ma `canTx` = 1. Po wgraniu startuje rozbrojony (uzbrojenie jest związane
-z napisem kompilacji i nie przechodzi na inny program). To ochrona przed pomyłką, nie podpis. Gdy
+z napisem kompilacji i nie przechodzi na inny program).
+
+**Zestaw nadawanych ramek i płytka (od 2.10.0).** Gdy oba programy umieją nadawać, ale nie te same ramki (bajt wariantu:
+tylko `15B`, z `1A9`, z ramką zwolnienia, własny profil), wgranie też wymaga `mode=1` i jest przyjmowane tylko z sieci
+urządzenia; bez zgody odpowiedzią jest `409 mode_change` z `detail` `frames`. Automatyczne cofnięcie w tym przypadku
+zostaje. Plik dla innej płytki wymaga `board=1` (`409 wrong_board`). Obrazy do 2.1.0 nie mają bajtu wariantu: o nie
+urządzenie o nic więcej nie pyta. Obowiązują reguły działającego programu, a powrót do poprzedniego programu nie zadaje
+tych dwóch pytań. To ochrona przed pomyłką, nie podpis. Gdy
 zmienia się tryb, panel zgłasza sukces dopiero przy `otaState` = `valid` i do tego czasu pokazuje
 „nie odłączaj zasilania”.
 
@@ -976,7 +992,8 @@ bez tego sprawdzenia nie obejdzie zabezpieczenia; tylko niepotrzebnie nadpisze d
 
 Treść: surowy plik (bez `multipart`), nagłówek `Content-Length` wymagany.
 Parametry adresu: `force=1` zgoda na obraz bez panelu sieciowego (po nim aktualizacje tylko kablem
-i bez automatycznego cofnięcia), `mode=1` zgoda na obraz w innym trybie pracy albo z innym `canTx`.
+i bez automatycznego cofnięcia), `mode=1` zgoda na obraz w innym trybie pracy, z innym
+`canTx` albo z innym zestawem nadawanych ramek, `board=1` zgoda na obraz dla innej płytki.
 
 W czasie wgrywania serwer nie odpowiada na żadne inne zapytanie. Przeglądarka liczy postęp
 z bajtów, które wysłała (zdarzenia postępu wysyłania); urządzenie nie ma zapytania o postęp.
@@ -1008,7 +1025,9 @@ programem.
 | 400 | `bad_image`, `detail` `verify` | suma kontrolna albo SHA-256 obrazu się nie zgadza | |
 | 400 | `wrong_product` | brak znacznika tego urządzenia albo inny produkt (`force` tego nie zmienia) | |
 | 409 | `no_net` | obraz bez panelu sieciowego i brak `force=1` | |
-| 409 | `mode_change` | inny tryb pracy albo inne `canTx` niż w działającym programie i brak `mode=1` | |
+| 409 | `not_parked` | auto jedzie, na starcie albo w czasie odbierania i sprawdzania pliku (`detail` `moving`, od 2.10.0; nie w ostatniej chwili, gdy urządzenie włącza już nowy program). Nieznana prędkość nie daje odmowy. Zły profil auta może wyglądać jak jazda: wybierz właściwy albo odłącz wtyczkę CAN | jak przy `car_busy` |
+| 409 | `wrong_board` | obraz dla innej płytki i brak `board=1` | |
+| 409 | `mode_change` | inny tryb pracy, inne `canTx` albo inny zestaw nadawanych ramek (`detail` `frames`) niż w działającym programie i brak `mode=1` | |
 | 403 | `ap_only` | ta sama zmiana z `mode=1`, ale od klienta spoza sieci urządzenia | nic nie przełączone |
 | 409 | `car_busy` | wsteczny albo czujniki pojawiły się w czasie sprawdzania obrazu | nic nie przełączone |
 
@@ -1051,7 +1070,7 @@ przy przełączeniu i wtedy urządzenie odrzuca uszkodzony obraz. Po wgraniu prz
 oznaczy nowy program jako przerwany i uruchomi poprzedni.
 
 ```json
-{"state":"valid","slotSize":3342336,"confirmInMs":0,"busy":false,"carBusy":false,
+{"state":"valid","slotSize":3342336,"confirmInMs":0,"busy":false,"carBusy":false,"moving":false,
  "restartPending":false,"restartReason":"none","canRollback":true,
  "running":{"slot":"app1","version":"2.0.0","build":"Nov 18 2026 01:33:28","mode":"listen","canTx":false,
             "net":true,"elf":"0F3A6C21D49B7E58"},
@@ -1068,6 +1087,7 @@ oznaczy nowy program jako przerwany i uruchomi poprzedni.
 | `confirmInMs` | liczba | przy `pending`: czas do najwcześniejszego potwierdzenia; w przeciwnym razie 0 |
 | `busy` | wartość logiczna | trwa wgrywanie, przez Wi-Fi albo przez konsolę USB (od 2.0.1 także USB) |
 | `carBusy` | wartość logiczna | bieg wsteczny albo aktywne czujniki: wgrywanie, cofnięcie i restart byłyby teraz odrzucone |
+| `moving` | wartość logiczna | auto jedzie (świeża prędkość inna niż 0): wgrywanie byłoby teraz odrzucone z `not_parked`. `false` także wtedy, gdy prędkość jest nieznana. Od 2.10.0 |
 | `restartPending` | wartość logiczna | restart jest zaplanowany |
 | `restartReason` | napis | `none`, `user`, `ota`, `rollback` |
 | `canRollback` | wartość logiczna | `POST /api/ota/rollback` ma do czego wrócić |

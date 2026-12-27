@@ -107,6 +107,19 @@
     },
     // Another variant than the running one: only when both are known (older firmware or images give '').
     variantDiffers: function (fileEnv, curEnv) { return !!fileEnv && !!curEnv && fileEnv !== curEnv; },
+    // Differences the device refuses without a consent (lib/core/ota_accept.h): another set of transmitted frames (mode=1),
+    // another board (board=1). Not known = no difference.
+    framesDiffer: function (fileEnv, curEnv) {
+      const set = function (env) { const m = /_(tx[a-z0-9]*)/.exec(env || ''); return m && m[1] + (/_generic/.test(env) ? 'g' : '') + (/_custom/.test(env) ? 'c' : ''); };
+      const a = set(fileEnv), b = set(curEnv);
+      return !!a && !!b && a !== b;
+    },
+    boardDiffers: function (fileEnv, curEnv) {
+      const board = function (env) { const m = /_(v2|other)$/.exec(env); return m ? m[1] : 'proto_v1'; };
+      return !!fileEnv && !!curEnv && board(fileEnv) !== board(curEnv);
+    },
+    // Firmware since 2.10.0 (it has "moving") asks for both; an older one must not get them (the app refuses mode=1 over USB).
+    asksFramesBoard: function (st) { return !!st && typeof st.moving === 'boolean'; },
     // A planned restart held back by the car (radio ACC on or the car needs the device): /api/status sys.restartPending
     // with car.acc or car.busy. Missing fields (older firmware) = false.
     restartHeldByCar: function (st) {
@@ -170,7 +183,7 @@
     bad_request: 'err.bad_request', weak_password: 'err.weak_password', bad_image: 'err.bad_image',
     wrong_product: 'err.wrong_product', auth: 'err.auth', wrong_password: 'err.wrong_password', ap_only: 'err.ap_only',
     car_busy: 'err.car_busy', ota_pending: 'err.ota_pending', restart_pending: 'err.restart_pending',
-    no_net: 'err.no_net', mode_change: 'err.mode_change', no_rollback: 'err.no_rollback',
+    no_net: 'err.no_net', wrong_board: 'err.wrong_board', not_parked: 'err.not_parked', mode_change: 'err.mode_change', no_rollback: 'err.no_rollback',
     length_required: 'err.length_required', too_large: 'err.too_large', locked: 'err.locked', flash: 'err.flash',
     overflow: 'err.overflow', busy: 'err.busy', not_ready: 'err.not_ready', aborted: 'err.aborted',
     no_archive: 'err.no_archive', no_saved: 'err.no_saved', saving: 'err.saving'
@@ -1705,7 +1718,7 @@
   // Update wizard (System tab): 1 choose the file, 2 the panel checks it and asks for an explicit
   // acknowledgement of every risky difference, 3 sending, restart and result. The device checks the file
   // again on its own (product, mode_change); the acknowledgements here only decide whether we ask it for
-  // consent mode=1 / force=1, never more.
+  // consent mode=1 / force=1 / board=1, never more.
   let image = null;     // {buf, ident, elf, size, acks: [{need, box}]}
   function otaReady() { return !!image && image.acks.every(function (a) { return a.box.checked; }); }
   function otaStep() {
@@ -1715,7 +1728,7 @@
     $('ota-s3').className = 'step' + (ready ? ' next' : '');
     $('btn-ota').disabled = !ready || S.otaBusy;
   }
-  // One acknowledgement box: title, explanation, checkbox "I understand"; need = 'mode' | 'cantx' | 'nonet'.
+  // One acknowledgement box: title, explanation, checkbox "I understand"; need = 'mode' | 'cantx' | 'variant' | 'board' | 'nonet'.
   function ackBox(need, title, text, label) {
     const d = el('div', 'ack');
     d.appendChild(el('strong', null, title));
@@ -1786,9 +1799,11 @@
       image.acks.push(ackBox('cantx', t(ident.canTx ? 'ota.cantx.title_yes' : 'ota.cantx.title_no'),
         t(ident.canTx ? 'ota.cantx.text_yes' : 'ota.cantx.text_no'), t('ota.ack.cantx')));
     }
-    // Another variant (e.g. the full transmit build replaced by the basic one): the device does not ask about it,
-    // the panel does, so that an update keeps the build the board has.
-    if (varDiff) image.acks.push(ackBox('variant', t('ota.variant.title', { from: cur.env, to: ident.env }), t('ota.variant.text'), t('ota.ack.variant')));
+    // Another board: its own warning instead of the general one about the variant.
+    const boardDiff = LOGIC.boardDiffers(ident.env, cur && cur.env);
+    if (boardDiff) image.acks.push(ackBox('board', t('ota.board.title', { from: cur.env, to: ident.env }), t('ota.board.text'), t('ota.ack.board')));
+    // Another variant (e.g. the full transmit build replaced by the basic one): an update should keep the build.
+    if (varDiff && (!boardDiff || LOGIC.framesDiffer(ident.env, cur.env))) image.acks.push(ackBox('variant', t('ota.variant.title', { from: cur.env, to: ident.env }), t('ota.variant.text'), t('ota.ack.variant')));
     if (!ident.net) image.acks.push(ackBox('nonet', t('ota.nonet.title'), t('ota.no_net_warn'), t('ota.ack.nonet')));
     line(t(image.acks.length ? 'ota.chk.ack' : 'ota.chk.ok'), image.acks.length ? 'warn' : 'ok');
     otaStep();
@@ -1905,6 +1920,7 @@
       const st = r0.data;
       renderOta(st);
       if (st.carBusy) { otaLine(t('err.car_busy'), 'bad'); return; }
+      if (st.moving) { otaLine(t('err.not_parked'), 'bad'); return; }   // the device refuses it too
       if (st.state === 'pending') { otaLine(t('err.ota_pending'), 'bad'); return; }
       if (st.restartPending) { otaLine(t('err.restart_pending'), 'bad'); return; }
       if (image.size > st.slotSize) { otaLine(t('ota.too_big_slot'), 'bad'); return; }
@@ -1917,12 +1933,17 @@
       const need = {};
       image.acks.forEach(function (a) { if (a.box.checked) need[a.need] = true; });
       const now = { mode: !!(cur && image.ident.mode !== cur.mode), cantx: !!(cur && image.ident.canTx !== !!cur.canTx),
-        nonet: !image.ident.net, variant: LOGIC.variantDiffers(image.ident.env, cur && cur.env) };
+        nonet: !image.ident.net, board: LOGIC.boardDiffers(image.ident.env, cur && cur.env) };
+      const frames = LOGIC.framesDiffer(image.ident.env, cur && cur.env);
+      now.variant = LOGIC.variantDiffers(image.ident.env, cur && cur.env) && (!now.board || frames);
       if (Object.keys(now).some(function (k) { return now[k] && !need[k]; })) { otaLine(t('ota.chk.changed'), 'bad'); return; }
       const q = [];
       if (now.nonet) q.push('force=1');
       const modeChange = now.mode || now.cantx;
-      if (modeChange) q.push('mode=1');
+      // Other frames need mode=1 too, but are not a mode change: normal confirmation after the start.
+      const asks = LOGIC.asksFramesBoard(st);
+      if (modeChange || frames && asks) q.push('mode=1');
+      if (now.board && asks) q.push('board=1');
       const oldBoot = S.boot;
       otaLine(t('ota.sending'), 'warn');
       progress(0);
@@ -1931,7 +1952,7 @@
       let r;
       S.uploading = true;
       try { r = await uploadXhr(q.length ? '?' + q.join('&') : ''); } finally { S.uploading = false; }
-      // The device checks the marker once more (no_net, mode_change, wrong_product): then the usual
+      // The device checks the marker once more (no_net, wrong_board, mode_change, wrong_product): then the usual
       // refusal message below; we never give consents without asking.
       progress(null);
       if (r.status === 0) { otaLine(t('ota.conn_lost'), 'bad'); return; }
@@ -2030,6 +2051,7 @@
     row(t('ota.kv.last'), st.last.result === 'none' ? t('ota.last_none') : tw(OTA_RESULT, st.last.result) + (st.last.error ? ': ' + tw(ERRORS, st.last.error) : '') + ', ' + num(st.last.bytes) + ' B');
     row(t('ota.kv.max'), num(st.slotSize) + ' B');
     if (st.carBusy) row(t('ota.kv.note'), t('ota.car_busy_note'));
+    else if (st.moving) row(t('ota.kv.note'), t('err.not_parked'));
     if (st.restartPending) row(t('ota.kv.restart'), t('ota.restart_planned', { reason: tw(RESTART_REASON, st.restartReason) }));
     box.appendChild(g);
     $('btn-rollback').disabled = !st.canRollback;

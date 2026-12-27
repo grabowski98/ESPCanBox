@@ -174,12 +174,14 @@ have `Content-Length`.
 | 400 | `wrong_product` | the file has no marker of this device, or it is another product |
 | 401 | `auth` | missing or wrong login |
 | 403 | `wrong_password` | the field `old` does not match the current password |
-| 403 | `ap_only` | a change sent from the home network without the consent `wifi lan on` (1.2). Also, from a client outside the device network **whatever `wifi lan` says**: the CAN transmit commands (`cantx on`, `cantx off`, `vset on NN`, `vset off NN`) in `/api/cmd`, and an upload or rollback that changes the operating mode or `canTx` |
+| 403 | `ap_only` | a change sent from the home network without the consent `wifi lan on` (1.2). Also, from a client outside the device network **whatever `wifi lan` says**: the CAN transmit commands (`cantx on`, `cantx off`, `vset on NN`, `vset off NN`) in `/api/cmd`, an upload or rollback that changes the operating mode or `canTx`, and an upload with another set of transmitted frames |
 | 409 | `car_busy` | reverse gear engaged or parking sensors active: try again later |
 | 409 | `ota_pending` | the running program waits for its confirmation after an update (up to about 20 s after the start) |
 | 409 | `restart_pending` | a restart is already scheduled, or another operation on the second program slot is running (rollback, upload) |
 | 409 | `no_net` | the image has no network panel; repeat with `force=1` if you mean it |
-| 409 | `mode_change` | the image has another operating mode than the running one, or another CAN transmit ability (`canTx`); repeat with `mode=1` if you mean it |
+| 409 | `mode_change` | the image has another operating mode than the running one, or another CAN transmit ability (`canTx`), or it transmits another set of frames (`detail` `frames`, since 2.10.0); repeat with `mode=1` if you mean it |
+| 409 | `wrong_board` | the image is built for another board (since 2.10.0); repeat with `board=1` if you mean it |
+| 409 | `not_parked` | since 2.10.0: `detail` `moving` = the car moves: `POST /api/ota` (also when it moves off during the upload) and `POST /api/restart` over the USB cable; `unknown`, only for that restart = there is no fresh speed and the ignition is not known to be off |
 | 409 | `no_rollback` | there is no program to go back to |
 | 411 | `length_required` | a request with a body but without `Content-Length`, or with an empty body |
 | 413 | `too_large` | the body is longer than the limit |
@@ -880,7 +882,7 @@ forgotten password is shown by `wifi showpass` on USB; `wifi newpass` picks a ne
 
 ### POST /api/restart
 
-Restart of the device. No body (a body, if any, is ignored).
+Restart of the device. No body (over Wi-Fi a body, if any, is ignored).
 
 Answer: `{"queued":true,"restartInMs":1500}`. `restartInMs` is the SHORTEST time: when the car
 starts to need the device meanwhile, or the radio has ACC (ignition), the restart waits until that
@@ -889,6 +891,13 @@ confirmation would roll the new program back: use `/api/ota/rollback` for that),
 `409 restart_pending`, `401`, `403 ap_only`, `429`, `503 not_ready`, `503 busy`. `403 ap_only` comes
 also with `wifi lan on` when CAN transmit arming is saved but not active yet: such a restart would
 activate it, so it is accepted only from the device's own network.
+
+Over the USB cable (since 2.10.0): `api <id> POST /api/restart from=app`, only for the tablet app itself and only while
+the car stands. Without exactly this body the answer is `403 usb_forbidden`, as in older versions, so an app must not add
+it to panel requests it forwards. The extra refusal is `409 not_parked`. The speed comes from the car profile. With
+the ignition known to be off, or a silent bus, no speed is needed. A car profile that decodes neither the ignition nor the
+speed is refused while the bus is alive. Right after the ignition is turned off the answer can be `unknown` until the bus goes
+silent (up to about 13 s in recordings of the reference car): try again then. The body is a guard against a mistake, not a login.
 
 Before the restart the device switches off the 12 V outputs. In `decoder` mode the radio loses
 ACC for the time of the start (about 1..2 s, not measured). After the restart `boot` changes.
@@ -933,7 +942,14 @@ memory, so it also works when the power is cut before the restart.
 the car CAN. The device treats a `canTx` difference between the file and the running program like
 a mode change: `409 mode_change`, consent `mode=1`, confirmation right after the start. Only the
 image of environment `decoder_tx_wifi` has `canTx` = 1. After upload it starts disarmed (the
-arming is tied to the build string and does not carry over to another program). This is a
+arming is tied to the build string and does not carry over to another program).
+
+**Set of transmitted frames and board (since 2.10.0).** When both programs can transmit but not the same frames (variant
+byte: only `15B`, with `1A9`, with the release frame, own profile), the upload also needs `mode=1` and is accepted only
+from the device's own network; the answer without it is `409 mode_change` with `detail` `frames`. The automatic rollback
+stays in this case. A file for another board needs `board=1` (`409 wrong_board`). Images up to 2.1.0 have no variant byte:
+nothing more is asked about them. The rules are those of the running program, and a rollback does not ask these two
+questions. This is a
 protection against a mistake, not a signature. When the mode changes, the panel reports success
 only at `otaState` = `valid` and shows "do not disconnect power" until then.
 
@@ -973,8 +989,8 @@ protection; it only overwrites the second slot for nothing.
 
 Body: the raw file (no `multipart`), `Content-Length` header required.
 Address parameters: `force=1` consent to an image without the network panel (after it, updates
-only by cable and no automatic rollback), `mode=1` consent to an image in another operating mode
-or with another `canTx`.
+only by cable and no automatic rollback), `mode=1` consent to an image in another operating mode,
+with another `canTx` or with another set of transmitted frames, `board=1` consent to an image for another board.
 
 During the upload the server answers no other request. The browser computes the progress from the
 bytes it has sent (upload progress events); the device has no progress request.
@@ -1006,7 +1022,9 @@ program.
 | 400 | `bad_image`, `detail` `verify` | checksum or SHA-256 of the image does not match | |
 | 400 | `wrong_product` | no marker of this device, or another product (`force` does not change this) | |
 | 409 | `no_net` | image without the network panel and no `force=1` | |
-| 409 | `mode_change` | another operating mode or another `canTx` than the running program and no `mode=1` | |
+| 409 | `not_parked` | the car moves, at the start or while the file is received and checked (`detail` `moving`, since 2.10.0; not in the last moment, while the new program is being switched on). An unknown speed is not refused. A wrong car profile can look like driving: choose the right one, or disconnect the CAN plug | as with `car_busy` |
+| 409 | `wrong_board` | image for another board and no `board=1` | |
+| 409 | `mode_change` | another operating mode, another `canTx` or another set of transmitted frames (`detail` `frames`) than the running program and no `mode=1` | |
 | 403 | `ap_only` | the same change with `mode=1`, but from a client outside the device network | nothing switched |
 | 409 | `car_busy` | reverse or sensors appeared during the image check | nothing switched |
 
@@ -1049,7 +1067,7 @@ rollback switches to it, and a damaged image is refused there. After an upload o
 the bootloader marks the new program aborted and starts the previous one.
 
 ```json
-{"state":"valid","slotSize":3342336,"confirmInMs":0,"busy":false,"carBusy":false,
+{"state":"valid","slotSize":3342336,"confirmInMs":0,"busy":false,"carBusy":false,"moving":false,
  "restartPending":false,"restartReason":"none","canRollback":true,
  "running":{"slot":"app1","version":"2.0.0","build":"Nov 18 2026 01:33:28","mode":"listen","canTx":false,
             "net":true,"elf":"0F3A6C21D49B7E58"},
@@ -1066,6 +1084,7 @@ the bootloader marks the new program aborted and starts the previous one.
 | `confirmInMs` | number | with `pending`: time left until the earliest confirmation; otherwise 0 |
 | `busy` | boolean | an upload is running, over Wi-Fi or over the USB console (since 2.0.1 also USB) |
 | `carBusy` | boolean | reverse gear or active sensors: upload, rollback and restart would be refused now |
+| `moving` | boolean | the car moves (fresh speed other than 0): an upload would be refused now with `not_parked`. `false` also when the speed is not known. Since 2.10.0 |
 | `restartPending` | boolean | a restart is scheduled |
 | `restartReason` | string | `none`, `user`, `ota`, `rollback` |
 | `canRollback` | boolean | `POST /api/ota/rollback` has something to go back to |

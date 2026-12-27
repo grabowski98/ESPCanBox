@@ -368,6 +368,7 @@ Poza nimi są dwa rodzaje odpowiedzi:
 | `ota_pending` | działający program właśnie wgrano i czeka na potwierdzenie (około 20 s od startu) |
 | `not_ready` | moduł sieci nie wystartował przy tym uruchomieniu (restart i potwierdzenie go potrzebują) |
 | `car_busy` | bieg wsteczny albo aktywne czujniki parkowania, na starcie albo w dowolnej chwili sesji |
+| `not_parked` | auto jedzie, na starcie albo w czasie sesji (od 2.10.0). Nieznana prędkość nie daje odmowy |
 | `saves_pending` | czeka jeszcze zapis ustawień do pamięci flash (spróbuj za chwilę) |
 | `bad_image` | mniej niż 64 KB, nie jest to obraz aplikacji ESP32-S3 albo odrzuciło go końcowe sprawdzenie obrazu |
 | `too_large` | większy niż wolne miejsce na program |
@@ -375,12 +376,14 @@ Poza nimi są dwa rodzaje odpowiedzi:
 | `sha256` | skrót SHA-256 odebranych bajtów różni się od podanego w `ota begin` |
 | `wrong_product` | brak znacznika urządzenia w pliku albo znacznik innego produktu |
 | `no_net` | program bez panelu sieciowego (po nim aktualizacja bez kabla byłaby niemożliwa) |
-| `mode_change` | inny tryb pracy (`listen` / `decoder`) albo inna zdolność nadawania na CAN niż w działającym programie |
+| `mode_change` | inny tryb pracy (`listen` / `decoder`) albo inna zdolność nadawania na CAN niż w działającym programie, albo (od 2.10.0) inny zestaw nadawanych ramek |
+| `wrong_board` | program dla innej płytki (od 2.10.0) |
 | `flash` | błąd pamięci flash |
 | `timeout` | 30 s bez żadnej linii `ota` |
 | `idle` | `ota data` albo `ota end` bez sesji |
 
-Przez Wi-Fi zmianę trybu i program bez panelu można dopuścić osobną zgodą (`mode=1`, `force=1`).
+Przez Wi-Fi zmianę trybu, inne nadawane ramki, inną płytkę i program bez panelu można dopuścić osobną zgodą
+(`mode=1`, `board=1`, `force=1`).
 Przez USB nie: użyj panelu w sieci urządzenia albo wgraj kablem przez esptool.
 
 ### Zasady dla programu wysyłającego {#rules-for-the-sending-program}
@@ -527,15 +530,16 @@ Zapytania i odpowiedzi `api`:
   Pusta odpowiedź to `1/1 -`. Treść jest taka sama jak przez Wi-Fi.
 - Dozwolone: `GET /api/hello`, `/api/status`, `/api/log`, `/api/frames`, `/api/table`,
   `/api/keymap`, `/api/settings`, `/api/trace.log`, `/api/ota/status`; `POST /api/cmd`,
-  `/api/keymap`, `/api/lang`, `/api/settings`, `/api/ota/rollback`. Nie przez USB: wgrywanie
-  programu (służą do tego [linie `ota`](#firmware-update-over-usb-ota)), hasło, Wi-Fi (polecenia
-  `wifi`) i `restart`.
+  `/api/keymap`, `/api/lang`, `/api/settings`, `/api/profile`, `/api/ota/rollback`, a `/api/restart` tylko z treścią
+  `from=app` i gdy auto stoi (od 2.10.0, zobacz [API panelu](panel-api.md#post-apirestart)). Nie przez USB: wgrywanie
+  programu (służą do tego [linie `ota`](#firmware-update-over-usb-ota)), hasło i Wi-Fi (polecenia `wifi`).
 - Bez logowania. USB liczy się jak klient we własnej sieci urządzenia: `POST /api/cmd` przechodzi
   te same sprawdzenia zgody co z panelu w tej sieci.
 - Błędy, w kolejności sprawdzania, z treścią `{"error":"<nazwa>"}`: `400 bad_id` (odpowiedź z id 0),
   `413 too_large` (za długa linia), `503 busy` (poprzednia odpowiedź jeszcze się wysyła),
   `400 bad_method`, `400 bad_path`, `400 bad_request` (`GET` z treścią), `411 length_required`
-  (`POST` bez treści, poza `ota/rollback`), `403 usb_forbidden` (ścieżki nie ma na liście).
+  (`POST` bez treści, poza `ota/rollback`), `403 usb_forbidden` (ścieżki nie ma na liście albo
+  `/api/restart` bez treści `from=app`).
 
 ## Format linii {#the-line-format}
 

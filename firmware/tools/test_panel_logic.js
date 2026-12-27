@@ -117,6 +117,23 @@ eq(L.fwVariant(true, true, true, 0), '', 'image up to 2.1.0: not known');
 eq(L.variantDiffers('decoder_wifi_v2', 'decoder_tx1a9r_wifi_v2'), true, 'basic file on a full board');
 eq(L.variantDiffers('decoder_tx_wifi_v2', 'decoder_tx_wifi_v2'), false, 'same variant');
 eq(L.variantDiffers('', 'decoder_tx_wifi_v2'), false, 'file not known: no question (the device checks mode and canTx)');
+// Another set of transmitted frames (mode=1) and another board (board=1), as lib/core/ota_accept.h.
+eq(L.framesDiffer('decoder_tx1a9r_wifi_v2', 'decoder_tx_wifi_v2'), true, '15B only -> with 1A9: consent');
+eq(L.framesDiffer('decoder_tx_wifi_v2', 'decoder_tx1a9r_wifi_v2'), true, 'fewer frames too');
+eq(L.framesDiffer('decoder_tx1a9_wifi_v2', 'decoder_tx1a9r_wifi_v2'), true, 'with and without the release frame');
+eq(L.framesDiffer('decoder_tx_custom_wifi_v2', 'decoder_tx_wifi_v2'), true, 'own profile');
+eq(L.framesDiffer('decoder_tx1a9r_wifi_v2', 'decoder_tx1a9r_wifi_v2'), false, 'same frames');
+eq(L.framesDiffer('decoder_wifi_v2', 'decoder_tx_wifi_v2'), false, 'one does not transmit: that is the canTx question');
+eq(L.framesDiffer('', 'decoder_tx_wifi_v2'), false, 'file not known');
+eq(L.boardDiffers('decoder_wifi', 'decoder_wifi_v2'), true, 'proto_v1 file on a v2 board');
+eq(L.boardDiffers('listen_custom_wifi_other', 'listen_wifi_v2'), true, 'another board');
+eq(L.boardDiffers('listen_wifi_v2', 'decoder_tx_wifi_v2'), false, 'same board');
+eq(L.boardDiffers('', 'decoder_wifi_v2'), false, 'file not known: no board question');
+eq(L.boardDiffers('decoder_wifi_v2', undefined), false, 'running program not known');
+eq(L.asksFramesBoard({ moving: false }), true, 'firmware since 2.10.0: these consents are sent');
+eq(L.asksFramesBoard({ moving: true }), true, 'also while the car moves');
+eq(L.asksFramesBoard({ carBusy: false }), false, 'older firmware: not sent, it does not ask');
+eq(L.asksFramesBoard(null), false, 'no status');
 
 // --- "Roll back" unavailable: the reason (GET /api/ota/status), and every reason has a text in every dictionary
 const RB = function (canRollback, image, scanned, known, bootable) {

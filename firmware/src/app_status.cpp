@@ -46,6 +46,8 @@ void appPublishStatus(uint32_t now, bool busAlive, const BeeperOutput& out) {
     snap.earlyAccPossible = decoder.earlyAccPossible();
     snap.earlyAccOn = decoder.earlyAccOn();
     snap.reverse = po.reverse;
+    snap.motion = decoder.motion(now);
+    snap.ignitionOff = decoder.ignitionOff(now);
     snap.lights = po.illumination;
     snap.doors = decoder.doorState().open;    // vehicle::DOOR_* bits (same values as byte 4 of frame 1A1)
 #if HAS_VBAT_DIVIDER

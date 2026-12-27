@@ -99,10 +99,12 @@ struct StatusSnapshot {
     bool ignitionFresh = false;      // frame 0F6 not older than 1 s (otherwise ignitionRaw in JSON = null)
     bool doorsKnown = false;         // a door frame has arrived since start (otherwise doors in JSON = null)
     bool acc = false;                // PowerOutputs::acc: the radio has (or would have) ACC applied
+    bool ignitionOff = false;        // ignition OFF for sure (decoder.ignitionOff); false also when the car profile cannot tell
     bool pre = false;                // PowerOutputs::pre: ACC given before the ignition ("earlyacc")
     bool earlyAccPossible = false;   // decoder mode and a car profile that knows the central locking
     bool earlyAccOn = false;         // the option "earlyacc" is on
     bool reverse = false;            // PowerOutputs::reverse: reverse gear with ignition on and a fresh frame
+    restartrules::Motion motion = restartrules::Motion::UNKNOWN;   // standing / moving (decoder.motion)
     bool lights = false;             // PowerOutputs::illumination: lights on (frame 036) with ignition on
     uint8_t doors = 0;               // decoder.doorState().open, vehicle::DOOR_*: 0x40 driver, 0x80 passenger, 0x10 rear left,
                                      // 0x20 rear right, 0x08 boot (layout of byte 4 of frame 1A1)

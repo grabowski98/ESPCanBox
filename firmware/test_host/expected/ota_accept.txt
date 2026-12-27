@@ -1,0 +1,38 @@
+### ota_accept
+--- the same build ---
+OK    same variant: accepted without consents, automatic rollback kept
+--- another set of transmitted frames ---
+OK    1A9r -> 15B only: mode_change
+OK    1A9r -> 1A9: mode_change
+OK    mode=1 from the home network: ap_only
+OK    mode=1 from the device's own network: accepted
+OK    accepted, and the automatic rollback stays
+OK    own profile: mode_change
+OK    unknown extras value 3: mode_change
+OK    15B only -> 1A9r: mode_change
+--- mode and canTx, as before ---
+OK    to a program without transmit: mode_change
+OK    other mode: mode_change
+OK    other mode from the home network: ap_only
+OK    with mode=1: accepted, confirms at once
+OK    extras bits without canTx on both sides: ignored
+--- another board ---
+OK    proto_v1 file on v2: wrong_board
+OK    mode=1 is not a consent for the board
+OK    board=1: accepted
+OK    board=1 is not a consent for other frames
+OK    board=1 is not a consent for transmitting
+--- images up to 2.1.0 (variant 0): nothing new is asked ---
+OK    old file: accepted as before
+OK    old file without transmit: mode_change as before
+--- order ---
+OK    no marker: wrong_product
+OK    other product first
+OK    no panel before the board
+OK    board before the mode
+--- every pair of transmitting variants without consents ---
+accepted 1840 of 4096
+OK    accepted only when equal, or when one side does not know its variant
+
+26 checks, 0 failures
+### code=0

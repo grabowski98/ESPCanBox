@@ -320,7 +320,7 @@ bool netLoop(const NetLoopInputs& in, uint32_t nowMs) {
 
     // 2. Car state for requests, restart and confirmation; the latch that aborts an upload.
     s_carBusy = in.carBusy;
-    otaNoteCarBusy(in.carBusy);
+    otaNoteCarHold(restartrules::uploadHold(in.carBusy, in.motion));
     otaScanPoll(in.carBusy);           // other slot for the panel over USB: one chunk per pass, only when asked
     s_accOn = in.accOn;
 

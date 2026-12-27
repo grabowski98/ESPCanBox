@@ -31,6 +31,7 @@
 #include "parking_beeper.h"
 #include "profile_select.h"
 #include "profile_choice.h"
+#include "restart_rules.h"
 #include "ui_lang.h"
 #include "version.h"
 #include "web_auth.h"
@@ -838,11 +839,12 @@ static esp_err_t sendQueued(httpd_req_t* req, const char* extraKey = nullptr, ui
 }
 
 // ApiIo version (HTTP and USB).
-static esp_err_t sendQueuedIo(ApiIo& io) {
+static esp_err_t sendQueuedIo(ApiIo& io, const char* extraKey = nullptr, uint32_t extraVal = 0) {
     char b[64];
     JsonWriter j(b, sizeof(b));
     j.beginObject();
     j.key("queued"); j.boolean(true);
+    if (extraKey != nullptr) { j.key(extraKey); j.unum(extraVal); }
     j.endObject();
     return io.json(j);
 }
@@ -1251,6 +1253,37 @@ static esp_err_t handlePassword(httpd_req_t* req) {
 
 // ---------- POST /api/restart ----------
 
+// The rules shared by Wi-Fi and USB (lib/core/restart_rules.h) on the snapshot in s_snap (under the lock).
+static restartrules::Decision restartDecide(bool haveSnap, bool peerAp, bool usb) {
+    restartrules::Inputs in;
+    in.haveSnapshot = haveSnap;
+    in.peerAp = peerAp;
+    in.usb = usb;
+    // A restart before confirmation would roll back the new firmware; /api/ota/rollback is for that.
+    in.runningPending = otaRunningState() == OtaImgState::PENDING;
+    if (haveSnap) {
+        in.carBusy = carNeedsDevice(s_snap);
+        // A silent bus with the ACC still on = the frames just stopped, not a parked car. The ACC given before the
+        // ignition ("earlyacc") does not count.
+        in.parked = s_snap.ignitionOff || (!s_snap.busAlive && !(s_snap.acc && !s_snap.pre));
+        in.motion = s_snap.motion;
+        // Transmit arming saved but not active yet: this restart would activate it. Like "cantx on" only from the
+        // device's own network, because from the home network it could not be undone ("cantx off" is refused there too).
+        const TxState txs = (TxState)s_snap.canTxState;
+        in.armsTx = s_snap.canTxArmNext && (txs == TxState::NOT_BUILT || txs == TxState::DISARMED);
+    }
+    return restartrules::decide(in);
+}
+
+// Schedules the restart. false = one is already scheduled, or a rollback / upload to the other slot is in progress.
+// The claim stays until the restart: during this time no upload or rollback will start.
+static bool restartClaim() {
+    if (!otaTryClaim()) return false;
+    if (otaScheduleRestart(RestartReason::USER, OTA_RESTART_DELAY_MS)) return true;
+    otaRelease();
+    return false;
+}
+
 static esp_err_t handleRestart(httpd_req_t* req) {
     esp_err_t ret = ESP_OK;
     if (!httpRequireAuth(req, ret, HttpAccess::WRITE)) return ret;
@@ -1266,32 +1299,18 @@ static esp_err_t handleRestart(httpd_req_t* req) {
     HttpIo io(req);
     bool locked = s_apiLock != nullptr && xSemaphoreTake(s_apiLock, HTTP_API_LOCK_WAIT) == pdTRUE;
     bool haveSnap = locked && loadSnapshot(io, ret);
-    bool busy = haveSnap && carNeedsDevice(s_snap);
-    // Transmit arming saved but not active yet: this restart would activate it. Like "cantx on" only from the
-    // device's own network, because from the home network it could not be undone ("cantx off" is refused there too).
-    const TxState txs = haveSnap ? (TxState)s_snap.canTxState : TxState::NOT_BUILT;
-    const bool activatesTx = haveSnap && s_snap.canTxArmNext && (txs == TxState::NOT_BUILT || txs == TxState::DISARMED);
+    const restartrules::Decision d = restartDecide(haveSnap, io.peerIsAp(), false);
     if (locked) xSemaphoreGive(s_apiLock);
     if (!locked) {
         e = httpSendError(req, HttpStatus::UNAVAILABLE, "busy");
     } else if (!haveSnap) {
         e = ret;
-    } else if (otaRunningState() == OtaImgState::PENDING) {
-        // A restart before confirmation would roll back the new firmware; /api/ota/rollback is for that.
-        e = httpSendError(req, HttpStatus::CONFLICT, "ota_pending");
-    } else if (activatesTx && !io.peerIsAp()) {
-        conLogf("[www] refused: a restart that arms CAN transmit, from outside the device's own network");
-        e = httpSendError(req, HttpStatus::FORBIDDEN, "ap_only");
-    } else if (busy) {
-        e = httpSendError(req, HttpStatus::CONFLICT, "car_busy");
-    } else if (!otaTryClaim()) {
-        // Restart already scheduled, or a rollback / upload to the other slot is in progress.
-        e = httpSendError(req, HttpStatus::CONFLICT, "restart_pending");
-    } else if (!otaScheduleRestart(RestartReason::USER, OTA_RESTART_DELAY_MS)) {
-        otaRelease();
+    } else if (d.code != 0) {
+        if (d.code == 403) conLogf("[www] refused: a restart that arms CAN transmit, from outside the device's own network");
+        e = httpSendError(req, otaHttpStatus(d.code), d.err, d.detail);
+    } else if (!restartClaim()) {
         e = httpSendError(req, HttpStatus::CONFLICT, "restart_pending");
     } else {
-        // The claim stays until the restart: during this time no upload or rollback will start.
         conLogf("[www] restart requested from the panel");
         e = sendQueued(req, "restartInMs", OTA_RESTART_DELAY_MS);
     }
@@ -1486,7 +1505,7 @@ static esp_err_t apiOtaStatusUsb(ApiIo& io) {
     diagGetStatus(s_snap);                   // lock taken: the previous snapshot stays, better than "not busy"
     const bool carBusy = carNeedsDevice(s_snap);
     JsonWriter j(io.buf(), io.cap());
-    otaStatusJson(j, st, carBusy);
+    otaStatusJson(j, st, carBusy, s_snap.motion == restartrules::Motion::MOVING);
     return io.json(j);
 }
 
@@ -1511,6 +1530,15 @@ static esp_err_t apiOtaRollbackUsb(ApiIo& io) {
     JsonWriter j(io.buf(), io.cap());
     otaRollbackQueuedJson(j);
     return io.json(j);
+}
+
+// POST /api/restart over USB (body "from=app", checked by apiline::parse): the Wi-Fi rules, and only while the car stands.
+static esp_err_t apiRestartUsb(ApiIo& io) {
+    const restartrules::Decision d = restartDecide(diagGetStatus(s_snap), io.peerIsAp(), true);
+    if (d.code != 0) return io.error(otaHttpStatus(d.code), d.err, d.detail);
+    if (!restartClaim()) return io.error(HttpStatus::CONFLICT, "restart_pending");
+    conLogf("[api] restart requested by the tablet app over USB");
+    return sendQueuedIo(io, "restartInMs", OTA_RESTART_DELAY_MS);
 }
 
 void apiUsbBegin() { apiLockInit(); }
@@ -1549,6 +1577,7 @@ void apiUsbRequest(const char* line, bool tooLong) {
         case apiline::Route::OTA_ROLLBACK: fn = apiOtaRollbackUsb; break;
         case apiline::Route::PROFILE: fn = apiProfileGet; break;
         case apiline::Route::PROFILE_SET: fn = apiProfilePost; break;
+        case apiline::Route::RESTART: fn = apiRestartUsb; break;
         default: break;
     }
     // parse() rejects Route::NONE (403); this is only a safeguard.

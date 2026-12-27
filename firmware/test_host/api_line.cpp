@@ -188,7 +188,9 @@ int main() {
 
     std::printf("== forbidden over USB ==\n");
     const char* forb[] = {"api 20 POST /api/ota x=1", "api 21 POST /api/password p=1", "api 22 POST /api/wifi a=1",
-                          "api 23 POST /api/restart x=1", "api 24 POST /api/ota/rollbackx x=1", "api 25 GET /",
+                          "api 23 POST /api/restart x=1", "api 23 POST /api/restart", "api 23 POST /api/restart ",
+                          "api 23 POST /api/restart from=app2", "api 23 POST /api/restart from=app&x=1",
+                          "api 23 POST /api/restart?from=app", "api 23 GET /api/restart", "api 24 POST /api/ota/rollbackx x=1", "api 25 GET /",
                           "api 26 GET /api/cmd", "api 27 POST /api/status x=1", "api 28 GET /api/statusx",
                           "api 29 GET /api/stat", "api 30 GET /API/STATUS", "api 31 GET /api/lang",
                           "api 32 POST /api/ota/status x=1", "api 33 GET /index.html", "api 34 GET /api/ota/statusx",
@@ -197,6 +199,10 @@ int main() {
         r = show(f);
         check(r.errCode == 403 && std::strcmp(r.err, "usb_forbidden") == 0, "403 usb_forbidden");
     }
+
+    std::printf("== restart asked by the tablet app itself ==\n");
+    r = show("api 40 POST /api/restart from=app");
+    check(r.errCode == 0 && r.route == apiline::Route::RESTART, "body from=app: accepted by the parser");
 
     std::printf("== error response ==\n");
     char line[128];

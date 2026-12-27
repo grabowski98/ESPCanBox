@@ -32,7 +32,7 @@
 //    chosen by the firmware at start, not a measurement.
 //
 // Who calls what:
-//   main loop : otaBootCheck, otaConfirmPoll, otaExecuteRollback, otaRestartDue, otaNoteCarBusy
+//   main loop : otaBootCheck, otaConfirmPoll, otaExecuteRollback, otaRestartDue, otaNoteCarHold
 //   web task  : handlers registered by otaRegisterRoutes, otaGetStatus
 //   any       : otaBusy, otaPendingVerify, otaRunningState, otaScheduleRestart, otaRestartPending,
 //               otaRestartReason, otaTryClaim, otaRelease, otaRunningElf
@@ -203,11 +203,11 @@ bool otaExecuteRollback(bool modeChange);
 // state of the outputs, ESP.restart().
 bool otaRestartDue(uint32_t nowMs);
 
-// Main loop (net.cpp, netLoop): carBusy from the current pass. When an upload is in progress and carBusy == true,
-// sets a latch (volatile variable) that the web task checks after EVERY chunk; the latch is cleared by
+// Main loop (net.cpp, netLoop): hold = restartrules::uploadHold() of the current pass. When an upload is in progress and
+// hold != nullptr (constant text), sets a latch (volatile variable) that the web task checks after EVERY chunk; the latch is cleared by
 // the web task in step C. Thanks to the latch the upload aborts even when further
 // 0F6 / 0E1 frames are lost during the flash write and the state snapshot stops showing "car busy".
-void otaNoteCarBusy(bool carBusy);
+void otaNoteCarHold(const char* hold);
 
 // ---------- any task (volatile variables, no locks, no waiting) ----------
 
@@ -284,7 +284,7 @@ void otaGetStatusQuick(OtaStatus& out);
 // JSON of GET /api/ota/status (docs/en/reference/panel-api.md), the same for Wi-Fi and the USB "api" line.
 // Ends with "usb": the USB console session (otaUsbProgress). Any task.
 class JsonWriter;
-void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy);
+void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy, bool moving);
 
 // Main loop, every pass of netLoop: one OTA_CHUNK step of the scan of the other slot, only after
 // otaGetStatusQuick found it unscanned (panel over USB). Paused while carBusy; cancelled by an upload.
@@ -322,7 +322,7 @@ void otaRollbackQueuedJson(JsonWriter& j);
 //  B. First chunk (exactly OTA_CHUNK bytes, collected in httpBuf()), BEFORE any write:
 //     byte 0 == 0xE9; bytes 12-13 == 09 00 (ESP32-S3 chip); bytes 0x20..0x23 == 32 54 CD AB
 //     (application description; rejects among others the merged image of all partitions). Otherwise 400 bad_image.
-//  C. Clearing the otaNoteCarBusy latch, esp_ota_get_next_update_partition(NULL) ->
+//  C. Clearing the otaNoteCarHold latch, esp_ota_get_next_update_partition(NULL) ->
 //     esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &h). From this moment otaBusy() == true, and EVERY
 //     error and disconnect path calls esp_ota_abort(h) and otaRelease().
 //     Message "[ota] start, <n> bytes" via conLogf (the main loop prints its own on USB when it
@@ -331,13 +331,13 @@ void otaRollbackQueuedJson(JsonWriter& j);
 //     esp_ota_write -> vTaskDelay(1). Receive timeout: retry, at most OTA_RECV_TIMEOUTS_MAX
 //     times in a row; then, on any other receive error, after OTA_TOTAL_TIMEOUT_MS from step C
 //     and on httpStopRequested(): abort, no response, return ESP_FAIL.
-//     After EVERY chunk: the otaNoteCarBusy latch; when set: abort, discard the rest of the body,
-//     409 car_busy. Write error: abort, discard the rest, 500 flash.
+//     After EVERY chunk: the otaNoteCarHold latch; when set: abort, discard the rest of the body,
+//     409 car_busy or not_parked. Write error: abort, discard the rest, 500 flash.
 //  E. After the last byte: esp_ota_end(h) (IDF checks the checksum and SHA-256 of the image; error:
 //     400 bad_image). Then the marker: missing or a different product (fwIdentAcceptable with FW_PRODUCT):
 //     400 wrong_product, consent force does NOT change this; net == 0 without force=1: 409 no_net;
-//     mode other than fwIdent().mode OR canTx other than fwIdent().canTx (fwIdentModeChange)
-//     without mode=1: 409 mode_change.
+//     another board without board=1: 409 wrong_board; another mode, canTx or set of transmitted frames without
+//     mode=1: 409 mode_change, with it but not from the device's own network: 403 ap_only (lib/core/ota_accept.h).
 //  F. esp_ota_set_boot_partition(slot) (error: 500 flash) -> when the mode or canTx of the new image is
 //     different than in fwIdent(): mode-change marker in RTC memory (magic + bytes 0xB0..0xB7 of the file), see
 //     otaBootCheck -> otaScheduleRestart(RestartReason::OTA, OTA_RESTART_DELAY_MS) -> response 200

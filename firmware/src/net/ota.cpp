@@ -23,6 +23,7 @@
 #include "http_server.h"
 #include "net.h"              // netNoteProgramSwitch
 #include "ota.h"
+#include "ota_accept.h"       // may this image be switched to (lib/core, test_host/ota_accept)
 #include "ota_confirm.h"      // confirm / go back / wait (lib/core, test_host/ota_rollback)
 #include "ota_rollback.h"     // rollback::decide, SlotScan (lib/core, test_host/ota_rollback)
 #include "version.h"
@@ -96,7 +97,7 @@ static volatile bool s_confirmDone = false;   // end of PENDING state handling (
 // ---------- upload (changed by the web task) ----------
 
 static volatile bool s_busy = false;
-static volatile bool s_carLatch = false;      // set by the main loop (otaNoteCarBusy), cleared by step C
+static const char* volatile s_carLatch = nullptr;   // why the car stops the upload (uploadHold); set by the main loop (otaNoteCarHold), cleared by step C
 static volatile OtaLastResult s_lastResult = OtaLastResult::NONE;
 static char s_lastError[16] = {0};
 static volatile uint32_t s_lastBytes = 0;
@@ -176,6 +177,12 @@ static const char* reasonName(RestartReason r) {
 static bool snapCarBusy(bool& have) {
     have = diagGetStatus(s_snap);
     return have && carNeedsDevice(s_snap);
+}
+
+// The same for an upload, which is also refused while the car moves: the word of the refusal or nullptr.
+static const char* snapUploadHold(bool& have) {
+    const bool busy = snapCarBusy(have);
+    return have ? restartrules::uploadHold(busy, s_snap.motion) : nullptr;
 }
 
 // ---------- program start (setup) ----------
@@ -321,8 +328,8 @@ bool otaRestartDue(uint32_t nowMs) {
     return true;
 }
 
-void otaNoteCarBusy(bool carBusy) {
-    if (s_busy && carBusy) s_carLatch = true;
+void otaNoteCarHold(const char* hold) {
+    if (s_busy && hold != nullptr && s_carLatch == nullptr) s_carLatch = hold;
 }
 
 // ---------- any task ----------
@@ -629,7 +636,7 @@ void otaGetStatusQuick(OtaStatus& out) {
 
 // ---------- GET /api/ota/status ----------
 
-void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy) {
+void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy, bool moving) {
     const FwIdent& id = fwIdent();
     j.beginObject();
     j.key("state");
@@ -638,6 +645,7 @@ void otaStatusJson(JsonWriter& j, const OtaStatus& st, bool carBusy) {
     j.key("confirmInMs"); j.unum(st.confirmInMs);
     j.key("busy"); j.boolean(st.busy);
     j.key("carBusy"); j.boolean(carBusy);
+    j.key("moving"); j.boolean(moving);
     j.key("restartPending"); j.boolean(st.restartPending);
     j.key("restartReason"); j.str(reasonName(st.restartReason));
     j.key("canRollback"); j.boolean(st.canRollback);
@@ -705,7 +713,7 @@ static esp_err_t handleStatus(httpd_req_t* req) {
     bool have = false;
     bool carBusy = snapCarBusy(have);
     JsonWriter j(httpBuf(), HTTP_BUF_SIZE);
-    otaStatusJson(j, st, carBusy);
+    otaStatusJson(j, st, carBusy, have && s_snap.motion == restartrules::Motion::MOVING);
     return httpSendJson(req, j);
 }
 
@@ -715,6 +723,7 @@ static esp_err_t handleStatus(httpd_req_t* req) {
 
 HttpStatus otaHttpStatus(uint16_t code) {
     switch (code) {
+        case 400: return HttpStatus::BAD_REQUEST;
         case 403: return HttpStatus::FORBIDDEN;
         case 409: return HttpStatus::CONFLICT;
         case 503: return HttpStatus::UNAVAILABLE;
@@ -859,6 +868,7 @@ static esp_err_t handleUpload(httpd_req_t* req) {
     const uint32_t startMs = millis();
     const bool force = consent(req, "force");
     const bool modeOk = consent(req, "mode");
+    const bool boardOk = consent(req, "board");
 
     // A2. Length.
     const size_t total = req->content_len;
@@ -883,14 +893,14 @@ static esp_err_t handleUpload(httpd_req_t* req) {
     }
     // From this moment every error path releases the claim.
     bool have = false;
-    bool carBusy = snapCarBusy(have);
+    const char* hold = snapUploadHold(have);
     if (!have) {
         otaRelease();
         return otaReject(req, total, HttpStatus::UNAVAILABLE, "not_ready", nullptr, 0);
     }
-    if (carBusy) {
+    if (hold != nullptr) {
         otaRelease();
-        return otaReject(req, total, HttpStatus::CONFLICT, "car_busy", nullptr, 0);
+        return otaReject(req, total, HttpStatus::CONFLICT, hold, restartrules::holdDetail(hold), 0);
     }
 
     // B. First portion, before any write: is this firmware for the ESP32-S3.
@@ -911,19 +921,21 @@ static esp_err_t handleUpload(httpd_req_t* req) {
     memcpy(newElf, buf + 0xB0, sizeof(newElf));   // field app_elf_sha256 of the application description (0x20 + 0x90)
 
     // C. Start of the write. From now on the main loop sees otaBusy(): mode tolerant of lost CAN frames.
-    s_carLatch = false;
+    s_carLatch = nullptr;
     s_busy = true;
     // The main loop blocks the CAN transmit gate in its next pass (approx. 1 ms). We wait for that,
     // and then for the window to close, should one be open right now (at most 20 ms): only then the flash write.
     vTaskDelay(pdMS_TO_TICKS(5));
     for (int i = 0; i < 40 && g_canTxWindow; i++) vTaskDelay(pdMS_TO_TICKS(1));
-    // Reverse or sensors since the check in step A (receiving the first portion can take seconds): refused before the
+    // Reverse, sensors or moving off since the check in step A (receiving the first portion can take seconds): refused before the
     // first erase, so nothing is written and the previous program stays (audit 23.12.2026).
-    carBusy = snapCarBusy(have);
-    if (s_carLatch || carBusy || !have) {
+    hold = snapUploadHold(have);
+    if (hold == nullptr) hold = s_carLatch;
+    if (hold == nullptr && !have) hold = "car_busy";
+    if (hold != nullptr) {
         s_busy = false;
         otaRelease();
-        return otaReject(req, total - OTA_CHUNK, HttpStatus::CONFLICT, "car_busy", nullptr, OTA_CHUNK);
+        return otaReject(req, total - OTA_CHUNK, HttpStatus::CONFLICT, hold, restartrules::holdDetail(hold), OTA_CHUNK);
     }
     s_otherScanned = false;                  // the other slot is about to be overwritten
     s_otherOverwritten = true;
@@ -952,12 +964,13 @@ static esp_err_t handleUpload(httpd_req_t* req) {
             otaRelease();
             return otaReject(req, total - got, HttpStatus::INTERNAL, "flash", esp_err_to_name(e), got);
         }
-        if (s_carLatch) {
-            // Reverse or sensors: the write is aborted immediately, the rest of the file is only read.
+        hold = s_carLatch;
+        if (hold != nullptr) {
+            // Reverse, sensors or moving off: the write is aborted immediately, the rest of the file is only read.
             esp_ota_abort(h);
             s_busy = false;
             otaRelease();
-            return otaReject(req, total - got, HttpStatus::CONFLICT, "car_busy", nullptr, got);
+            return otaReject(req, total - got, HttpStatus::CONFLICT, hold, restartrules::holdDetail(hold), got);
         }
         if (got >= total) break;
         chunk = total - got < OTA_CHUNK ? total - got : OTA_CHUNK;
@@ -973,37 +986,28 @@ static esp_err_t handleUpload(httpd_req_t* req) {
         otaRelease();
         return otaReject(req, 0, HttpStatus::BAD_REQUEST, "bad_image", "verify", got);
     }
-    if (!sc.found() || !fwIdentAcceptable(sc.ident(), FW_PRODUCT, false)) {
+    // Product, network panel (force=1), board (board=1), operating mode, canTx and transmitted frames (mode=1, only
+    // from the device's own network): lib/core/ota_accept.h. An image that lies in its marker is not stopped by
+    // this: SECURITY.md.
+    otaaccept::Consents given;
+    given.force = force;
+    given.board = boardOk;
+    given.mode = modeOk;
+    given.peerAp = httpPeerIsAp(req);
+    const otaaccept::Verdict verdict = otaaccept::check(fwIdent(), sc.found() ? &sc.ident() : nullptr, FW_PRODUCT, given);
+    if (verdict.code != 0) {
         s_busy = false;
         otaRelease();
-        return otaReject(req, 0, HttpStatus::BAD_REQUEST, "wrong_product", nullptr, got);
+        return otaReject(req, 0, otaHttpStatus(verdict.code), verdict.err, verdict.detail, got);
     }
     const FwIdent& nid = sc.ident();
-    if (nid.net == 0 && !force) {
-        s_busy = false;
-        otaRelease();
-        return otaReject(req, 0, HttpStatus::CONFLICT, "no_net", nullptr, got);
-    }
-    // Change of operating mode or of the ability to transmit on CAN (canTx): both require consent mode=1.
-    const bool modeChange = fwIdentModeChange(fwIdent(), nid.mode, nid.canTx);
-    if (modeChange && !modeOk) {
-        s_busy = false;
-        otaRelease();
-        return otaReject(req, 0, HttpStatus::CONFLICT, "mode_change", nullptr, got);
-    }
-    // A change of operating mode or of canTx only from the device's own network, like "cantx on" (even after
-    // "wifi lan on"; review 19.11.2026). An image that lies in its marker is not stopped by this: SECURITY.md.
-    if (modeChange && !httpPeerIsAp(req)) {
-        s_busy = false;
-        otaRelease();
-        return otaReject(req, 0, HttpStatus::FORBIDDEN, "ap_only", nullptr, got);
-    }
-    // Reverse or sensors appeared during step E: step F writes flash too (otadata, NVS), so it is skipped
+    // Reverse, sensors or moving off during step E: step F writes flash too (otadata, NVS), so it is skipped
     // (review: the latch was checked only inside the write loop D).
-    if (s_carLatch) {                        // esp_ota_end above already released the handle
+    hold = s_carLatch;
+    if (hold != nullptr) {                   // esp_ota_end above already released the handle
         s_busy = false;
         otaRelease();
-        return otaReject(req, 0, HttpStatus::CONFLICT, "car_busy", nullptr, got);
+        return otaReject(req, 0, HttpStatus::CONFLICT, hold, restartrules::holdDetail(hold), got);
     }
 
     // F. Switching the bootloader to the new slot.
@@ -1012,11 +1016,11 @@ static esp_err_t handleUpload(httpd_req_t* req) {
         otaRelease();
         return otaReject(req, 0, HttpStatus::INTERNAL, "flash", "cantx", got);
     }
-    if (modeChange) setModeMark(newElf);
+    if (verdict.modeMark) setModeMark(newElf);
     e = esp_ota_set_boot_partition(part);
     if (e == ESP_OK) netNoteProgramSwitch();
     if (e != ESP_OK) {
-        if (modeChange) clearModeMark();
+        if (verdict.modeMark) clearModeMark();
         s_busy = false;
         otaRelease();
         return otaReject(req, 0, HttpStatus::INTERNAL, "flash", esp_err_to_name(e), got);

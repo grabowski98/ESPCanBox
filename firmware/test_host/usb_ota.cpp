@@ -11,6 +11,7 @@
 
 #include "api_line.h"      // apiline::base64Encode (test side only)
 #include "fw_sha256.h"
+#include "fw_variant.h"
 #include "usb_ota.h"
 
 using usbota::Inputs;
@@ -215,9 +216,9 @@ int main() {
         check(r.line("ota begin 99999999999 " + sha) == "#ota err usage", "size above 32 bits");
         check(r.line("ota begin 1000 " + sha) == "#ota err bad_image", "below 64 KB: bad_image");
         check(r.line("ota begin 200001 " + sha) == "#ota err too_large", "above the slot: too_large");
-        r.in.carBusy = true;
+        r.in.carHold = "car_busy";
         check(r.begin(img) == "#ota err car_busy", "car busy: car_busy");
-        r.in.carBusy = false;
+        r.in.carHold = nullptr;
         r.in.savesPending = true;
         check(r.begin(img) == "#ota err saves_pending", "settings write waiting: saves_pending");
         r.in.savesPending = false;
@@ -358,18 +359,28 @@ int main() {
         Rig c(run);
         c.begin(img);
         c.data(img, 0, 512);
-        c.in.carBusy = true;
+        c.in.carHold = "car_busy";
         c.s.poll(c.in, c.out, sizeof(c.out));
         check(std::string(c.out) == "#ota err car_busy" && c.port.lastAbort == "car_busy", "reverse during upload: car_busy");
         Rig d(run);
         d.begin(img);
-        d.in.carBusy = true;
+        d.in.carHold = "car_busy";
         check(d.data(img, 0, 512) == "#ota err car_busy", "data line while the car needs the device: car_busy");
         Rig e(run);
         e.begin(img);
         e.sendAll(img, 512);
-        e.in.carBusy = true;
+        e.in.carHold = "car_busy";
         check(e.line("ota end") == "#ota err car_busy" && e.port.finishes == 0, "end while the car needs the device");
+        Rig f(run);
+        f.in.carHold = "not_parked";
+        check(f.begin(img) == "#ota err not_parked", "begin while the car moves: not_parked");
+        f.in.carHold = nullptr;
+        f.begin(img);
+        f.data(img, 0, 512);
+        f.in.carHold = "not_parked";
+        f.s.poll(f.in, f.out, sizeof(f.out));
+        check(std::string(f.out) == "#ota err not_parked" && f.port.lastAbort == "not_parked" && f.port.finishes == 0,
+              "moving off during upload: not_parked, no switch");
     }
 
     std::printf("--- image checks ---\n");
@@ -394,6 +405,25 @@ int main() {
             k.sendAll(im, 512);
             const std::string rep = k.line("ota end");
             check(rep == c.reply && k.port.finishes == 0 && k.port.aborts == 1, c.what);
+        }
+        // Variant byte: the same rules as over Wi-Fi without any consent (all cases: ota_accept.cpp).
+        FwIdent full = makeIdent(PROJECT_FW_PRODUCT, "2.10.0", 1, 1, 1);
+        full.variant = fwvariant::pack(fwvariant::BOARD_V2, fwvariant::TX_EXTRA_1A9_RELEASE, false, false);
+        struct VCase { const char* what; uint8_t board, extra; const char* reply; };
+        const VCase vcases[] = {
+            {"another set of transmitted frames", fwvariant::BOARD_V2, fwvariant::TX_EXTRA_NONE, "#ota err mode_change"},
+            {"another board", fwvariant::BOARD_PROTO_V1, fwvariant::TX_EXTRA_1A9_RELEASE, "#ota err wrong_board"},
+            {"the same variant", fwvariant::BOARD_V2, fwvariant::TX_EXTRA_1A9_RELEASE, "#ota ok end 70001 2.10.1"},
+            {"image up to 2.1.0 (variant 0)", 0, 0, "#ota ok end 70001 2.10.1"},
+        };
+        for (const VCase& c : vcases) {
+            Rig k(full);
+            FwIdent id = makeIdent(PROJECT_FW_PRODUCT, "2.10.1", 1, 1, 1);
+            id.variant = fwvariant::pack(c.board, c.extra, false, false);
+            const std::vector<uint8_t> im = makeImage(SIZE, id);
+            k.begin(im);
+            k.sendAll(im, 512);
+            check(k.line("ota end") == c.reply, c.what);
         }
         Rig m(run);
         std::vector<uint8_t> noMark = img;

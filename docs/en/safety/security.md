@@ -67,9 +67,9 @@ How to report a security problem: `SECURITY.md` in the root of the repository.
 > The device does not check the release signature either: check a download yourself
 > ([Signed releases](signed-releases.md)).
 
-- An image with a different operating mode or a different CAN transmit capability than the
-  running program needs a separate confirmation in the panel (the API answers `409 mode_change`
-  first). This is a safety question, not a signature.
+- An image with a different operating mode, a different CAN transmit capability or (since 2.10.0) a different
+  set of transmitted frames than the running program needs a separate confirmation in the panel (the API answers `409 mode_change`
+  first), and one for another board too (`409 wrong_board`). This is a safety question, not a signature.
 - Arming is stored together with the build string of the program, so any other program starts
   disarmed.
 

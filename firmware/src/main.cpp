@@ -269,7 +269,7 @@ void loop() {
     CanFrame f;
     while (canReceive(f)) handleFrame(f, now, true);
     if (!txWindowOpen()) cmdPollUsb(now);
-    if (!txWindowOpen()) otaUsbPoll(now, decoder.carBusy(now));   // USB firmware update: idle limit, car busy
+    if (!txWindowOpen()) otaUsbPoll(now, restartrules::uploadHold(decoder.carBusy(now), decoder.motion(now)));   // USB firmware update: idle limit, car
     if (!txWindowOpen()) apiUsbPoll(now);   // "#api" responses, a few lines per pass (tablet app)
     // Settings saves from USB deferred while reversing / sensors active (a flash write stops CAN reception).
     if (!txWindowOpen()) cmdPollDeferredSaves(now);
@@ -380,6 +380,7 @@ void loop() {
     // (frames pasted from the panel do not extend the awake time or Wi-Fi).
     ni.accOn = d.accForNet;
     ni.carBusy = d.carBusy;
+    ni.motion = decoder.motion(now);
     ni.engineRunning = d.engineRunning;
     // With the transmitter window open we skip network handling on this pass (it may write flash);
     // "hold" = true, so that the device certainly does not fall asleep on this pass.

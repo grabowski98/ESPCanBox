@@ -867,7 +867,7 @@ void cmdHandleLine(char* line, uint32_t now, cantx::Source src) {
     // its own update over Wi-Fi (System tab); /api/cmd refuses these lines before they reach the queue.
     if (usbota::isOtaLine(line)) {
         if (!fromUsb) conPrintln("[ota] USB console only; the panel updates over Wi-Fi in the System tab");
-        else otaUsbLine(line, now, decoder.carBusy(now), cmdSavesPending());
+        else otaUsbLine(line, now, restartrules::uploadHold(decoder.carBusy(now), decoder.motion(now)), cmdSavesPending());
         return;
     }
     // Transmitting on CAN: cantx, cantx on|off|reset, vset on|off NN, set NN VV. A bare "vset" goes below.

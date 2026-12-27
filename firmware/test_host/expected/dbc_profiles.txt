@@ -28,6 +28,7 @@ ok   psa_aee2004: doors closed again
 ok   psa_aee2004: lights on from 128
 ok   psa_aee2004: lights off with zeros
 ok   psa_aee2004: speed 100.00 km/h from 0B6
+ok   psa_aee2004: speed with all bits set = no value
 ok   psa_aee2004: outside temperature 10 half degrees from 0F6
 ok   psa_aee2004: 6 keys in 21F
 ok   psa_aee2010_hs: experimental, listen only, no 12 V outputs, described
@@ -35,6 +36,7 @@ ok   psa_aee2010_hs: reverse on 412, off with the other value
 ok   psa_aee2010_hs: doors 0xC0
 ok   psa_aee2010_hs: doors closed again
 ok   psa_aee2010_hs: speed 100.00 km/h from 38D
+ok   psa_aee2010_hs: speed with all bits set = no value
 ok   psa_aee2010_hs: outside temperature 10 half degrees from 5B2
 ok   vw_mqb: experimental, listen only, no 12 V outputs, described
 ok   vw_mqb: reverse on 65A, off with the other value
@@ -43,6 +45,7 @@ ok   vw_mqb: doors closed again
 ok   vw_mqb: lights on from 3D5
 ok   vw_mqb: lights off with zeros
 ok   vw_mqb: speed 100.00 km/h from 0FD
+ok   vw_mqb: speed with all bits set = no value
 ok   vw_mqb: outside temperature 10 half degrees from 6B7
 ok   vw_pq: experimental, listen only, no 12 V outputs, described
 ok   vw_pq: reverse on 390, off with the other value
@@ -51,12 +54,14 @@ ok   vw_pq: doors closed again
 ok   vw_pq: lights on from 390
 ok   vw_pq: lights off with zeros
 ok   vw_pq: speed 100.00 km/h from 1A0
+ok   vw_pq: speed with all bits set = no value
 ok   vw_pq: outside temperature 10 half degrees from 420
 ok   hyundai_kia: experimental, listen only, no 12 V outputs, described
 ok   hyundai_kia: reverse on 367, off with the other value
 ok   hyundai_kia: lights on from 541
 ok   hyundai_kia: lights off with zeros
 ok   hyundai_kia: speed 100.00 km/h from 52A
+ok   hyundai_kia: speed with all bits set = no value
 ok   hyundai_kia: no door signal, no door decoder (panel lists no doors)
 ok   toyota_2017: experimental, listen only, no 12 V outputs, described
 ok   toyota_2017: reverse on 3BC, off with the other value
@@ -65,6 +70,7 @@ ok   toyota_2017: doors closed again
 ok   toyota_2017: lights on from 622
 ok   toyota_2017: lights off with zeros
 ok   toyota_2017: speed 100.00 km/h from 0B4
+ok   toyota_2017: speed with all bits set = no value
 ok   honda: experimental, listen only, no 12 V outputs, described
 ok   honda: no reverse signal
 ok   honda: doors 0xF8
@@ -72,11 +78,13 @@ ok   honda: doors closed again
 ok   honda: lights on from 37B
 ok   honda: lights off with zeros
 ok   honda: speed 100.00 km/h from 309
+ok   honda: speed with all bits set = no value
 ok   mazda_2017: experimental, listen only, no 12 V outputs, described
 ok   mazda_2017: reverse on 228, off with the other value
 ok   mazda_2017: doors 0xF8
 ok   mazda_2017: doors closed again
 ok   mazda_2017: speed 100.00 km/h from 202
+ok   mazda_2017: speed with all bits set = no value
 ok   mazda_2017: outside temperature -86 half degrees from 420
 ok   subaru_global: experimental, listen only, no 12 V outputs, described
 ok   subaru_global: doors 0xF8
@@ -84,11 +92,13 @@ ok   subaru_global: doors closed again
 ok   subaru_global: lights on from 3AC
 ok   subaru_global: lights off with zeros
 ok   subaru_global: speed 93.60 km/h from 139
+ok   subaru_global: speed with all bits set = no value
 ok   stellantis_us: experimental, listen only, no 12 V outputs, described
 ok   stellantis_us: reverse on 170, off with the other value
 ok   stellantis_us: doors 0xF8
 ok   stellantis_us: doors closed again
 ok   stellantis_us: speed 100.00 km/h from 11C
+ok   stellantis_us: speed with all bits set = no value
 ok   ford_cgea12: experimental, listen only, no 12 V outputs, described
 ok   ford_cgea12: 125 kbit/s assumed
 ok   ford_cgea12: doors 0xF8
@@ -96,6 +106,7 @@ ok   ford_cgea12: doors closed again
 ok   ford_cgea12: lights on from 3C3
 ok   ford_cgea12: lights off with zeros
 ok   ford_cgea12: speed 100.00 km/h from 425
+ok   ford_cgea12: speed with all bits set = no value
 ok   ford_cgea12: outside temperature 10 half degrees from 41A
 ok   mercedes_e350_2010: experimental, listen only, no 12 V outputs, described
 ok   mercedes_e350_2010: doors 0xF0

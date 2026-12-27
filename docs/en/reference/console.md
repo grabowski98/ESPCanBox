@@ -360,6 +360,7 @@ Besides these, two kinds of reply:
 | `ota_pending` | the running program was just updated and awaits confirmation (about 20 s after its start) |
 | `not_ready` | the network module did not start at this boot (the restart and confirmation need it) |
 | `car_busy` | reverse gear or active parking sensors, at the start or at any moment of the session |
+| `not_parked` | the car moves, at the start or during the session (since 2.10.0). An unknown speed is not refused |
 | `saves_pending` | a settings write to flash is still waiting (try again in a moment) |
 | `bad_image` | smaller than 64 KB, not an ESP32-S3 application image, or refused by the final image check |
 | `too_large` | larger than the free firmware slot |
@@ -367,13 +368,14 @@ Besides these, two kinds of reply:
 | `sha256` | the SHA-256 of the received bytes differs from `ota begin` |
 | `wrong_product` | no device marker in the file, or the marker of another product |
 | `no_net` | the image has no network panel (after it no update without a cable would be possible) |
-| `mode_change` | other operating mode (`listen` / `decoder`) or other CAN transmit capability than the running program |
+| `mode_change` | other operating mode (`listen` / `decoder`) or other CAN transmit capability than the running program, or (since 2.10.0) another set of transmitted frames |
+| `wrong_board` | the image is built for another board (since 2.10.0) |
 | `flash` | flash error |
 | `timeout` | 30 s without any `ota` line |
 | `idle` | `ota data` or `ota end` without a session |
 
-Over Wi-Fi a mode change and an image without the panel can be allowed with a separate consent
-(`mode=1`, `force=1`). Over USB they cannot: use the panel on the device network, or flash with a
+Over Wi-Fi a mode change, other transmitted frames, another board and an image without the panel can be
+allowed with a separate consent (`mode=1`, `board=1`, `force=1`). Over USB they cannot: use the panel on the device network, or flash with a
 cable and esptool.
 
 ### Rules for the sending program
@@ -521,15 +523,16 @@ remapping for the radio (`map`); `S` = `1` pressed, `2` held, `0` released.
   An empty answer is `1/1 -`. The content is the same as over Wi-Fi.
 - Allowed: `GET /api/hello`, `/api/status`, `/api/log`, `/api/frames`, `/api/table`,
   `/api/keymap`, `/api/settings`, `/api/trace.log`, `/api/ota/status`; `POST /api/cmd`,
-  `/api/keymap`, `/api/lang`, `/api/settings`, `/api/ota/rollback`. Not over USB: the firmware upload
-  (use the [`ota` lines](#firmware-update-over-usb-ota)), the password, Wi-Fi (the `wifi` commands)
-  and `restart`.
+  `/api/keymap`, `/api/lang`, `/api/settings`, `/api/profile`, `/api/ota/rollback`, and `/api/restart` only with
+  the body `from=app` and while the car stands (since 2.10.0, see [Panel API](panel-api.md#post-apirestart)). Not over
+  USB: the firmware upload (use the [`ota` lines](#firmware-update-over-usb-ota)), the password and Wi-Fi (the `wifi` commands).
 - No login. USB counts as a client on the device's own network: `POST /api/cmd` goes through the
   same consent checks as from the panel on that network.
 - Errors, in the order they are checked, with the body `{"error":"<name>"}`: `400 bad_id` (reply with
   id 0), `413 too_large` (line too long), `503 busy` (the previous reply is still being sent),
   `400 bad_method`, `400 bad_path`, `400 bad_request` (a `GET` with a body), `411 length_required`
-  (a `POST` without a body, except `ota/rollback`), `403 usb_forbidden` (a path not on the list).
+  (a `POST` without a body, except `ota/rollback`), `403 usb_forbidden` (a path not on the list, or
+  `/api/restart` without the body `from=app`).
 
 ## The line format
 

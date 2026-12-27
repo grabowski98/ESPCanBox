@@ -18,7 +18,8 @@
 //    "ota end"), so the flash is written at most once per BLOCK bytes, like the upload over Wi-Fi.
 //  - Before the first write the start of the image is checked as over Wi-Fi (ESP image header, ESP32-S3 chip,
 //    application description). At "ota end": size, SHA-256 of everything received, the FwIdent marker (same
-//    product, has the network panel, same operating mode and CAN transmit capability as the running program),
+//    product, has the network panel, same board, operating mode and transmitted CAN frames as the running program:
+//    ota_accept.h),
 //    then Port::finish (on the device: esp_ota_end, which checks the image again, and the boot switch).
 //  - IDLE_TIMEOUT_MS without an "ota" line, or the car needing the device, ends the session (poll()).
 #pragma once
@@ -66,7 +67,9 @@ public:
 
 struct Inputs {
     uint32_t now = 0;
-    bool carBusy = false;        // reverse or active sensors: no session may start or continue
+    // Not nullptr = no session may start or continue: "car_busy" (reverse or active sensors) or "not_parked" (the car
+    // moves), restartrules::uploadHold().
+    const char* carHold = nullptr;
     bool savesPending = false;   // a deferred settings write is waiting: no new session
 };
 

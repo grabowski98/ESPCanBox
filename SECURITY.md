@@ -77,12 +77,13 @@ the bench with the device or the mock device; everything else is a property of t
   flashing ([docs/en/safety/signed-releases.md](docs/en/safety/signed-releases.md)). Anyone who can log in to the panel can flash any program, including
   one that transmits. The checks before an update (product name and marker in the image, see
   `firmware/docs/PANEL_API.md`) prevent mistakes, not attacks.
-- An image whose operating mode or `canTx` marker differs from the running program (for
+- An image whose operating mode, `canTx` marker or (since 2.10.0) set of transmitted frames differs from the running program (for
   example listen-only to transmit, or back) needs a separate confirmation in the panel (`409 mode_change`). This is a safety question,
-  not a signature. Such an upload, and a rollback to such a program, is accepted only from a client on
+  not a signature. Such an upload, and a rollback to a program with another mode or `canTx`, is accepted only from a client on
   the device's own network (`403 ap_only` from the home network, even after `wifi lan on`), like
   `cantx on`. An image whose marker lies is not stopped by this: after `wifi lan on`, anyone who can
-  log in from the home network can still flash a program that transmits.
+  log in from the home network can still flash a program that transmits. An image for another board needs its own
+  consent (`409 wrong_board`, since 2.10.0).
 - Arming is stored together with the build string of the program, so any other program starts
   disarmed.
 

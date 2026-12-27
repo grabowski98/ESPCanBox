@@ -61,6 +61,7 @@
 #include "radio_link.h"
 #include "radio_protocol.h"
 #include "radio_session.h"
+#include "restart_rules.h"
 #include "settings_changer.h"
 #include "vehicle_settings.h"
 #include "xp_car.h"
@@ -191,6 +192,8 @@ public:
     bool busAlive(uint32_t nowMs) const;                         // a frame from the bus in the last second
     const PowerOutputs& power() const { return powerOut_; }
     uint8_t ignitionRaw() const;                                 // PSA: byte 1 of the last 0F6; other profiles: decodeBody
+    // Ignition OFF for sure: fresh frame, and a profile that decodes the ignition reliably (CarProfile::powerOutputs).
+    bool ignitionOff(uint32_t nowMs) const;
     bool ignitionFresh(uint32_t nowMs) const;                    // ignition frame of the profile younger than 1 s
     bool frame0F6Fresh(uint32_t nowMs) const;                    // 0F6 frame younger than 1 s (PSA AEE2010 only)
     bool haveTempByte() const { return car_.state().f0F6.len >= 7; }   // the last 0F6 had byte 7
@@ -238,6 +241,10 @@ public:
         uint32_t reverseMs = 0, lightsMs = 0, doorsMs = 0, speedMs = 0, tempMs = 0;   // time of the last value
     };
     const LiveSignals& liveSignals() const { return live_; }
+    // Whether the car moves, from a speed frame not older than MOTION_FRESH_MS. PSA AEE2010: frame 0B6 bytes 3-4, only
+    // zero / non-zero (the scale is not measured), FFFF = no value. Other profiles: decodeSpeed.
+    static const uint32_t MOTION_FRESH_MS = 2000;
+    restartrules::Motion motion(uint32_t now) const;
     // Data bytes 1..5 of the last car state frame built for the radio (XP frame 38 DATA[1..5]: setting states).
     // All zeros until the radio protocol has built one (radio "none": always zeros).
     const uint8_t* settings38() const { return carStateFrame_.data + 1; }

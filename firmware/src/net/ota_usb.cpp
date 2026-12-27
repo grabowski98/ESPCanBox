@@ -126,10 +126,10 @@ void reply(const char* text) {
 
 }  // namespace
 
-void otaUsbLine(const char* line, uint32_t now, bool carBusy, bool savesPending) {
+void otaUsbLine(const char* line, uint32_t now, const char* carHold, bool savesPending) {
     usbota::Inputs in;
     in.now = now;
-    in.carBusy = carBusy;
+    in.carHold = carHold;
     in.savesPending = savesPending;
     char out[usbota::REPLY_MAX];
     if (session().handle(line, in, out, sizeof(out))) reply(out);
@@ -141,12 +141,12 @@ void otaUsbTooLong() {
     reply(out);
 }
 
-void otaUsbPoll(uint32_t now, bool carBusy) {
+void otaUsbPoll(uint32_t now, const char* carHold) {
     usbota::Session& s = session();
     if (s.state() != usbota::State::RECEIVING) return;
     usbota::Inputs in;
     in.now = now;
-    in.carBusy = carBusy;
+    in.carHold = carHold;
     char out[usbota::REPLY_MAX];
     s.poll(in, out, sizeof(out));
     reply(out);

@@ -91,6 +91,18 @@ OK    403 usb_forbidden
 OK    403 usb_forbidden
 [api 23 POST /api/restart x=1] -> id=23 error 403 usb_forbidden
 OK    403 usb_forbidden
+[api 23 POST /api/restart] -> id=23 error 403 usb_forbidden
+OK    403 usb_forbidden
+[api 23 POST /api/restart ] -> id=23 error 403 usb_forbidden
+OK    403 usb_forbidden
+[api 23 POST /api/restart from=app2] -> id=23 error 403 usb_forbidden
+OK    403 usb_forbidden
+[api 23 POST /api/restart from=app&x=1] -> id=23 error 403 usb_forbidden
+OK    403 usb_forbidden
+[api 23 POST /api/restart?from=app] -> id=23 error 403 usb_forbidden
+OK    403 usb_forbidden
+[api 23 GET /api/restart] -> id=23 error 403 usb_forbidden
+OK    403 usb_forbidden
 [api 24 POST /api/ota/rollbackx x=1] -> id=24 error 403 usb_forbidden
 OK    403 usb_forbidden
 [api 25 GET /] -> id=25 error 403 usb_forbidden
@@ -115,6 +127,9 @@ OK    403 usb_forbidden
 OK    403 usb_forbidden
 [api 35 GET /api/ota/stat] -> id=35 error 403 usb_forbidden
 OK    403 usb_forbidden
+== restart asked by the tablet app itself ==
+[api 40 POST /api/restart from=app] -> id=40 POST route=NONE path=[/api/restart] query=[] body=[from=app]
+OK    body from=app: accepted by the parser
 == error response ==
 #api 0 400 1/1 eyJlcnJvciI6ImJhZF9pZCJ9
 OK    bad_id, id 0

@@ -19,16 +19,16 @@
 
 #if NET_ENABLED
 // One "ota ..." line from the USB console (cmdHandleLine, fromUsb only). Prints the "#ota" reply (USB only).
-// carBusy: reverse or sensors (Decoder::carBusy); savesPending: cmdSavesPending(). At most one flash block
+// carHold: restartrules::uploadHold() (reverse, sensors, moving) or nullptr; savesPending: cmdSavesPending(). At most one flash block
 // (4096 bytes) is written per call.
-void otaUsbLine(const char* line, uint32_t now, bool carBusy, bool savesPending);
+void otaUsbLine(const char* line, uint32_t now, const char* carHold, bool savesPending);
 // An "ota ..." line longer than the USB line buffer (dropped whole by the line assembler).
 void otaUsbTooLong();
 // Every loop pass, outside the CAN transmitter window: ends the session after usbota::IDLE_TIMEOUT_MS without
-// a line, or at once when the car needs the device ("#ota err timeout" / "#ota err car_busy").
-void otaUsbPoll(uint32_t now, bool carBusy);
+// a line, or at once when the car needs the device ("#ota err timeout" / "#ota err car_busy" / "not_parked").
+void otaUsbPoll(uint32_t now, const char* carHold);
 #else
-static inline void otaUsbLine(const char*, uint32_t, bool, bool) { conUsbPrintln("#ota err unsupported"); }
+static inline void otaUsbLine(const char*, uint32_t, const char*, bool) { conUsbPrintln("#ota err unsupported"); }
 static inline void otaUsbTooLong() { conUsbPrintln("#ota err unsupported"); }
-static inline void otaUsbPoll(uint32_t, bool) {}
+static inline void otaUsbPoll(uint32_t, const char*) {}
 #endif

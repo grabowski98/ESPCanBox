@@ -109,6 +109,11 @@ bool Decoder::ignitionFresh(uint32_t nowMs) const {
     return haveBody_ && (uint32_t)(nowMs - bodyMs_) < FRAME_0F6_FRESH_MS;
 }
 
+bool Decoder::ignitionOff(uint32_t nowMs) const {
+    const vehicle::Ignition ign = psaCar_ ? car_.state().body.ignition : body_.ignition;
+    return cfg_.car->powerOutputs && ignitionFresh(nowMs) && ign == vehicle::Ignition::OFF;
+}
+
 uint8_t Decoder::ignitionRaw() const {
     return psaCar_ ? car_.state().body.ignitionRaw : body_.ignitionRaw;
 }
@@ -208,6 +213,19 @@ void Decoder::onCanFrame(const CanFrame& f, uint32_t now, bool fromBus, bool usb
         // The content and time of this frame (freshness, ignition, outside temperature) are kept by CarModel:
         // car().f0F6 and car().body.
     }
+}
+
+restartrules::Motion Decoder::motion(uint32_t now) const {
+    using restartrules::Motion;
+    if (psaCar_) {
+        const RawFrame& f = car_.state().f0B6;
+        if (!f.seen || f.len < 4 || (uint32_t)(now - f.ms) > MOTION_FRESH_MS) return Motion::UNKNOWN;
+        const uint16_t v = (uint16_t)(f.d[2] << 8 | f.d[3]);
+        return v == 0xFFFF ? Motion::UNKNOWN : v == 0 ? Motion::STANDING : Motion::MOVING;
+    }
+    if (!live_.haveSpeed || (uint32_t)(now - live_.speedMs) > MOTION_FRESH_MS) return Motion::UNKNOWN;
+    if (live_.centiKmh == 0xFFFF) return Motion::UNKNOWN;      // no value, or outside the range
+    return live_.centiKmh == 0 ? Motion::STANDING : Motion::MOVING;
 }
 
 // Car data for the radio screen: the car profile decodes the frame into a car-neutral type, the radio

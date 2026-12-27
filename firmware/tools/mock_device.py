@@ -329,6 +329,8 @@ class Device:
         self.park = decode_park(bytes([0, 0, 0x3F, 0xFC, 0xFC, 0xFC]))
         self.park["rearStatus"] = self.park["frontStatus"] = 0
         self.park_ms = None
+        self.speed_ms = None
+        self.speed_raw = 0
         self.body_raw = 0
         self.body_ms = None                 # last 0F6 frame (ignitionRaw = null when it is older than 1 s)
         self.reverse_bit = False
@@ -440,6 +442,9 @@ class Device:
                 self.temp_ms = now
         elif cid == 0x2AD and len(d) == 5:
             self.power.on_lock(bool(d[0] & 0x80))
+        elif cid == 0x0B6 and len(d) >= 4:
+            self.speed_raw = d[2] << 8 | d[3]
+            self.speed_ms = now
         elif cid == 0x036 and len(d) >= 4:
             self.power.on_lights(bool(d[3] & 0x20), now)
         elif cid in (0x260, 0x227, 0x3E1, 0x217):
@@ -524,6 +529,10 @@ class Device:
     def car_busy(self, now):
         a = self.park["rearStatus"] == 4 or self.park["frontStatus"] == 4
         return self.power.out["reverse"] or (self.park_fresh(now) and a)
+
+    def moving(self, now):
+        """As Decoder::motion() == MOVING: fresh 0B6 with a speed that is neither 0 nor FFFF."""
+        return self.speed_ms is not None and now - self.speed_ms <= 2000 and self.speed_raw not in (0, 0xFFFF)
 
     # --- main loop of the mock (every 10 ms) ---
     def tick(self):
@@ -1171,7 +1180,7 @@ class Device:
         now = self.now()
         return {"state": self.ota_state, "slotSize": SLOT_SIZE,
                 "confirmInMs": max(0, self.confirm_at - now) if (self.ota_state == "pending" and self.confirm_at) else 0,
-                "busy": False, "carBusy": self.car_busy(now), "restartPending": self.restart_at is not None,
+                "busy": False, "carBusy": self.car_busy(now), "moving": self.moving(now), "restartPending": self.restart_at is not None,
                 "restartReason": self.restart_reason, "canRollback": o is not None or self.ota_state == "pending",
                 "running": dict(self.running), "other": other, "last": dict(self.last)}
 
@@ -1979,6 +1988,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         force = q.get("force") == "1"
         mode_ok = q.get("mode") == "1"
+        board_ok = q.get("board") == "1"
         dev.last = {"result": "error", "error": "", "bytes": len(buf)}
 
         def fail(code, word, detail=None):
@@ -1991,6 +2001,10 @@ class Handler(BaseHTTPRequestHandler):
             return fail(409, "ota_pending")
         if dev.restart_at is not None:
             return fail(409, "restart_pending")
+        if dev.car_busy(dev.now()):
+            return fail(409, "car_busy")
+        if dev.moving(dev.now()):
+            return fail(409, "not_parked", "moving")
         if buf[0] != 0xE9 or buf[12:14] != b"\x09\x00" or buf[32:36] != b"\x32\x54\xcd\xab":
             return fail(400, "bad_image", "header")
         ident = find_ident(buf)
@@ -1998,17 +2012,25 @@ class Handler(BaseHTTPRequestHandler):
             return fail(400, "wrong_product")
         if not ident["net"] and not force:
             return fail(409, "no_net")
+        # lib/core/ota_accept.h: another board (board=1), another set of transmitted frames (mode=1); variant 0 = not known
+        va, vb = dev.running.get("variant", 0), ident["variant"]
+        known = (va & 3) != 0 and (vb & 3) != 0
+        if known and (va & 3) != (vb & 3) and not board_ok:
+            return fail(409, "wrong_board")
+        frames = known and ident["canTx"] != 0 and dev.running.get("canTx", 0) != 0 and (va & 0x3C) != (vb & 0x3C)
         # change of the operating mode or of the CAN transmit capability (canTx): one consent, mode=1
         mode_change = ident["mode"] != dev.running["mode"] or ident["canTx"] != dev.running.get("canTx", 0)
-        if mode_change and not mode_ok:
-            return fail(409, "mode_change")
+        detail = "frames" if frames and not mode_change else None
+        if (mode_change or frames) and not mode_ok:
+            return fail(409, "mode_change", detail)
         # a mode / canTx change only from the device's own network, like "cantx on" (also with "wifi lan on")
-        if mode_change and dev.args.lan:
-            return fail(403, "ap_only")
+        if (mode_change or frames) and dev.args.lan:
+            return fail(403, "ap_only", detail)
         elf = buf[0xB0:0xB8].hex().upper()
         dev.last = {"result": "ok", "error": "", "bytes": len(buf)}
         new = {"slot": "app1" if dev.running["slot"] == "app0" else "app0", "version": ident["version"],
-               "build": ident["build"], "mode": ident["mode"], "net": True, "elf": elf, "canTx": ident["canTx"]}
+               "build": ident["build"], "mode": ident["mode"], "net": True, "elf": elf, "canTx": ident["canTx"],
+               "variant": ident["variant"]}
 
         def switch():
             dev.other = dict(dev.running)

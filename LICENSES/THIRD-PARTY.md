@@ -1,6 +1,6 @@
 # Licences and source of the firmware images
 
-This file goes into the `licenses/` folder of every release archive of ESPCanBox, next to
+This file goes into the `licenses/` folder of the file `licenses-<version>.zip` of every ESPCanBox release, next to
 `LICENSE` (Apache-2.0, the project code), `LICENSE-docs` (CC BY 4.0), `LICENSE-hardware`
 (CERN-OHL-S-2.0), `NOTICE` (the third-party parts and their licences), `LGPL-2.1.txt` and the
 folder `third-party/` (the licence texts of the third-party parts listed below).

@@ -4,7 +4,9 @@
 //              empty content: "#api <id> <code> 1/1 -"; bad request number: id 0.
 // Allowed paths (lib/core/api_line.h): GET hello, status, log, frames, table, keymap, settings, trace.log;
 // ota/status (read only; the upload itself: console lines "ota", net/ota_usb.h); POST cmd, keymap, lang, settings,
-// ota/rollback (the same checks as over Wi-Fi). Not over USB: POST ota, password, wifi, restart, page files.
+// ota/rollback (the same checks as over Wi-Fi). POST restart with the body
+// "from=app": the app's own request, only while the car stands (lib/core/restart_rules.h). Not over USB: POST ota,
+// password, wifi, page files.
 // The response is built by the same functions as the panel over Wi-Fi (api_handlers.cpp). USB counts as a
 // client on the device's own network: /api/cmd goes through the same checks as from the panel on that network
 // (cantx::Source::PANEL_AP), not the USB console permissions. Sent a few lines per loop pass (apiUsbPoll).

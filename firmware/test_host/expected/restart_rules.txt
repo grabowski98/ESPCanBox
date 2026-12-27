@@ -1,0 +1,31 @@
+### restart_rules
+--- Wi-Fi: common refusals ---
+OK    parked, ignition off: allowed
+OK    reverse / sensors: car_busy
+OK    new program not confirmed: ota_pending first
+OK    no snapshot: not_ready first
+OK    saved arming, own network: allowed
+OK    saved arming, home network: ap_only
+--- USB: common refusals ---
+OK    parked, ignition off: allowed
+OK    reverse / sensors: car_busy
+OK    new program not confirmed: ota_pending first
+OK    no snapshot: not_ready first
+OK    saved arming, own network: allowed
+OK    saved arming, home network: ap_only
+--- USB: only while the car stands ---
+OK    moving wins over a parked state: refused
+OK    moving: refused
+OK    not known to be parked, no speed (ignition on, or a profile without ignition): refused
+OK    ignition on, standing: allowed (waits for the ignition off)
+OK    car_busy before not_parked
+--- Wi-Fi: no new refusal ---
+OK    moving: accepted as before (waits for the ignition off)
+--- upload of a program (Wi-Fi and USB) ---
+OK    moving: not_parked, moving
+OK    reverse / sensors: car_busy first
+OK    standing: allowed
+OK    not known: allowed (rescue upload, profile without a speed)
+
+22 checks, 0 failures
+### code=0

@@ -15,13 +15,13 @@
 #      merged image written at address 0 (tools/merge_image.py, for ESP Web Tools or one esptool command).
 #      decoder_tx_wifi and decoder_tx_wifi_v2 are built only so check_no_can_tx.sh can confirm they are the only programs with
 #      twai_transmit; they are never packed. Whoever wants to transmit builds it on purpose (docs, safety).
-#      dist/licenses/ gets LICENSE, LICENSE-docs, LICENSE-hardware, NOTICE, LICENSES/LGPL-2.1.txt,
+#      dist/licenses-<version>.zip gets LICENSE, LICENSE-docs, LICENSE-hardware, NOTICE, LICENSES/LGPL-2.1.txt,
 #      LICENSES/THIRD-PARTY.md (with the repository, ref, commit and package versions of this build
 #      appended) and LICENSES/third-party/ (licence texts of the third-party parts in the images).
 #   3. checks dist/ (no transmit image, private data scan of the binaries), then adds the source archive of
 #      the exact Arduino core for ESP32 tag (LGPL-2.1 section 6(d)) as dist/source-arduino-esp32-<version>.tar.gz
 #      and uploads dist/ as a workflow artifact with SHA256SUMS. Publishing a GitHub release from it is a
-#      manual step of the owner (attach every file of the artifact, including licenses/ and the source archive).
+#      manual step of the owner (attach every file of the artifact).
 #   4. NOT here: the signature SHA256SUMS.sig. Its private key is never on GitHub; the owner signs the downloaded
 #      artifact on their own computer (tools/release_sign.py, docs/en/safety/signed-releases.md).
 #
@@ -158,7 +158,10 @@ jobs:
             echo "a runner path (${GITHUB_WORKSPACE} or ${HOME}/) is inside an image above"
             exit 1
           fi
-          (cd dist && sha256sum ./*.bin > SHA256SUMS)
+          # The licence folder becomes one release file, so that SHA256SUMS and its signature cover it too. After the
+          # scan above, which reads the texts themselves.
+          (cd dist && python -I -m zipfile -c "licenses-${FW_VERSION}${NAME_SUFFIX}.zip" licenses/ && rm -r licenses)
+          (cd dist && sha256sum ./*.bin ./licenses-*.zip > SHA256SUMS)
           cat dist/SHA256SUMS
 
       # LGPL-2.1 section 6(d): the source of the library offered from the same place as the images. The
